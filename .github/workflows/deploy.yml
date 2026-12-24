@@ -1,0 +1,31 @@
+name: 배포
+on:
+  workflow_dispatch: # 배포를 시작하기 전까지는 손으로만 돌린다
+  # push: { branches: [main] }
+  # schedule: [{ cron: "0 1 * * 1-6" }] # 월~토 오전 10시(한국)에 새 주가 나왔는지 확인
+permissions: { contents: write, pages: write, id-token: write }
+concurrency: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+      - name: GenRank.com 새 주 받기 (실패하면 저장해 둔 주를 계속 쓴다)
+        run: npm run data || echo "::warning::GenRank.com 답변을 받지 못했습니다"
+        env: { GENRANK_API_KEY: "${{ secrets.GENRANK_API_KEY }}" }
+      - name: 새 주 저장
+        run: |
+          git add -A data
+          git diff --cached --quiet || { git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -m "GenRank.com 새 주 저장" && git push; }
+      - id: p
+        uses: actions/configure-pages@v5
+      - run: npm run build
+        env: { SITE_URL: "${{ steps.p.outputs.base_url }}" }
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - id: d
+        uses: actions/deploy-pages@v4

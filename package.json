@@ -1,0 +1,13 @@
+{
+  "name": "museunsaek",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.9" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env scripts/fetch-genrank.mjs --soft && node scripts/build.mjs && node scripts/serve.mjs",
+    "data": "node --env-file-if-exists=.env scripts/fetch-genrank.mjs",
+    "build": "node scripts/build.mjs",
+    "digest": "node scripts/digest.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

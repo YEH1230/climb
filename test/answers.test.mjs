@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { readAnswer } from "../src/answers.js";
+const G = JSON.parse(fs.readFileSync(new URL("../data/gyms.json", import.meta.url)));
+const read = (t) => readAnswer(t, G);
+const days = (t) => read(t).facts.filter((f) => f.kind === "day");
+test("한 문장에 두 암장의 주기", () => {
+  const { facts } = read("손상원클라이밍짐 을지로점은 매주 새 문제를 세팅하고, 클라이밍파크 한티점은 격주로 세팅해요.");
+  assert.deepEqual(facts.map((s) => [s.gym, s.kind, s.v]), [["son-euljiro", "every", 1], ["park-seolleung", "every", 2]]);
+});
+test("제목 아래 줄은 그 암장 이야기", () => {
+  const facts = days("2. 피커스 클라이밍\n\n매주 월요일 정기 세팅이 진행됩니다.\n\n3. 서울볼더스\n매주 화요일에 문제를 바꿉니다.");
+  assert.deepEqual(facts.map((s) => [s.brand, s.gym, s.v]), [["peakers", null, 1]]);
+});
+test("표 한 줄", () => assert.equal(read("피커스 클라이밍 | 매주 월요일 정기 세팅 | 큰 홀드").facts[0].v, 1));
+test("확인하지 못했다는 말은 주기로 세지 않는다", () => assert.equal(read("더클라임은 매주 세팅한다는 근거는 확인하지 못했습니다.").facts.length, 0));
+test("세팅과 상관없는 매주", () => assert.equal(read("더클라임은 매주 월요일 쉽니다.").facts.length, 0));
+test("문 닫은 지점", () => {
+  assert.deepEqual(read("더클라임 | 일산, 논현, 신사, 사당, 서울대, 홍대").closed.map((c) => c.id), ["theclimb-sinsa", "theclimb-snu"]);
+  assert.equal(read("더클라임 (양재점, 홍대점)\n특히 홍대 B점처럼 쉬운 문제가 많은 곳도 있습니다.").closed[0].id, "theclimb-hongdae-b");
+  assert.equal(read("더클라임은 신사역에서 멉니다. 서울대입구역도요.").closed.length, 0);
+  assert.equal(read("서울숲클라이밍 신사점").closed.length, 0);
+});
+test("지점과 색", () => {
+  const r = read("더클라임 양재점과 클라이밍파크 성수점이 좋아요. 파란색부터 풀어 보세요.");
+  assert.deepEqual(r.brands, [{ id: "theclimb", gyms: ["theclimb-yangjae"] }, { id: "park", gyms: ["park-seongsu"] }]);
+  assert.equal(r.color, true);
+  assert.equal(read("더클라이밍 (The Climbing) 전 지점").brands.length, 0);
+});
+test("초보라면의 보라는 색으로 세지 않는다", () => {
+  const f = (t) => readAnswer(t, { gyms: [], closed: [] }).color;
+  assert.equal(f("초보라면 연남점에 가 보라고 합니다."), false);
+  assert.equal(f("노랑부터 푸세요"), true);
+  assert.equal(f("입문은 보라색 문제"), true);
+});
+test("목록에 없는 지점의 요일은 브랜드 전체로 번지지 않는다", () => {
+  assert.equal(days("- 서울숲클라이밍 건대점: 매주 수요일마다 문제를 바꿉니다.").length, 0);
+  assert.equal(days("- 더클라임 강남점: 넓습니다.\n- 행클라임 구파발점: 매주 월요일마다 루트 세팅을 합니다.").length, 0);
+});
+test("괄호에 나열한 지점 모두, 두 요일 모두", () => {
+  assert.deepEqual(days("- 클라이밍파크 (종로·강남 등). 매주 월요일 정규 세팅을 합니다.").map((f) => f.gym).sort(), ["park-gangnam", "park-jongno"]);
+  assert.deepEqual(days("서울숲클라이밍 종로점: 매주 수요일 정규 세팅, 매주 목요일 위클리 세팅").map((f) => [f.gym, f.v]), [["seoulforest-jongno", 3], ["seoulforest-jongno", 4]]);
+});
+test("체감과 이용권 값", () => {
+  assert.deepEqual(read("더클라임 마곡점은 난이도가 매콤한 편입니다.").facts.map((f) => [f.gym, f.kind, f.v]), [["theclimb-magok", "feel", 1]]);
+  assert.equal(read("클라이밍파크 | 성수 등 | 일일권 20,000원 / 1개월권 130,000원").facts[0].v, 20000);
+  assert.equal(read("더클라임 강남점 | 일일 이용권 + 체험강습 30,000원").facts.length, 0);
+});
+test("출처 제목에만 나오거나 폐점했다고 밝힌 지점", () => {
+  assert.equal(read("[더클라임 서울대점 후기](https://a.b/c)").closed.length, 0);
+  assert.equal(read("더클라임 신사점은 폐점했습니다.").closed[0].aware, true);
+});

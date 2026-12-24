@@ -1,0 +1,123 @@
+// 색 환산, 지하철 시간, 크루 추천. 브라우저와 테스트가 같이 씁니다.
+export const mid = ([, a, b]) => (a + b) / 2;
+export const gradeKey = (gym) => gym.grade || gym.brand;
+
+// 다른 암장에서 같은 난이도 위치에 걸치는 색을 겹치는 폭이 큰 순서로 돌려준다.
+// shift: 내 체감 보정. 양수면 비교표보다 어렵게 느꼈다는 뜻이라 더 쉬운 쪽에서 찾는다.
+export function convert(grades, fromKey, colorName, toKey, shift = 0) {
+  const base = grades.brands[fromKey]?.colors.find((c) => c[0] === colorName);
+  const from = base && [base[0], base[1] + shift, base[2] + shift];
+  const to = grades.brands[toKey]?.colors ?? [];
+  if (!from || !to.length) return null;
+  const hits = to
+    .map((c, i) => ({ color: c[0], i, overlap: Math.min(from[2], c[2]) - Math.max(from[1], c[1]) + 1 }))
+    .filter((h) => h.overlap > 0)
+    .sort((x, y) => y.overlap - x.overlap || Math.abs(mid(to[x.i]) - mid(from)) - Math.abs(mid(to[y.i]) - mid(from)));
+  if (!hits.length) {
+    const easier = mid(from) > mid(to[to.length - 1]);
+    return { match: null, beyond: easier ? "easy" : "hard", start: easier ? to[to.length - 1][0] : null };
+  }
+  const best = hits[0];
+  return {
+    match: best.color,
+    also: hits.slice(1).filter((h) => h.overlap >= 2).map((h) => h.color),
+    warmup: to[best.i + 1]?.[0] ?? null,
+    project: to[best.i - 1]?.[0] ?? null,
+  };
+}
+
+const STOP = 2, TRANSFER = 5;
+export function buildGraph(lines) {
+  const g = new Map();
+  const link = (a, b, w) => {
+    if (!g.has(a)) g.set(a, []);
+    if (!g.has(b)) g.set(b, []);
+    g.get(a).push([b, w]); g.get(b).push([a, w]);
+  };
+  const seen = new Map();
+  for (const [line, stops] of Object.entries(lines)) {
+    stops.forEach((s, i) => {
+      const node = `${s}|${line}`;
+      if (i) link(`${stops[i - 1]}|${line}`, node, STOP);
+      if (!seen.has(s)) seen.set(s, new Set());
+      seen.get(s).add(line);
+    });
+  }
+  for (const [s, ls] of seen) {
+    const arr = [...ls];
+    arr.forEach((a, i) => arr.slice(i + 1).forEach((b) => link(`${s}|${a}`, `${s}|${b}`, a[0] === b[0] && /\d/.test(a[0]) ? 2 : TRANSFER)));
+  }
+  return { g, stations: seen };
+}
+export function minutesFrom(graph, station) {
+  const out = new Map(), dist = new Map(), done = new Set();
+  if (!graph.stations.has(station)) return out;
+  for (const l of graph.stations.get(station)) dist.set(`${station}|${l}`, 0);
+  while (true) {
+    let u = null, d = Infinity;
+    for (const [k, v] of dist) if (!done.has(k) && v < d) { u = k; d = v; }
+    if (u === null) break;
+    done.add(u);
+    const s = u.split("|")[0];
+    if (!out.has(s)) out.set(s, d);
+    for (const [v, w] of graph.g.get(u) ?? []) if (d + w < (dist.get(v) ?? Infinity)) dist.set(v, d + w);
+  }
+  return out;
+}
+
+export function recommend({ gyms, grades, graph, members }) {
+  const times = members.map((m) => minutesFrom(graph, m.station));
+  const ranked = [], unknown = [];
+  for (const gym of gyms) {
+    const minutes = times.map((t) => t.get(gym.station) ?? null);
+    if (minutes.includes(null)) continue;
+    const key = gradeKey(gym);
+    const row = { gym, minutes, max: Math.max(...minutes), total: minutes.reduce((a, b) => a + b, 0) };
+    if (!grades.brands[key].colors.length) { unknown.push(row); continue; }
+    row.fits = members.map((m) => convert(grades, m.brand, m.color, key));
+    // 몸풀기, 딱 맞는 색, 도전할 색이 모두 있어야 그 사람에게 충분하다.
+    row.choices = row.fits.map((f) => (f?.match ? 1 + !!f.warmup + !!f.project : 0));
+    row.short = members.filter((_, i) => row.choices[i] < 3).map((m) => m.name);
+    row.score = row.max + row.total / members.length / 4 + row.choices.reduce((a, c) => a + (3 - c) * 12, 0);
+    ranked.push(row);
+  }
+  const by = (k) => (a, b) => a[k] - b[k];
+  return { ranked: ranked.sort(by("score")), unknown: unknown.sort(by("max")) };
+}
+
+export const norm = (s) => s.toLowerCase().replace(/[^0-9a-z가-힣]/g, "");
+export const encodeCrew = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export function decodeCrew(s) {
+  try {
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
+    return Array.isArray(o.m) ? o : null;
+  } catch { return null; }
+}
+
+// AI 답변에서 이 지점의 세팅 요일을 고른다. 지점을 콕 집은 말이 브랜드 전체 이야기보다 먼저고,
+// 주마다 말이 다르면 가장 최근 주를 쓰되 예전 말도 older로 남긴다.
+export function setDays(facts, gym) {
+  const day = facts.filter((f) => f.kind === "day");
+  let own = day.filter((f) => f.gym === gym.id);
+  if (!own.length) own = day.filter((f) => !f.gym && f.brand === gym.brand);
+  if (!own.length) return null;
+  const latest = own.map((f) => f.week).sort().at(-1), now = own.filter((f) => f.week === latest);
+  const days = [...new Set(now.map((f) => f.v))].sort();
+  const same = own.filter((f) => days.includes(f.v));
+  return { days, whole: !own[0].gym, answers: new Set(same.map((f) => f.week + f.q + f.ai)).size, said: same.find((f) => f.url) ?? now[0], older: own.filter((f) => !days.includes(f.v)) };
+}
+// 가장 최근 세팅일부터 며칠 지났는지. 세팅한 날이 0이다.
+export const wallAge = (weekday, days) => (days?.length ? Math.min(...days.map((d) => (weekday - d + 7) % 7)) : null);
+
+// 사진에서 읽은 색을 그 암장이 쓰는 색 이름 중 가까운 순서로 돌려준다(Lab 거리, 밝기는 조명을 타서 덜 본다).
+const REF = { 흰색: [[238, 238, 234]], 노랑: [[242, 206, 40], [200, 165, 30]], 주황: [[236, 126, 34], [200, 100, 30]], 초록: [[40, 140, 72], [110, 185, 60], [20, 85, 45]], 파랑: [[44, 110, 212], [70, 150, 225], [30, 80, 160]], 남색: [[28, 48, 112], [35, 45, 80]], 빨강: [[206, 42, 42], [150, 25, 30]], 핑크: [[226, 84, 150], [240, 150, 190]], 보라: [[118, 64, 178], [80, 45, 120]], 회색: [[140, 143, 143], [95, 97, 98]], 갈색: [[116, 74, 42], [85, 55, 35]], 검정: [[26, 26, 28], [50, 50, 52]] };
+function lab(rgb) {
+  const [r, g, b] = rgb.map((v) => ((v /= 255) > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92));
+  const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+export function nearestColors(rgb, names) {
+  const p = lab(rgb), d = (q) => Math.hypot((p[0] - q[0]) * 0.6, p[1] - q[1], p[2] - q[2]);
+  return names.map((n) => [n, Math.min(...REF[n].map((r) => d(lab(r))))]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+}

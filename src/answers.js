@@ -1,0 +1,92 @@
+// AI 답변 글에서 암장마다 한 말을 찾는다: 세팅 요일, 난이도 체감, 이용권 값, 문 닫은 지점, 색 이름.
+// 데이터 정리(scripts/digest.mjs)와 화면의 '붙여 넣기'가 같이 쓴다.
+export const BRANDS = [
+  ["theclimb", /더\s?클라임(?!\s?어스)|the\s?climb(?!ing)/gi],
+  ["seoulforest", /서울숲\s?클라이밍/g],
+  ["peakers", /피커스(?:\s?클라이밍)?|peakers(?:\s?클라이밍)?/gi],
+  ["park", /클라이밍\s?파크|climbing\s?park/gi],
+  ["son", /손상원\s?클라이밍(?:\s?짐)?/g],
+  ["damjang", /신촌\s?담장|담장\s?클라이밍/g],
+];
+const COLOR = /흰색|하양|하얀색|노랑|노란색|주황|초록|파랑|파란색|남색|빨강|빨간색|핑크|분홍|회색|갈색|검정|검은색|(?:^|[\s,·/(>→~])보라(?=색|\s*[,·/)>→~])/; // "초보라면"의 보라는 색이 아니다
+const UNSURE = /확인하지 못|찾지 못|언급은 없|보장은 아|근거는|암장들|암장은 보통/;
+const AWARE = /폐점|폐업|문을 닫|영업\s?종료/;
+const OTHER = /클라이밍|클라임|볼더|짐\b|센터/; // 우리 목록에 없는 암장의 이야기가 시작되는 줄
+
+const branches = (g) => [g.name.match(/\s(\S+)점$/)?.[1], g.aka?.replace(/점$/, "")].filter(Boolean);
+export const clean = (s) => s
+  .replace(/\\([^\w\s])/g, "$1").replace(/\*\*|`|\[강조 표시 (?:시작|끝)\]/g, "")
+  .replace(/\(https?:[^\s)]*\)?/g, "").replace(/https?:\S+/g, "")
+  .replace(/(?:^|(?<=\s))_?[A-Za-z0-9-]*_[A-Za-z0-9_-]{8,}/g, "").replace(/\[\d+(?:,\s*\d+)*\]/g, "").replace(/\s{2,}/g, " ").trim();
+const brandsIn = (l) => BRANDS.flatMap(([id, re]) => [...l.matchAll(re)].map((m) => ({ id, at: m.index, end: m.index + m[0].length }))).sort((a, b) => a.at - b.at);
+
+// 그 말이 들어 있는 문장만 잘라 온다. 길면 앞뒤를 줄인다.
+function quote(line, at, end = at, max = 96) {
+  let a = 0, z = line.length;
+  for (const m of line.matchAll(/[.!?]\s+|\s\|\s/g)) { const e = m.index + m[0].length; if (e <= at) a = e; else if (m.index >= end) { z = m.index + (m[0][0] === " " ? 0 : 1); break; } }
+  if (z - a > max) { const s = Math.max(a, Math.min(at - max / 2, z - max)), e = s + max; return (s > a ? "…" : "") + line.slice(s, e).replace(/^[-*•|#\d.\s]+/, "").trim() + (e < z ? "…" : ""); }
+  return line.slice(a, z).replace(/^[-*•|#\d.\s]+/, "").trim();
+}
+
+export function readAnswer(text, { gyms, closed }, cites = []) {
+  const facts = [], shut = new Map(), found = new Map();
+  let ctx = null; // { brand, gyms, other } 앞에서 말하던 암장
+  const add = (f) => { if (!facts.some((x) => x.kind === f.kind && x.brand === f.brand && x.gym === f.gym && x.v === f.v)) facts.push(f); };
+  for (const raw of text.split(/\n+/)) {
+    const line = clean(raw);
+    if (!line) continue;
+    const hits = brandsIn(line);
+    const spots = []; // 줄에 나온 지점들
+    const near = (i) => hits.filter((h) => h.at <= i).at(-1)?.id ?? (hits.length ? null : ctx?.brand);
+    for (const g of gyms) for (const b of branches(g)) for (const m of line.matchAll(new RegExp(`${b}(?=점|\\s*[,·/)|:]|\\s등|$)`, "g"))) {
+      const before = line.slice(0, m.index);
+      if (/[가-힣]$/.test(before) && !/(클라임|클라이밍|파크|피커스|짐)$/.test(before)) continue;
+      if (near(m.index) === g.brand) spots.push({ at: m.index, gym: g.id, brand: g.brand });
+    }
+    spots.sort((a, b) => a.at - b.at);
+    const head = line.slice(0, 40);
+    if (hits.length) {
+      const h = hits.at(-1), own = spots.filter((s) => s.at > h.at && s.at < h.end + 60);
+      const stranger = !own.length && /^\s*[(]?\s*([가-힣]{2,4})점/.exec(line.slice(h.end));
+      ctx = { brand: h.id, gyms: own.map((s) => s.gym), other: !!stranger };
+    } else if (/^(\d+\.|#+)\s/.test(line) || (OTHER.test(head) && !spots.length && /^[-*•|\[]/.test(line))) ctx = null;
+
+    for (const h of hits) if (!found.has(h.id)) found.set(h.id, new Set());
+    for (const s of spots) (found.get(s.brand) ?? found.set(s.brand, new Set()).get(s.brand)).add(s.gym);
+    if (!/^\[?.{0,3}\]?\s*\[.*\]\s*$/.test(line)) for (const c of closed) {
+      const m = line.match(new RegExp(c.text));
+      if (!m || near(m.index) !== c.brand || shut.has(c.id)) continue;
+      // 이름이 출처 제목에만 있거나 다른 암장과 견주려고 쓴 줄은 추천이 아니다.
+      if (/^\W*\[[^\]]*\]/.test(line) || /비교/.test(line)) continue;
+      shut.set(c.id, { id: c.id, aware: AWARE.test(line), quote: quote(line, m.index) });
+    }
+    if (UNSURE.test(line)) continue;
+
+    // i번째 글자에서 한 말이 어느 암장 이야기인지
+    const about = (i) => {
+      const from = hits.filter((h) => h.at <= i).at(-1), to = hits.find((h) => h.at > i)?.at ?? line.length;
+      const brand = from?.id ?? ctx?.brand;
+      if (!brand) return [];
+      const mine = spots.filter((s) => s.brand === brand && s.at >= (from?.at ?? 0) && s.at < to);
+      const prior = mine.filter((s) => s.at < i), use = prior.length ? prior : mine.filter((s) => s.at - i < 60);
+      // 문장 안에 바로 앞에 놓인 지점이 있으면 그 지점만, 나열이면 모두
+      if (use.length) { const last = use.at(-1), list = use.filter((s, k) => use.slice(k).every((x, j, a) => !j || x.at - a[j - 1].at < 12)); return (list.length ? list : [last]).map((s) => ({ brand, gym: s.gym })); }
+      if (from && /^\s*\(?\s*[가-힣]{2,4}점/.test(line.slice(from.end))) return [];
+      if (!from && ctx?.other) return [];
+      if (!from && ctx?.gyms.length) return ctx.gyms.map((gym) => ({ brand, gym }));
+      return [{ brand, gym: null }];
+    };
+    const url = () => { const t = line.match(/^\W*(?:\[?\d*\]?\s*)?\[(.{6,}?)(?:\s?\.\.\.)?\]\s*(?:—|$)/)?.[1]; return t && cites.find(([c]) => c && clean(c).slice(0, 14) === t.slice(0, 14))?.[1]; };
+    const say = (kind, v, i, end) => { for (const a of about(i)) add({ ...a, kind, v, quote: quote(line, i, end), ...(url() && { url: url() }) }); };
+
+    if (/세팅|셋팅|문제|리셋/.test(line)) {
+      for (const m of line.matchAll(/매주\s*(?:정기\s*)?([월화수목금토일])요일(?!\s*등)/g)) say("day", "일월화수목금토".indexOf(m[1]), m.index);
+      if (!/매주\s*(?:혹은|또는|~)\s*격주/.test(line)) for (const m of line.matchAll(/격주|[2-4]주마다|매주/g)) say("every", m[0] === "매주" ? 1 : m[0] === "격주" ? 2 : Number(m[0][0]), m.index);
+    }
+    for (const m of line.matchAll(/(?:비교적|상대적으로)\s?쉬[운워]|난이도가?\s?(?:비교적\s?)?(?:쉬운|후한)/g)) say("feel", -1, m.index);
+    for (const m of line.matchAll(/난이도[가는]?[^.|]{0,14}(?:매콤|매운|빡센|짠\s)/g)) say("feel", 1, m.index);
+    for (const m of line.matchAll(/일일\s?(?:이용)?권[^0-9|+되]{0,14}?(?:([0-9]{1,2}),?([0-9]{3})\s?원|([0-9])만\s?원)/g)) say("pass", m[3] ? m[3] * 1e4 : Number(m[1] + m[2]), m.index, m.index + m[0].length);
+  }
+  const list = facts.filter((f) => f.gym || !["feel"].includes(f.kind));
+  return { color: COLOR.test(text), facts: list, closed: [...shut.values()], brands: [...found].map(([id, s]) => ({ id, gyms: [...s] })) };
+}
