@@ -71,7 +71,7 @@ let sheet;
 export function openMe() {
   if (!sheet) {
     sheet = document.createElement("dialog"); sheet.className = "sheet"; sheet.setAttribute("aria-labelledby", "me-title");
-    sheet.innerHTML = `<form method="dialog"><div class="head"><h2 id="me-title">내 정보</h2><button type="button" class="btn sub" data-close>닫기</button></div><div class="pick"></div><label class="field"><b>출발역 <small>비워도 돼요</small></b><input list="me-st" autocomplete="off" placeholder="예: 강남"></label><p class="err" role="alert"></p><button class="btn wide" value="save">저장하기</button><p class="note">이 기기에만 저장돼요.</p></form>`;
+    sheet.innerHTML = `<form method="dialog"><div class="head"><h2 id="me-title" tabindex="-1" autofocus>내 정보</h2><button type="button" class="btn sub" data-close>닫기</button></div><div class="pick"></div><label class="field"><b>출발역 <small>비워도 돼요</small></b><input list="me-st" autocomplete="off" placeholder="예: 강남"></label><p class="err" role="alert"></p><button class="btn wide" value="save">저장하기</button><p class="note">이 기기에만 저장돼요.</p></form>`;
     sheet.append(stationList("me-st")); document.body.append(sheet);
     sheet.addEventListener("click", (e) => { if (e.target === sheet || e.target.closest("[data-close]")) sheet.close(); }); // 바깥을 눌러도 닫힌다
   }

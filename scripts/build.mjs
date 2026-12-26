@@ -80,10 +80,10 @@ const NAV = [ // 휴대폰에서는 화면 아래에 붙는다
 const TABS = { find: [["find/", "조건으로 찾기"], ["ai/", "AI 추천 확인하기"]], color: [["color/", "색 비교표"], ["photo/", "벽 사진으로 보기"]] };
 const urls = [];
 // 화면 틀. h1과 한 줄 설명은 늘 같은 자리. 그 위에는 메뉴 하나에 든 두 화면을 오가는 tabs나 한 단계 위로 가는 back이 온다.
-function page(file, { title, desc, h1, lead, tabs, back, body, script }) {
-  const depth = file.split("/").length - 1, up = "../".repeat(depth) || "./", put = (s) => s.replaceAll("{up}", up);
+function page(file, { title, desc, h1, lead, tabs, back, body, script, root: at }) {
+  const depth = file.split("/").length - 1, up = at ?? ("../".repeat(depth) || "./"), put = (s) => s.replaceAll("{up}", up);
   const url = SITE && `${SITE}/${file.replace(/index\.html$/, "")}`;
-  urls.push(url);
+  if (!at) urls.push(url);
   const pic = `${file.replace(/\/?index\.html$/, "").replaceAll("/", "-") || "home"}.png`, og = fs.existsSync(path.join(root, "src/og", pic)) ? `og/${encodeURIComponent(pic)}` : "og.png";
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f1f3f3">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website">${SITE ? `<meta property="og:image" content="${SITE}/${og}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta property="og:url" content="${url}"><link rel="canonical" href="${url}">` : ""}
@@ -200,6 +200,10 @@ page("crew/index.html", { title: "실력이 달라도 같이 갈 암장 찾기 |
   body: cols(`<section class="card"><label class="field line"><b>가는 날</b><input type="date" id="date"></label></section><section class="card"><div class="head"><h2>같이 갈 사람</h2><span id="many" class="meta"></span></div><ul id="members" class="people" hidden></ul><button type="button" class="btn sub wide" id="more" hidden>한 명 더 넣기</button>
 <form id="add" class="group"><div class="pair"><label class="field"><b>이름</b><input name="who" maxlength="12" autocomplete="off" placeholder="예: 지우"></label><label class="field"><b>출발역</b><input name="station" list="st" autocomplete="off" placeholder="예: 강남"></label></div><div id="pick" class="pick"><div class="field"><b>자주 가는 암장</b>${chips(graded.map(([k, b]) => [k, b.name]), "theclimb", "자주 가는 암장")}</div><div class="field"><b>거기서 평소 푸는 색</b>${tapes(grades.brands.theclimb.colors, null, "평소 푸는 색")}</div></div><p class="err" role="alert"></p><button class="btn wide">이 사람 넣기</button></form></section>`,
     `<section id="out" class="wait" aria-live="polite"><noscript><p>이 화면은 자바스크립트가 켜져 있어야 해요.</p></noscript></section>`), script: "crew.js" });
+
+// 없는 주소. 어느 깊이에서 열려도 모양이 나오게 맨 위 주소부터 적는다.
+page("404.html", { title: "없는 화면 | 새벽", desc: "찾는 화면이 없어요.", root: SITE ? `${new URL(SITE).pathname.replace(/\/$/, "")}/` : "/",
+  h1: "이 주소에는 화면이 없어요", lead: "주소가 바뀌었거나 잘못 적혔을 수 있어요.", body: links([["{up}", "오늘 갈 암장 보기"], ["{up}gyms/", `서울 암장 ${gyms.length}곳 모두 보기`]]) });
 
 const brandList = Object.entries(grades.brands).filter(([k]) => k !== "parkjongno");
 page("gyms/index.html", { title: `서울 클라이밍장 ${gyms.length}곳 | 새벽`, desc: "더클라임, 서울숲클라이밍, 피커스, 클라이밍파크, 손상원, 신촌담장의 서울 지점과 가까운 역.",

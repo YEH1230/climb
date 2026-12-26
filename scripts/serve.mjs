@@ -10,5 +10,5 @@ http.createServer((req, res) => {
   try { f = path.join(dist, decodeURIComponent(req.url.split(/[?#]/)[0])); } catch { res.writeHead(400).end(); return; }
   if (!f.startsWith(dist)) { res.writeHead(403).end(); return; }
   if (f.endsWith(path.sep)) f = path.join(f, "index.html");
-  fs.readFile(f, (e, b) => e ? res.writeHead(404, { "content-type": types[".txt"] }).end("없는 페이지입니다") : res.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }).end(b));
+  fs.readFile(f, (e, b) => e ? res.writeHead(404, { "content-type": types[".html"] }).end(fs.readFileSync(path.join(dist, "404.html"))) : res.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream" }).end(b));
 }).listen(port, "127.0.0.1", () => console.log(`http://localhost:${port} 에서 열렸습니다. 끄려면 Ctrl+C`));
