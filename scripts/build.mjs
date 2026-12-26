@@ -120,7 +120,7 @@ page("index.html", {
   h1: "오늘 어느 암장에 갈까요?", lead: "새 문제가 나온 지 얼마 안 된 곳부터 보여 드려요.",
   body: cols(`${me}<section class="card"><div class="days" id="days" role="group" aria-label="가는 날"></div></section>`,
     `<section id="board" aria-live="polite"><h2>새 문제가 나오는 암장</h2><ul class="list">${plan.map((g) => gymRow(g, { color: start(g), tags: [`${dayText(g.days)}마다`] })).join("")}</ul></section>
-<section><h2>원하는 조건이 있나요?</h2>${links([...WANTS.filter((w) => w.slug).map((w) => [`{up}find/${w.slug}/`, w.label]), ["{up}ai/", "AI 추천 확인하기"]])}</section>
+<section><h2>다른 방법으로 찾기</h2>${links([...WANTS.filter((w) => w.slug).map((w) => [`{up}find/${w.slug}/`, w.label]), ["{up}ai/", "AI 추천 확인하기"]])}</section>
 <section><h2>이 순서가 궁금하다면</h2><div class="folds">${fold("요일은 어디서 알았나요?", gen ? `<p>${link(qHref(setAsked[0]), "GenRank.com")}이 매주 AI에게 묻는 “문제 세팅 자주 바꾸는 볼더링장 추천해 줘”의 답변에서 찾았어요. ${weeks}주 동안 나온 답변 ${setAsked.length}개 가운데 ${setAnswered.length}개만 요일까지 말했어요. 말한 곳은 ${speakers} 확인된 일정이 아니니 가기 전에 암장 공지를 보세요.</p><p class="note">${week(gen.week)}까지</p>` : `<p>GenRank.com 답변을 아직 받지 못해 지점 안내로 확인한 곳만 보여 드려요.</p>`)}${gen ? fold("이번 주에 AI의 말이 달라진 곳", (news.join("") || `<p>지난주와 같아요.</p>`) + `<p class="note">GenRank.com은 일요일마다 새로 물어봐요. 다음 주에 다시 확인해 보세요.</p>`) : ""}${fold("요일별로 모아 보기", dayLinks())}${fold("찾는 암장이 목록에 없어요", `<p>${gyms.length - plan.length}곳은 새 문제가 나오는 요일을 아직 몰라요. ${link("{up}find/", "암장 찾기")}에서 암장을 열고 새 문제가 나온 날을 적으면 이 목록에도 나와요.</p>`)}</div></section>`), script: "home.js" });
 for (const [d, l] of dayPages) page(`day/${DAY[d]}/index.html`, { title: `${DAY[d]}요일에 새 문제가 나오는 서울 암장 ${l.length}곳 | 새벽`, desc: `${known(l)}. AI 답변이 말한 ${DAY[d]}요일 세팅과 그 근거를 모았어요.`,
   back: ["", "오늘"], h1: `${DAY[d]}요일에 새 문제가 나오는 암장`, lead: "AI 답변이 말한 요일이에요. 가기 전에 암장 공지를 확인하세요.",
