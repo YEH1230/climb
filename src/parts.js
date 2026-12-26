@@ -1,0 +1,41 @@
+// 화면 조각. 만드는 쪽(scripts/build.mjs)과 브라우저가 같은 함수를 써서 모든 화면이 같은 모양이 된다.
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const DAY = "일월화수목금토";
+export const dayText = (days) => `${days.map((d) => DAY[d]).join("·")}요일`;
+export const josa = (w, a, b) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? a : b);
+export const mapUrl = (name) => `https://map.naver.com/p/search/${encodeURIComponent(name)}`;
+const out = (href) => (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : "");
+export const link = (href, text) => `<a href="${esc(href)}"${out(href)}>${text}</a>`;
+export const btn = (href, text, cls = "btn sub") => `<a class="${cls}" href="${esc(href)}"${out(href)}>${text}</a>`;
+
+export const tape = (c) => `<span class="tape" data-c="${c}">${c}</span>`;
+export const hold = (color, n = 0, cls = "") => `<i class="hold ${cls}"${color ? ` data-c="${color}"` : ""} style="--age:${Math.min(n ?? 0, 6)}" aria-hidden="true"></i>`;
+
+// 고르기 단추 묶음. items: [값, 글자(HTML)]
+export const chips = (items, on, name) => `<div class="chips" role="group" aria-label="${name}">${items.map(([v, t]) => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${[].concat(on).includes(v)}">${t}</button>`).join("")}</div>`;
+export const tapes = (colors, on, name) => `<div class="tapes" role="group" aria-label="${name}">${[...colors].reverse().map(([c]) => `<button type="button" data-v="${c}" aria-pressed="${c === on}">${tape(c)}</button>`).join("")}</div>`;
+
+export const ago = (n) => (n === 0 ? "오늘" : n === 1 ? "하루 전" : `${n}일 전`);
+export const stop = (s) => (s.endsWith("역") ? s : `${s}역`); // "서울역"은 그대로
+export const trip = (min) => (min == null ? "" : min ? `지하철 ${min}분` : "출발역 근처");
+
+// 암장 한 줄. 어디서든 누르면 암장 정보로 간다.
+// g: 암장, color: 처음 풀 색, rank: 여러 사람이 볼 때 색 대신 붙는 순위, wall: wallOn 결과, day: 그날을 부르는 말, tags: 이름표, more: 줄 아래에 붙는 것
+export function gymRow(g, { up = "./", color, wall, min, rank, day = "오늘", tags = [], more = "" } = {}) {
+  const n = wall?.n;
+  return `<li class="gym" data-id="${g.id}"><a class="gym-link" href="${up}gym/${g.id}/">${rank ? `<span class="rank">${rank}</span>` : hold(color, n)}<span class="gym-main"><b>${esc(g.name)}</b><span class="meta">${[`${g.station}역`, trip(min)].filter(Boolean).join(" · ")}</span>${rank ? "" : color ? `<span>${tape(color)}부터</span>` : `<span class="meta">색 자료 없음</span>`}${tags.length ? `<span class="tags">${tags.map((t) => `<i>${t}</i>`).join("")}</span>` : ""}</span>${
+    n == null ? "" : `<span class="gym-new${n < 2 ? " hot" : ""}"><small>새 문제</small><b>${n === 0 ? day : ago(n)}</b></span>`}</a>${more}</li>`;
+}
+
+// AI가 한 말. 인용, AI 이름, 측정 주, 질문 링크가 늘 같은 순서로 붙는다.
+export const cite = (f, head = "") => `<figure class="cite">${head ? `<b>${head}</b>` : ""}<blockquote>“${esc(f.quote)}”</blockquote><figcaption>${esc(f.ai)}${f.week ? `, ${f.week}` : ""}<br>${link(f.href, f.q ? `질문 “${esc(f.q)}”` : "안내 보기")}</figcaption></figure>`;
+export const fold = (title, body, open = false) => `<details class="fold"${open ? " open" : ""}><summary>${title}</summary><div>${body}</div></details>`;
+export const facts = (rows) => `<dl class="facts">${rows.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
+
+// 색 비교 결과 표. rows: [암장 이름, convert 결과, 내 체감을 넣었는지]
+export const convTable = (rows) => `<table class="conv"><thead><tr><th scope="col">암장</th><th scope="col">몸풀기</th><th scope="col">이 색부터</th><th scope="col">도전</th></tr></thead><tbody>${rows.map(([name, r, felt]) => `<tr><th scope="row">${name}${felt ? "<small>내 체감 반영</small>" : ""}</th>${
+  r.match ? `<td>${r.warmup ? tape(r.warmup) : "–"}</td><td>${[r.match, ...r.also].map(tape).join(" ")}</td><td>${r.project ? tape(r.project) : "–"}</td>`
+    : `<td colspan="3">${r.beyond === "hard" ? "가장 어려운 색보다 위예요" : `가장 쉬운 ${tape(r.start)}부터`}</td>`}</tr>`).join("")}</tbody></table>`;
+
+// 내 정보 막대. 색과 출발역은 여기 한 곳에서만 바꾼다.
+export const meBar = ({ name, color, station, known, first }) => `<div class="me-now"><small>${known ? "내 정보" : "예시로 보는 중"}</small><p>${first ? "클라이밍이 처음" : `${name} ${tape(color)}`}${station ? `<span>${stop(station)} 출발</span>` : ""}</p></div><button type="button" class="btn ${known ? "sub" : ""}">${known ? "바꾸기" : "내 색 고르기"}</button>`;

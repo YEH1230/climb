@@ -1,11 +1,23 @@
-const box = document.getElementById("set"), input = box.querySelector("input"), ago = box.querySelector(".ago"), key = `set:${box.dataset.id}`;
-try { input.value = localStorage.getItem(key) || ""; } catch {}
-const say = (n) => n < 0 ? "아직 오지 않은 날짜입니다." : n === 0 ? "오늘 새 문제가 나옵니다." : `${n}일 전에 나온 문제입니다.`;
+import { $, me, onMe, byId, minutes, startColor, wallOf, lastSet, addCalendar, feltBox, iso } from "./ui.js";
+import { DAY, ago, dayText, facts, hold, stop, tape, trip } from "./parts.js";
+const g = byId($("#sum").dataset.id), set = $("#set"), felt = $("#felt");
+const dates = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); return d; });
 function draw() {
-  const today = new Date(); today.setHours(12, 0, 0, 0);
-  if (input.value) { ago.textContent = say(Math.round((today - new Date(`${input.value}T12:00`)) / 864e5)); }
-  else if (box.dataset.day) ago.textContent = `그 말대로라면 ${say(Math.min(...[...box.dataset.day].map((d) => (today.getDay() - d + 7) % 7)))}`;
-  else ago.textContent = "";
+  const color = startColor(g.key), wall = wallOf(g), min = minutes()(g);
+  const by = !wall ? "" : wall.mine ? "내가 적은 날짜로 셌어요." : g.plan.answers ? `AI 답변 ${g.plan.answers}개가 ${g.plan.whole ? "브랜드 전체를 두고 " : ""}매주 ${dayText(wall.days)}이라고 했어요.` : `지점 안내에 매주 ${dayText(wall.days)}이라고 나와요.`;
+  $("#facts").innerHTML = facts([
+    ["처음 풀 색", color ? `${tape(color)}부터` : "색 자료가 부족해요"],
+    ["새 문제", wall ? `<b>${ago(wall.n)}</b><br><small>${by}</small>` : "나오는 요일을 아직 몰라요"],
+    ["난이도", g.feel ? `${g.feel.v < 0 ? "쉬운 편" : "어려운 편"}<br><small>AI 답변 ${g.feel.n}개의 말. ${g.feel.v < 0 ? "한 단계 위도 노려 보세요." : "한 단계 아래로 몸을 풀고 시작하세요."}</small>` : ""],
+    ["가는 시간", min === null ? "" : min ? `${stop(me.station)}에서 ${trip(min)}쯤` : `${stop(me.station)} 바로 근처`],
+    ["일일권", g.pass ? `${g.pass}<br><small>AI 답변 ${g.paid.n}개의 말. 바뀌었을 수 있어요.</small>` : ""],
+  ].filter(([, v]) => v));
+  $("#week").innerHTML = dates.map((d, i) => { const w = wallOf(g, d); return `<li class="${w?.n === 0 ? "hot" : ""}"><small>${i ? DAY[d.getDay()] : "오늘"}</small>${hold(color, w?.n ?? 0)}</li>`; }).join("");
+  $("#week").closest(".card").hidden = !wall;
+  if (wall) $("#week-note").textContent = wall.days ? `${dayText(wall.days)}에 새 문제가 나와요. 홀드에 흰 초크가 많을수록 오래된 문제예요.` : "홀드에 흰 초크가 많을수록 오래된 문제예요.";
 }
-input.onchange = () => { try { input.value ? localStorage.setItem(key, input.value) : localStorage.removeItem(key); } catch {} draw(); };
-draw();
+set.value = lastSet(g.id); set.max = iso(new Date());
+set.onchange = () => { try { set.value ? localStorage.setItem(`set:${g.id}`, set.value) : localStorage.removeItem(`set:${g.id}`); } catch {} draw(); };
+$("#cal").onclick = () => { const i = dates.findIndex((d) => wallOf(g, d)?.n === 0); addCalendar(g, iso(dates[Math.max(i, 0)]), startColor(g.key)); };
+if (felt) feltBox(felt, g.key, draw);
+onMe(draw);

@@ -1,86 +1,64 @@
-import { buildGraph, recommend, encodeCrew, decodeCrew, wallAge } from "./core.js";
-import { el, tape, store } from "./ui.js";
-const { grades, gyms, subway } = JSON.parse(document.getElementById("data").textContent);
-const graph = buildGraph(subway), $ = (s) => document.querySelector(s), form = $("#add"), date = $("#date");
-$("#st").append(...[...graph.stations.keys()].sort().map((s) => Object.assign(document.createElement("option"), { value: s })));
-const local = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const sat = new Date(); sat.setDate(sat.getDate() + ((6 - sat.getDay() + 7) % 7)); date.value = local(sat);
-let members = [], demo = false;
-const ai = { view: null, note: "" };
-async function loadAi() {
-  const slow = setTimeout(() => { ai.note = "세팅 요일 자료가 늦게 오고 있습니다."; draw(); }, 4000);
-  try {
-    const r = await fetch("../ai.json", { signal: AbortSignal.timeout(15000) });
-    if (!r.ok) throw r.status;
-    ai.view = await r.json(); ai.note = ""; $("#ai-err").hidden = true;
-  } catch { ai.note = ""; $("#ai-err").hidden = false; }
-  clearTimeout(slow); draw();
-}
+import { recommend, encodeCrew, decodeCrew } from "./core.js";
+import { $, me, graph, picker, station, stationList, wallOf, iso, addCalendar, copy } from "./ui.js";
+import { gyms, grades } from "./data.js";
+import { esc, gymRow, stop, tape } from "./parts.js";
+const form = $("#add"), date = $("#date"), out = $("#out"), err = form.querySelector(".err"), more = $("#more");
+const sat = new Date(); sat.setDate(sat.getDate() + ((6 - sat.getDay() + 7) % 7)); date.value = iso(sat);
+let members = [], demo = false, open = true, pick = {}, top = [];
+const DEMO = [["지우", "신림", "theclimb", "파랑"], ["도윤", "잠실", "seoulforest", "노랑"], ["하린", "홍대입구", "peakers", "보라"]].map(([name, station, brand, color]) => ({ name, station, brand, color }));
+
 const valid = (m) => graph.stations.has(m.station) && grades.brands[m.brand]?.colors.some((c) => c[0] === m.color);
 function read() {
   const o = decodeCrew(location.hash.slice(1));
   members = (o?.m ?? []).slice(0, 12).map(([name, station, brand, color]) => ({ name: String(name).slice(0, 12), station, brand, color })).filter(valid);
   if (/^\d{4}-\d\d-\d\d$/.test(o?.d)) date.value = o.d;
+  open = members.length < 2;
 }
 function save() { history.replaceState(null, "", members.length ? `#${encodeCrew({ d: date.value, m: members.map((m) => [m.name, m.station, m.brand, m.color]) })}` : location.pathname); draw(); }
-function colors() {
-  const bs = grades.brands[form.brand.value].colors;
-  $("#colors").replaceChildren(...[...bs].reverse().map(([c], i) => { const l = el("label", "pick"), r = document.createElement("input"); r.type = "radio"; r.name = "color"; r.value = c; r.required = !i; l.append(r, tape(c)); return l; }));
+// 새로 넣을 칸. 첫 사람의 역과 색은 내 정보로 채워 둔다. 링크를 받은 사람도 읽으므로 이름은 직접 적는다.
+function blank() {
+  const mine = !members.length && me.known;
+  form.who.value = ""; form.station.value = mine ? me.station : ""; err.textContent = "";
+  pick = mine ? { brand: me.brand, color: me.color } : { brand: members.at(-1)?.brand ?? me.brand, color: null };
+  picker($("#pick"), pick, (v) => { pick = v; err.textContent = ""; });
 }
-async function copy(btn, text, done) { try { await navigator.clipboard.writeText(text); btn.textContent = done; } catch { prompt("길게 눌러 복사하세요", text); } }
-function ics(row) {
-  const d = date.value.replaceAll("-", ""), next = new Date(`${date.value}T12:00`); next.setDate(next.getDate() + 1);
-  const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//saebyeok//KO", "BEGIN:VEVENT", `UID:${d}-${row.gym.id}@saebyeok`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${local(next).replaceAll("-", "")}`, `SUMMARY:${row.gym.name} 클라이밍`, `LOCATION:${row.gym.addr || row.gym.name}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
-  const a = el("a"); a.href = URL.createObjectURL(new Blob([body], { type: "text/calendar" })); a.download = "climbing.ics"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-const fitText = (f) => f.match ?? (f.beyond === "hard" ? "풀 색 부족" : `${f.start}부터`);
-function setting(gym) {
-  let last; try { last = localStorage.getItem(`set:${gym.id}`); } catch {} // 날짜 글자 그대로
-  const when = new Date(`${date.value}T12:00`);
-  if (last && new Date(`${last}T12:00`) <= when) return `적어 둔 세팅일부터 ${Math.round((when - new Date(`${last}T12:00`)) / 864e5) + 1}일째 되는 날입니다.`;
-  const mine = store.get("days", {})?.[gym.id], p = ai.view?.plan[gym.id];
-  const say = (days) => { const n = wallAge(when.getDay(), days); return n === 0 ? "그날 새 문제가 나옵니다" : `${n === 1 ? "하루" : `${n}일`} 전에 나온 문제입니다`; };
-  if (mine !== undefined) return `${say([mine])}(내가 확인한 ${"일월화수목금토"[mine]}요일 세팅).`;
-  if (!p) return ai.note || "세팅 요일을 말한 자료가 아직 없습니다.";
-  const link = Object.assign(el("a", "", p.from), { href: p.href, target: "_blank", rel: "noopener" });
-  return el("span", "", `${p.days.map((d) => "일월화수목금토"[d]).join("·")}요일 세팅이라면 ${say(p.days)}. `, link, el("small", "", p.week ? ` ${p.week} 주, 확인된 일정은 아닙니다.` : ""));
-}
-function card(row) {
-  const people = el("ul", "people", ...members.map((m, i) => { const f = row.fits[i], li = el("li", "", el("b", "", m.name), el("span", "", `${row.minutes[i]}분`)); li.append(f.match ? tape(f.match) : el("em", "", fitText(f))); if (f.warmup) li.append(el("small", "", "몸풀기"), tape(f.warmup)); return li; }));
-  const map = Object.assign(el("a", "btn line", "길 찾기"), { href: `https://map.naver.com/p/search/${encodeURIComponent(row.gym.name)}`, target: "_blank", rel: "noopener" });
-  const cal = el("button", "btn line", "달력에 넣기"); cal.type = "button"; cal.onclick = () => ics(row);
-  const cp = el("button", "btn", "단톡방 글 복사"); cp.type = "button";
-  cp.onclick = () => copy(cp, `${date.value} ${row.gym.name} 어때?\n${members.map((m, i) => `${m.name}: 지하철 약 ${row.minutes[i]}분, ${fitText(row.fits[i])}`).join("\n")}\n${location.href}`, "복사했습니다");
-  const link = Object.assign(el("a", "", row.gym.name), { href: `../gym/${row.gym.id}/` });
-  return el("li", "", el("h3", "", link), el("p", "", `${row.gym.station}역. 가장 먼 사람이 지하철로 약 ${row.max}분.`), people, row.short.length ? el("p", "note", `${row.short.join(", ")}님은 몸풀기나 도전할 색이 적습니다.`) : "", el("p", "", setting(row.gym)), el("div", "acts", cp, map, cal));
-}
+const fitText = (f) => (f.match ?? f.start ? `${f.match ?? f.start}부터` : "풀 색 부족");
 function draw() {
-  $("#members").replaceChildren(...members.map((m, i) => { const x = el("button", "btn line small", "빼기"); x.type = "button"; x.setAttribute("aria-label", `${m.name} 빼기`); x.onclick = () => { members.splice(i, 1); save(); }; return el("li", "", el("b", "", m.name), ` ${m.station}역, ${grades.brands[m.brand].name} `, tape(m.color), " ", x); }));
-  const out = $("#out");
+  const real = demo ? [] : members;
+  $("#many").textContent = real.length ? `${real.length}명` : "";
+  $("#members").innerHTML = real.map((m, i) => `<li><span class="gym-main"><b>${esc(m.name)}</b><span class="meta">${stop(m.station)} 출발</span><span>${grades.brands[m.brand].name} ${tape(m.color)}</span></span><button type="button" class="btn sub" data-i="${i}" aria-label="${esc(m.name)} 빼기">빼기</button></li>`).join("");
+  $("#members").hidden = !real.length; form.hidden = !open; more.hidden = open;
   if (members.length < 2) {
-    if (members.length) return out.replaceChildren(el("p", "note", "한 명 더 넣으면 결과가 나옵니다."));
-    const ex = el("button", "btn line full", "예시 크루로 먼저 보기"); ex.type = "button";
-    ex.onclick = () => { demo = true; members = [["지우", "신림", "theclimb", "파랑"], ["도윤", "잠실", "seoulforest", "노랑"], ["하린", "홍대입구", "peakers", "보라"]].map(([name, station, brand, color]) => ({ name, station, brand, color })); draw(); };
-    return out.replaceChildren(el("p", "note", "두 명부터 결과가 나옵니다."), ex);
+    out.innerHTML = `<div class="card"><h2>${members.length ? "한 명만 더 넣어 주세요" : "두 명부터 골라 드려요"}</h2><p>이름, 출발역, 평소 푸는 색을 넣으면 여기에 같이 갈 암장이 나와요.</p><button type="button" class="btn sub wide" id="demo">예시로 먼저 보기</button></div>`; return;
   }
-  const { ranked, unknown } = recommend({ gyms, grades, graph, members }), wd = new Date(`${date.value}T12:00`).getDay();
-  // 세팅 요일을 아는 곳은 벽이 새것일수록 앞으로 당긴다(하루에 2분꼴).
-  const fresh = (g) => { const d = store.get("days", {})?.[g.id], n = wallAge(wd, d === undefined ? ai.view?.plan[g.id]?.days : [d]); return n === null ? 0 : (7 - n) * 2; };
-  ranked.sort((a, b) => a.score - fresh(a.gym) - (b.score - fresh(b.gym)));
-  const share = el("button", "btn full", "이 크루 링크 복사"); share.type = "button"; share.onclick = () => copy(share, location.href, "링크를 복사했습니다");
-  out.replaceChildren(el("h2", "", demo ? "예시 크루가 같이 풀기 좋은 3곳" : "같이 풀기 좋은 3곳"), el("ol", "cards", ...ranked.slice(0, 3).map(card)), el("p", "note", `색 자료가 부족해 뺀 가까운 암장: ${unknown.map((u) => `${u.gym.name}(${u.max}분)`).join(", ")}`), el("p", "note", "시간은 정거장 2분, 환승 5분으로 셈한 대략입니다. 걷는 시간과 배차는 빠져 있습니다."), ...(demo ? [el("p", "note", "위에서 내 정보를 넣으면 예시는 사라집니다.")] : [share, el("p", "note", "받은 사람이 자기 정보를 넣으면 링크가 바뀝니다. 바뀐 링크를 다시 보내 주세요. 이름과 역은 서버로 가지 않고 링크 안에만 있습니다.")]));
+  const { ranked, unknown } = recommend({ gyms, grades, graph, members }), when = new Date(`${date.value}T12:00`);
+  // 새 문제 나오는 날을 아는 곳은 최근일수록 앞으로 당긴다(하루에 2분꼴).
+  const fresh = (g) => { const w = wallOf(g, when); return w ? Math.max(0, 7 - w.n) * 2 : 0; };
+  top = ranked.sort((a, b) => a.score - fresh(a.gym) - (b.score - fresh(b.gym))).slice(0, 3);
+  out.innerHTML = `<h2>${demo ? "예시: 세 명이 같이 가기 좋은 곳" : "같이 가기 좋은 곳"}</h2><ol class="picks">${top.map((r, i) => `${gymRow(r.gym, { up: "../", rank: i + 1, wall: wallOf(r.gym, when), day: "그날", tags: [`가장 먼 사람 ${r.max}분`], more: people(r, i) })}`).join("")}</ol>
+${demo ? `<p class="note">내 정보를 넣으면 예시는 사라져요.</p>` : `<button type="button" class="btn wide" id="share">이 모임 링크 복사하기</button><p class="note">받은 사람이 자기 정보를 넣으면 링크가 바뀌어요. 바뀐 링크를 다시 보내 주세요. 이름과 역은 링크 안에만 있고 서버로 가지 않아요.</p>`}
+<p class="note">시간은 정거장 2분, 환승 5분으로 셈한 대략이에요. ${unknown.length ? `색 자료가 부족한 ${unknown.map((u) => u.gym.name).join(", ")}은 뺐어요.` : ""}</p>`;
 }
-form.brand.onchange = colors;
+const people = (r, i) => `<ul class="people">${members.map((m, j) => { const f = r.fits[j]; return `<li><b>${esc(m.name)}</b><span class="meta">${r.minutes[j] ? `${r.minutes[j]}분` : "바로 근처"}</span><span>${f.match || f.start ? `${tape(f.match ?? f.start)}부터` : "풀 색 부족"}</span></li>`; }).join("")}</ul>${r.short.length ? `<p class="note">${esc(r.short.join(", "))}님은 몸풀기나 도전할 색이 적어요.</p>` : ""}<div class="acts"><button type="button" class="btn sub" data-copy="${i}">단톡방 글 복사</button><button type="button" class="btn sub" data-cal="${i}">달력에 넣기</button></div>`;
+
 form.onsubmit = (e) => {
   e.preventDefault();
-  const m = { name: form.elements.name.value.trim(), station: form.station.value.trim().replace(/역$/, ""), brand: form.brand.value, color: form.color.value };
-  if (m.station === "서울") m.station = "서울역";
-  const err = !m.name ? "이름을 넣어 주세요." : !graph.stations.has(m.station) ? "노선도에 없는 역입니다. 목록에서 골라 주세요." : members.length >= 12 ? "한 번에 12명까지 넣을 수 있습니다." : "";
-  $("#err").textContent = err; if (err) return;
+  const m = { name: form.who.value.trim(), station: station(form.station.value), brand: pick.brand, color: pick.color };
+  err.textContent = !m.name ? "이름을 넣어 주세요." : !m.station ? "출발역을 넣어 주세요." : !graph.stations.has(m.station) ? "노선도에 없는 역이에요. 목록에서 골라 주세요." : !m.color ? "평소 푸는 색을 골라 주세요." : members.length >= 12 && !demo ? "한 번에 12명까지 넣을 수 있어요." : "";
+  if (err.textContent) return;
   if (demo) { members = []; demo = false; }
-  members.push(m); form.elements.name.value = ""; form.station.value = ""; save(); form.elements.name.focus();
+  members.push(m); open = members.length < 2; save(); blank();
+  if (open) form.who.focus(); else out.scrollIntoView({ block: "start", behavior: "smooth" });
 };
-date.onchange = () => date.value && save();
-addEventListener("hashchange", () => { read(); draw(); });
-$("#ai-err button").onclick = loadAi;
-colors(); read(); draw(); loadAi();
+more.onclick = () => { open = true; blank(); draw(); form.who.focus(); };
+$("#members").onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b) return; members.splice(Number(b.dataset.i), 1); open = members.length < 2; save(); blank(); };
+out.onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "demo") { demo = true; members = DEMO; draw(); }
+  if (b.id === "share") copy(b, location.href);
+  if (b.dataset.cal) addCalendar(top[b.dataset.cal].gym, date.value);
+  if (b.dataset.copy) { const r = top[b.dataset.copy]; copy(b, `${date.value} ${r.gym.name} 어때?\n${members.map((m, i) => `${m.name}: ${r.minutes[i] ? `지하철 약 ${r.minutes[i]}분` : "바로 근처"}, ${fitText(r.fits[i])}`).join("\n")}${demo ? "" : `\n${location.href}`}`); }
+};
+date.onchange = () => date.value && (demo ? draw() : save());
+addEventListener("hashchange", () => { demo = false; read(); blank(); draw(); });
+form.append(stationList("st")); read(); blank(); draw();

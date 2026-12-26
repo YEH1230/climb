@@ -1,60 +1,105 @@
-// 화면 조각과 이 휴대폰에만 남는 기록
-export const el = (t, cls, ...kids) => { const n = document.createElement(t); if (cls) n.className = cls; n.append(...kids); return n; };
-export const tape = (c) => { const s = el("span", "tape", c); s.dataset.c = c; return s; };
-export const josa = (w, a, b) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? a : b);
-export const button = (cls, text, onclick) => Object.assign(el("button", cls, text), { type: "button", onclick });
-export const link = (href, text, cls = "") => Object.assign(el("a", cls, text), { href, ...(/^https?:/.test(href) && { target: "_blank", rel: "noopener" }) });
-export const mapUrl = (name) => `https://map.naver.com/p/search/${encodeURIComponent(name)}`;
+// 브라우저에서 같이 쓰는 것: 이 기기에만 남는 기록, 내 정보, 달력, 복사
+import { convert, buildGraph, minutesFrom, wallOn } from "./core.js";
+import { grades, gyms, subway } from "./data.js";
+import { chips, tapes, meBar } from "./parts.js";
+export const $ = (s) => document.querySelector(s);
+export const graph = buildGraph(subway);
+export const graded = Object.entries(grades.brands).filter(([, b]) => b.colors.length);
 export const store = {
   get(k, d = null) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-export const shiftOf = (key) => { const f = store.get("felt", {}); return (Number(f?.[key]) || 0) * 2; }; // 한 번에 비교표 두 칸
+const hasColor = (b, c) => !!grades.brands[b]?.colors.some((x) => x[0] === c);
+export const station = (s) => { const v = s.trim().replace(/(?<!서울)역$/, ""); return v === "서울" ? "서울역" : v; };
 
-// 내가 푸는 색. 긴 목록 대신 암장 단추와 색 테이프로 고르고, 값은 원래 select에 둔다.
-export function pickMine(select) {
-  const me = store.get("me"), saved = Array.isArray(me) && me.join(":");
-  let known = !!saved && [...select.options].some((o) => o.value === saved), open = false;
-  if (known) select.value = saved;
-  const groups = [...select.querySelectorAll("optgroup")], box = el("div", "mine"), label = select.closest("label");
-  const now = () => select.value.split(":");
-  let brand = now()[0];
-  function draw(focus) {
-    const [b, c] = now(), g = groups.find((x) => x.children[0].value.startsWith(`${b}:`));
-    const change = button("btn line small", open ? "닫기" : known ? "바꾸기" : "내 색으로", () => { open = !open; brand = now()[0]; draw(".change"); });
-    change.classList.add("change"); change.setAttribute("aria-expanded", open);
-    const kids = [el("div", "mine-now", el("p", "", el("small", "", known ? "내가 푸는 색" : "내가 푸는 색 (예시)"), el("b", "", `${g.label} `, tape(c))), change)];
-    if (open) {
-      const list = groups.find((x) => x.children[0].value.startsWith(`${brand}:`));
-      kids.push(el("div", "mine-pick", el("p", "step", "1. 자주 가는 암장"), el("div", "chips", ...groups.map((x) => {
-        const k = x.children[0].value.split(":")[0], n = button(`chip${k === brand ? " on" : ""}`, x.label, () => { brand = k; draw(".chip.on"); });
-        n.setAttribute("aria-pressed", k === brand); return n;
-      })), el("p", "step", "2. 거기서 평소 푸는 색"), el("div", "tapes", ...[...list.children].map((o) => {
-        const [k, col] = o.value.split(":"), on = known && o.value === select.value, n = button(on ? "on" : "", "", () => {
-          select.value = `${k}:${col}`; known = true; open = false; store.set("me", [k, col]); draw(".change"); select.dispatchEvent(new Event("change"));
-        });
-        n.replaceChildren(tape(col)); n.setAttribute("aria-pressed", on); return n;
-      }))));
-    }
-    box.replaceChildren(...kids);
-    if (focus) box.querySelector(focus)?.focus();
+// 내 정보: 평소 푸는 색과 출발역. 모든 화면이 이 값을 같이 쓴다.
+const saved = store.get("me"), known = Array.isArray(saved) && hasColor(saved[0], saved[1]);
+export const me = { brand: known ? saved[0] : "theclimb", color: known ? saved[1] : "파랑", known, first: known && saved[2] === true, station: graph.stations.has(store.get("from")) ? store.get("from") : "" };
+const listeners = [];
+export function setMe(change) {
+  Object.assign(me, change);
+  if (change.color) { me.known = true; me.first = !!change.first; store.set("me", [me.brand, me.color, me.first]); }
+  if ("station" in change) store.set("from", me.station || null);
+  drawBar(); listeners.forEach((f) => f());
+}
+export function onMe(f) { listeners.push(f); drawBar(); f(); }
+function drawBar() {
+  const bar = $("#me"); if (!bar) return;
+  bar.innerHTML = meBar({ ...me, name: grades.brands[me.brand].name });
+  bar.querySelector("button").onclick = () => openMe();
+}
+
+// 한 번에 비교표 두 칸씩 옮긴다
+export const feltOf = (key) => Number(store.get("felt", {})?.[key]) || 0;
+export const shift = (to, from = me.brand) => (feltOf(to) - feltOf(from)) * 2;
+export const toBrand = (key, from = me) => (key === from.brand ? { match: from.color, also: [] } : convert(grades, from.brand, from.color, key, shift(key, from.brand)));
+// 이 암장에서 처음 풀 색. 색 자료가 없으면 null
+export const startColor = (key) => { const l = grades.brands[key].colors; if (!l.length) return null; const r = toBrand(key); return r.match ?? r.start ?? l[0][0]; };
+
+export const lastSet = (id) => { try { return localStorage.getItem(`set:${id}`) || ""; } catch { return ""; } }; // 날짜 글자 그대로
+export const wallOf = (g, when = new Date()) => wallOn(when, g.days, lastSet(g.id));
+export const minutes = () => { const t = me.station ? minutesFrom(graph, me.station) : null; return (g) => t?.get(g.station) ?? null; };
+
+// 암장 고르고 색 고르기. 내 정보와 크루가 같이 쓴다.
+export function picker(host, value, change, first = false) {
+  let { brand, color } = value;
+  const draw = (focus) => {
+    host.innerHTML = `<div class="field"><b>자주 가는 암장</b>${chips([...graded.map(([k, b]) => [k, b.name]), ...(first ? [["first", "클라이밍이 처음이에요"]] : [])], brand, "자주 가는 암장")}</div>${brand === "first" ? `<p class="note">가장 쉬운 색부터 보여 드려요.</p>` : `<div class="field"><b>거기서 평소 푸는 색</b>${tapes(grades.brands[brand].colors, color, "평소 푸는 색")}</div>`}`;
+    if (focus) host.querySelector(focus)?.focus();
+  };
+  host.onclick = (e) => {
+    const b = e.target.closest("[data-v]"); if (!b) return;
+    const v = b.dataset.v, isBrand = !!b.closest(".chips");
+    if (isBrand) { brand = v; color = v === "first" ? "흰색" : hasColor(v, color) && v === value.brand ? color : null; } else color = v;
+    draw(`${isBrand ? ".chips" : ".tapes"} [aria-pressed=true]`); change({ brand, color });
+  };
+  draw();
+}
+
+let sheet;
+export function openMe() {
+  if (!sheet) {
+    sheet = document.createElement("dialog"); sheet.className = "sheet"; sheet.setAttribute("aria-labelledby", "me-title");
+    sheet.innerHTML = `<form method="dialog"><h2 id="me-title">내 정보</h2><div class="pick"></div><label class="field"><b>출발역 <small>비워도 돼요</small></b><input list="me-st" autocomplete="off" placeholder="예: 강남"></label><p class="err" role="alert"></p><button class="btn wide">저장하기</button><p class="note">이 기기에만 저장돼요.</p></form>`;
+    sheet.append(stationList("me-st")); document.body.append(sheet);
+    sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); }); // 바깥을 누르면 닫는다
   }
-  label.hidden = true; label.after(box); draw();
+  let pick = { brand: me.first ? "first" : me.brand, color: me.known ? me.color : null };
+  const input = sheet.querySelector("input"), err = sheet.querySelector(".err");
+  input.value = me.station; err.textContent = "";
+  picker(sheet.querySelector(".pick"), pick, (v) => { pick = v; err.textContent = ""; }, true);
+  sheet.querySelector("form").onsubmit = (e) => {
+    const s = station(input.value);
+    err.textContent = !pick.color ? "평소 푸는 색을 골라 주세요." : s && !graph.stations.has(s) ? "노선도에 없는 역이에요. 목록에서 골라 주세요." : "";
+    if (err.textContent) return e.preventDefault();
+    const first = pick.brand === "first";
+    setMe({ brand: first ? "theclimb" : pick.brand, color: pick.color, first, station: s });
+  };
+  sheet.showModal();
 }
-// 출발역 칸: 노선도에 있는 역만 받는다
-export function pickStation(input, list, error, graph, done) {
-  list.append(...[...graph.stations.keys()].sort().map((s) => Object.assign(el("option"), { value: s })));
-  input.value = store.get("from", "") || "";
-  input.addEventListener("change", () => {
-    input.value = input.value.trim().replace(/(?<!서울)역$/, "");
-    error.textContent = input.value && !graph.stations.has(input.value) ? "노선도에 없는 역입니다. 목록에서 골라 주세요." : "";
-    store.set("from", input.value); done();
-  });
+export function stationList(id) {
+  const l = document.createElement("datalist"); l.id = id;
+  l.append(...[...graph.stations.keys()].sort().map((s) => Object.assign(document.createElement("option"), { value: s })));
+  return l;
 }
-// 지점에서 처음 붙을 색
-export function startColor(convert, grades, mine, key) {
-  const [b, c] = mine.split(":");
-  if (!grades.brands[key].colors.length) return null;
-  const r = b === key ? { match: c } : convert(grades, b, c, key, shiftOf(key) - shiftOf(b));
-  return r.match ?? r.start ?? grades.brands[key].colors[0][0];
+
+export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export function addCalendar(g, day, color) {
+  const next = new Date(`${day}T12:00`), f = (s) => s.replaceAll("-", ""); next.setDate(next.getDate() + 1);
+  const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//saebyeok//KO", "BEGIN:VEVENT", `UID:${f(day)}-${g.id}@saebyeok`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`, `DTSTART;VALUE=DATE:${f(day)}`, `DTEND;VALUE=DATE:${f(iso(next))}`, `SUMMARY:${g.name}${color ? ` ${color}부터` : " 클라이밍"}`, `LOCATION:${(g.addr || g.name).replace(/,/g, "\\,")}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([body], { type: "text/calendar" })); a.download = "climbing.ics"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+export async function copy(b, text) { const was = b.textContent; try { await navigator.clipboard.writeText(text); b.textContent = "복사했어요"; setTimeout(() => (b.textContent = was), 2000); } catch { prompt("길게 눌러 복사하세요", text); } }
+
+// 다녀온 느낌으로 색을 옮긴다. host 안의 [data-felt] 단추를 쓴다.
+export function feltBox(host, key, done) {
+  const n = feltOf(key), name = grades.brands[key].name;
+  host.innerHTML = `<div class="field"><b>${name} 색, 생각보다 어땠나요?</b>${chips([["1", "어려웠어요"], ["0", "맞았어요"], ["-1", "쉬웠어요"]], n ? String(Math.sign(n)) : "", "난이도 느낌")}</div><p class="note" aria-live="polite">${n ? `비교표보다 ${Math.abs(n)}단계 ${n > 0 ? "쉬운" : "어려운"} 색을 권하고 있어요. 되돌리려면 “맞았어요”를 누르세요.` : "누르면 이 기기에서 권하는 색을 한 단계씩 옮겨요."}</p>`;
+  host.onclick = (e) => {
+    const b = e.target.closest("[data-v]"); if (!b) return;
+    const s = Number(b.dataset.v), f = store.get("felt", {}) ?? {};
+    f[key] = s ? Math.max(-3, Math.min(3, feltOf(key) + s)) : 0; store.set("felt", f);
+    feltBox(host, key, done); host.querySelector(`[data-v="${s}"]`).focus(); done();
+  };
+}
+export const byId = (id) => gyms.find((g) => g.id === id);
