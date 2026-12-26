@@ -127,7 +127,8 @@ page("index.html", {
   body: cols(`${me}<section class="card"><div class="days" id="days" role="group" aria-label="가는 날"></div></section>`,
     `<section id="board" aria-live="polite"><h2>새 문제가 나오는 암장</h2><ul class="list">${plan.map((g) => gymRow(g, { color: start(g), tags: [`${dayText(g.days)}마다`] })).join("")}</ul></section>
 <section id="log" hidden></section>
-<section><h2>다른 방법으로 찾기</h2>${links([...WANTS.filter((w) => w.slug).map((w) => [`{up}find/${w.slug}/`, w.label]), ["{up}find/리드/", "로프 타는 리드벽"], ["{up}vs/", "두세 곳 비교하기"], ["{up}ai/", "AI 추천 확인하기"]])}</section>
+<section><h2>원하는 조건이 있나요?</h2><div class="chips">${WANTS.filter((w) => w.slug).map((w) => `<a class="chip" href="{up}find/${w.slug}/">${w.label}</a>`).join("")}</div></section>
+<section><h2>다른 방법으로 찾기</h2>${links([["{up}find/리드/", "로프 타는 리드벽"], ["{up}vs/", "두세 곳 비교하기"], ["{up}ai/", "AI 추천 확인하기"]])}</section>
 <section><h2>이 순서가 궁금하다면</h2><div class="folds">${fold("요일은 어디서 알았나요?", gen ? `<p>${link(qHref(setAsked[0]), "GenRank.com")}이 매주 AI에게 묻는 “문제 세팅 자주 바꾸는 볼더링장 추천해 줘”의 답변에서 찾았어요. ${weeks}주 동안 나온 답변 ${setAsked.length}개 가운데 ${setAnswered.length}개만 요일까지 말했어요. 말한 곳은 ${speakers} 확인된 일정이 아니니 가기 전에 암장 공지를 보세요.</p><p class="note">${week(gen.week)}까지</p>` : `<p>GenRank.com 답변을 아직 받지 못해 지점 안내로 확인한 곳만 보여 드려요.</p>`)}${gen ? fold("이번 주에 AI의 말이 달라진 곳", (news.join("") || `<p>요일 이야기는 지난주와 같아요.</p>`) + (fresh.length ? `<p><b>이번 주에 처음 나온 말</b></p>${cites(fresh)}` : "") + `<p class="note">GenRank.com은 일요일마다 새로 물어봐요. 다음 주에 다시 확인해 보세요.</p>`) : ""}${fold("요일별로 모아 보기", dayLinks())}${fold("찾는 암장이 목록에 없어요", `<p>${gyms.length - plan.length}곳은 새 문제가 나오는 요일을 아직 몰라요. ${link("{up}find/", "암장 찾기")}에서 암장을 열고 새 문제가 나온 날을 적으면 이 목록에도 나와요.</p>`)}</div></section>`), script: "home.js" });
 for (const [d, l] of dayPages) page(`day/${DAY[d]}/index.html`, { title: `${DAY[d]}요일에 새 문제가 나오는 서울 암장 ${l.length}곳 | 새벽`, desc: `${known(l)}. AI 답변이 말한 ${DAY[d]}요일 세팅과 그 근거를 모았어요.`,
   back: ["", "오늘"], h1: `${DAY[d]}요일에 새 문제가 나오는 암장`, lead: "AI 답변이 말한 요일이에요. 가기 전에 암장 공지를 확인하세요.",
@@ -164,8 +165,8 @@ if (gen?.lead) page("find/리드/index.html", { title: `로프 타는 리드벽�
 // 비교. 고른 암장은 주소의 #에 남아 그대로 보낼 수 있다.
 page("vs/index.html", { title: "서울 클라이밍장 비교하기 | 새벽", desc: "고민되는 암장 두세 곳의 새 문제, 가는 시간, 일일권, 처음 풀 색을 나란히 놓고 볼 수 있어요.",
   back: ["find/", "암장 찾기"], h1: "어디로 갈지 고민되나요?", lead: "두세 곳을 골라 나란히 비교해 보세요.",
-  body: cols(`${me}<section class="card"><ul id="picked" class="people" hidden></ul><form id="put" class="group"><label class="field"><b>비교할 암장</b><input id="gym" list="gym-list" autocomplete="off" placeholder="예: 피커스 종로점"></label><datalist id="gym-list">${gyms.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist><p class="err" role="alert"></p><button class="btn sub wide">넣기</button></form><div id="near" class="field"></div></section>`,
-    `<section id="out" aria-live="polite"><noscript><p>이 화면은 자바스크립트가 켜져 있어야 해요.</p></noscript></section>`), script: "vs.js" });
+  body: cols(`${me}<section class="card"><ul id="picked" class="people" hidden></ul><form id="put" class="group"><div class="put"><label class="field"><b>비교할 암장</b><input id="gym" list="gym-list" autocomplete="off" placeholder="예: 피커스 종로점"></label><button class="btn sub">넣기</button></div><datalist id="gym-list">${gyms.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist><p class="err" role="alert"></p></form><div id="near" class="field"></div></section>`,
+    `<section id="out" class="wait" aria-live="polite"><noscript><p>이 화면은 자바스크립트가 켜져 있어야 해요.</p></noscript></section>`), script: "vs.js" });
 
 page("ai/index.html", { title: "AI가 추천한 암장, 가도 될까? | 새벽", desc: "AI가 추천한 암장 답변을 붙여 넣으면 문 닫은 지점을 걸러 내고 내가 풀 색을 알려 드려요.",
   h1: "AI가 추천한 암장, 가도 될까요?", lead: "챗봇 답변을 붙여 넣으면 문 닫은 지점을 걸러 내고, 갈 만한 곳에는 풀 색을 붙여 드려요.", tabs: "find",

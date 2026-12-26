@@ -38,7 +38,7 @@ function draw() {
     line("가는 시간", (r) => trip(r.min)),
     line("일일권", ({ g }) => g.pass),
     line("난이도", ({ g }) => g.feel && (g.feel.v < 0 ? "쉬운 편" : "어려운 편")),
-    ...wants.filter((w) => w.key !== "fresh").map((w) => line(w.label, ({ g }) => g.why[w.key] && `답변 ${g.why[w.key].n}개`)),
+    ...wants.filter((w) => w.key !== "fresh").map((w) => line(w.label, ({ g }) => g.why[w.key] && `있대요<br><small>답변 ${g.why[w.key].n}개</small>`)),
     line("이름이 나온 답변", ({ g }) => `${g.seen}개`),
     line("다녀온 날", ({ v, since }) => rows.some((r) => r.v) && (!v ? "<small>없음</small>" : `${Number(v.d.slice(5, 7))}월 ${Number(v.d.slice(8))}일${sinceText(since) && `<br><small>${sinceText(since)}</small>`}`))].join("")}</tbody></table>
 <button type="button" class="btn wide" id="share">비교 링크 복사하기</button><p class="note">“모름”은 AI 답변에 그런 말이 없었다는 뜻이에요. 새 문제, 일일권, 난이도와 답변 수는 AI 답변의 말이라 실제와 다를 수 있어요. 암장 이름을 누르면 근거를 볼 수 있어요.</p>`;

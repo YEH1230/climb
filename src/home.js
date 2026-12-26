@@ -11,21 +11,22 @@ function draw() {
   const min = minutes(), far = (r) => r.min ?? 999, by = me.station ? sort : "new", old = (r) => r.wall?.n ?? 99;
   const list = gyms.map((g) => { const r = { g, wall: wallOf(g, dates[at]), min: min(g), every: g.every?.v, since: sinceOf(g, dates[at]) }; return { ...r, score: pickScore(r) }; }).filter((r) => r.wall || by !== "new")
     .sort((a, b) => (by === "pick" ? a.score - b.score : by === "near" ? far(a) - far(b) || old(a) - old(b) : old(a) - old(b) || far(a) - far(b)) || (b.g.plan?.answers ?? 0) - (a.g.plan?.answers ?? 0));
+  const why = by === "pick" && reason(list);
   board.innerHTML = `<div class="head"><h2>${name(at)} 가기 좋은 암장</h2>${sorts([["pick", "추천 순"], ["new", "새 문제 순"], ["near", "가까운 순"]], by)}</div>
-${by === "pick" ? `<p class="note">${reason(list)}</p>` : ""}<ul class="list">${(all ? list : list.slice(0, FEW)).map((r) => gymRow(r.g, { color: startColor(r.g.key), wall: r.wall, min: r.min, day: at ? "그날" : "오늘", on: at ? iso(dates[at]) : "", tags: tags(r) })).join("")}</ul>
+${why ? `<p class="note">${why}</p>` : ""}<ul class="list">${(all ? list : list.slice(0, FEW)).map((r) => gymRow(r.g, { color: startColor(r.g.key), wall: r.wall, min: r.min, day: at ? "그날" : "오늘", on: at ? iso(dates[at]) : "", tags: tags(r) })).join("")}</ul>
 ${list.length > FEW ? `<button type="button" class="btn sub wide" id="all">${all ? "접기" : `${list.length - FEW}곳 더 보기`}</button>` : ""}
-<p class="note">새 문제가 나오는 요일은 대부분 AI 답변이 한 말이에요. 암장을 눌러 근거와 공지를 확인하세요.</p>`;
+<p class="note">새 문제가 나오는 요일은 대부분 AI 답변이 한 말이에요. 암장을 눌러 근거와 공지를 확인하세요.${list.some((r) => !r.wall) ? " 속이 빈 홀드는 나온 날을 모르는 곳이에요." : ""}</p>`;
 }
 const tags = ({ g, wall, since }) => [
-  ...(wall ? [] : [g.every ? `요일은 모르지만 ${cycle(g.every.v)} 바뀐대요` : "새 문제 나오는 날 모름"]),
+  ...(wall ? [] : [g.every ? `${cycle(g.every.v)} 바뀐대요` : "새 문제 나오는 날 모름"]),
   ...(since ? [["다녀온 곳", sinceText(since)].filter(Boolean).join(", ")] : []),
   ...(g.feel ? [`${g.feel.v < 0 ? "쉽다는" : "어렵다는"} AI 답변 ${g.feel.n}개`] : [])];
 // 맨 위에 둔 까닭을 가장 새 문제인 곳, 가장 가까운 곳과 견주어 말한다
 function reason([top, ...rest]) {
-  const how = "가는 시간과 새 문제를 함께 따졌어요.", all = [top, ...rest], fresh = all.filter((r) => r.wall).sort((a, b) => a.wall.n - b.wall.n || a.min - b.min)[0], near = [...all].sort((a, b) => a.min - b.min)[0];
-  if (fresh && top.g !== fresh.g && fresh.min - top.min >= 5) return `${how} ${top.g.name}은 문제가 가장 새로운 ${fresh.g.name}보다 ${fresh.min - top.min}분 가까워요.`;
-  if (top.wall && near.wall && top.g !== near.g && near.wall.n > top.wall.n) return `${how} ${top.g.name}은 가장 가까운 ${near.g.name}보다 ${top.min - near.min}분 멀지만 문제가 ${near.wall.n - top.wall.n}일 더 새로워요.`;
-  return how;
+  const all = [top, ...rest], fresh = all.filter((r) => r.wall).sort((a, b) => a.wall.n - b.wall.n || a.min - b.min)[0], near = [...all].sort((a, b) => a.min - b.min)[0];
+  if (fresh && top.g !== fresh.g && fresh.min - top.min >= 5) return `${top.g.name}은 문제가 가장 새로운 ${fresh.g.name}보다 ${fresh.min - top.min}분 가까워요.`;
+  if (top.wall && near.wall && top.g !== near.g && near.wall.n > top.wall.n) return `${top.g.name}은 가장 가까운 ${near.g.name}보다 ${top.min - near.min}분 멀지만 문제가 ${near.wall.n - top.wall.n}일 더 새로워요.`;
+  return "";
 }
 // 다녀온 암장: 그 뒤로 새 문제가 많이 나온 곳부터
 function drawLog() {

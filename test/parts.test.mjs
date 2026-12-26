@@ -25,7 +25,7 @@ test("새 문제 표시: 오늘과 하루 전만 도드라진다", () => {
 });
 test("디자인 규칙: 글자 크기는 정한 이름으로만, 색은 정한 곳에서만", () => {
   const css = read("style.css"), rules = css.slice(css.indexOf("*{box-sizing"));
-  const sizes = [...rules.matchAll(/font-size:([^;}]+)/g)].map((m) => m[1]).filter((v) => !v.startsWith("var("));
-  assert.deepEqual([...new Set(sizes)].sort(), ["11px", "12px"], "비교표의 눈금과 얇은 칸만 예외");
+  const sizes = [...rules.matchAll(/font-size:([^;}]+)/g)].map((m) => m[1]).filter((v) => !/^(min\()?var\(--t\d\)/.test(v));
+  assert.deepEqual([...new Set(sizes)].sort(), [".6875rem", ".75rem"], "비교표의 눈금과 얇은 칸만 예외");
   for (const f of fs.readdirSync(new URL("../src/", import.meta.url)).filter((x) => x.endsWith(".js") && x !== "photo.js")) assert.ok(!/style="[^"]*(color|font|margin|padding)/.test(read(f)), `${f}에 화면별 스타일이 있다`);
 });
