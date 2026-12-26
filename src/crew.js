@@ -30,7 +30,7 @@ function colors() {
 async function copy(btn, text, done) { try { await navigator.clipboard.writeText(text); btn.textContent = done; } catch { prompt("길게 눌러 복사하세요", text); } }
 function ics(row) {
   const d = date.value.replaceAll("-", ""), next = new Date(`${date.value}T12:00`); next.setDate(next.getDate() + 1);
-  const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//museunsaek//KO", "BEGIN:VEVENT", `UID:${d}-${row.gym.id}@museunsaek`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${local(next).replaceAll("-", "")}`, `SUMMARY:${row.gym.name} 클라이밍`, `LOCATION:${row.gym.addr || row.gym.name}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//saebyeok//KO", "BEGIN:VEVENT", `UID:${d}-${row.gym.id}@saebyeok`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${local(next).replaceAll("-", "")}`, `SUMMARY:${row.gym.name} 클라이밍`, `LOCATION:${row.gym.addr || row.gym.name}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
   const a = el("a"); a.href = URL.createObjectURL(new Blob([body], { type: "text/calendar" })); a.download = "climbing.ics"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 const fitText = (f) => f.match ?? (f.beyond === "hard" ? "풀 색 부족" : `${f.start}부터`);
@@ -47,19 +47,19 @@ function setting(gym) {
 }
 function card(row) {
   const people = el("ul", "people", ...members.map((m, i) => { const f = row.fits[i], li = el("li", "", el("b", "", m.name), el("span", "", `${row.minutes[i]}분`)); li.append(f.match ? tape(f.match) : el("em", "", fitText(f))); if (f.warmup) li.append(el("small", "", "몸풀기"), tape(f.warmup)); return li; }));
-  const map = Object.assign(el("a", "", "지도"), { href: `https://map.naver.com/p/search/${encodeURIComponent(row.gym.name)}`, target: "_blank", rel: "noopener" });
-  const cal = el("button", "link", "달력에 넣기"); cal.type = "button"; cal.onclick = () => ics(row);
-  const cp = el("button", "link", "단톡방에 보낼 글 복사"); cp.type = "button";
+  const map = Object.assign(el("a", "btn line", "길 찾기"), { href: `https://map.naver.com/p/search/${encodeURIComponent(row.gym.name)}`, target: "_blank", rel: "noopener" });
+  const cal = el("button", "btn line", "달력에 넣기"); cal.type = "button"; cal.onclick = () => ics(row);
+  const cp = el("button", "btn", "단톡방 글 복사"); cp.type = "button";
   cp.onclick = () => copy(cp, `${date.value} ${row.gym.name} 어때?\n${members.map((m, i) => `${m.name}: 지하철 약 ${row.minutes[i]}분, ${fitText(row.fits[i])}`).join("\n")}\n${location.href}`, "복사했습니다");
   const link = Object.assign(el("a", "", row.gym.name), { href: `../gym/${row.gym.id}/` });
-  return el("li", "", el("h3", "", link), el("p", "", `${row.gym.station}역. 가장 먼 사람이 지하철로 약 ${row.max}분.`), people, row.short.length ? el("p", "note", `${row.short.join(", ")}님은 몸풀기나 도전할 색이 적습니다.`) : "", el("p", "", setting(row.gym)), el("p", "acts", cp, map, cal));
+  return el("li", "", el("h3", "", link), el("p", "", `${row.gym.station}역. 가장 먼 사람이 지하철로 약 ${row.max}분.`), people, row.short.length ? el("p", "note", `${row.short.join(", ")}님은 몸풀기나 도전할 색이 적습니다.`) : "", el("p", "", setting(row.gym)), el("div", "acts", cp, map, cal));
 }
 function draw() {
-  $("#members").replaceChildren(...members.map((m, i) => { const x = el("button", "link", "빼기"); x.type = "button"; x.setAttribute("aria-label", `${m.name} 빼기`); x.onclick = () => { members.splice(i, 1); save(); }; return el("li", "", el("b", "", m.name), ` ${m.station}역, ${grades.brands[m.brand].name} `, tape(m.color), " ", x); }));
+  $("#members").replaceChildren(...members.map((m, i) => { const x = el("button", "btn line small", "빼기"); x.type = "button"; x.setAttribute("aria-label", `${m.name} 빼기`); x.onclick = () => { members.splice(i, 1); save(); }; return el("li", "", el("b", "", m.name), ` ${m.station}역, ${grades.brands[m.brand].name} `, tape(m.color), " ", x); }));
   const out = $("#out");
   if (members.length < 2) {
     if (members.length) return out.replaceChildren(el("p", "note", "한 명 더 넣으면 결과가 나옵니다."));
-    const ex = el("button", "btn line", "예시 크루로 먼저 보기"); ex.type = "button";
+    const ex = el("button", "btn line full", "예시 크루로 먼저 보기"); ex.type = "button";
     ex.onclick = () => { demo = true; members = [["지우", "신림", "theclimb", "파랑"], ["도윤", "잠실", "seoulforest", "노랑"], ["하린", "홍대입구", "peakers", "보라"]].map(([name, station, brand, color]) => ({ name, station, brand, color })); draw(); };
     return out.replaceChildren(el("p", "note", "두 명부터 결과가 나옵니다."), ex);
   }
@@ -67,7 +67,7 @@ function draw() {
   // 세팅 요일을 아는 곳은 벽이 새것일수록 앞으로 당긴다(하루에 2분꼴).
   const fresh = (g) => { const d = store.get("days", {})?.[g.id], n = wallAge(wd, d === undefined ? ai.view?.plan[g.id]?.days : [d]); return n === null ? 0 : (7 - n) * 2; };
   ranked.sort((a, b) => a.score - fresh(a.gym) - (b.score - fresh(b.gym)));
-  const share = el("button", "btn", "이 크루 링크 복사"); share.type = "button"; share.onclick = () => copy(share, location.href, "링크를 복사했습니다");
+  const share = el("button", "btn full", "이 크루 링크 복사"); share.type = "button"; share.onclick = () => copy(share, location.href, "링크를 복사했습니다");
   out.replaceChildren(el("h2", "", demo ? "예시 크루가 같이 풀기 좋은 3곳" : "같이 풀기 좋은 3곳"), el("ol", "cards", ...ranked.slice(0, 3).map(card)), el("p", "note", `색 자료가 부족해 뺀 가까운 암장: ${unknown.map((u) => `${u.gym.name}(${u.max}분)`).join(", ")}`), el("p", "note", "시간은 정거장 2분, 환승 5분으로 셈한 대략입니다. 걷는 시간과 배차는 빠져 있습니다."), ...(demo ? [el("p", "note", "위에서 내 정보를 넣으면 예시는 사라집니다.")] : [share, el("p", "note", "받은 사람이 자기 정보를 넣으면 링크가 바뀝니다. 바뀐 링크를 다시 보내 주세요. 이름과 역은 서버로 가지 않고 링크 안에만 있습니다.")]));
 }
 form.brand.onchange = colors;

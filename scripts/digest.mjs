@@ -1,7 +1,7 @@
 // data/raw.json(받은 답 전문, 내 컴퓨터에만 둠)을 읽어 앱이 쓰는 data/genrank.json을 만든다.
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { readAnswer } from "../src/answers.js";
+import { readAnswer, clean, names } from "../src/answers.js";
 const file = (f) => fileURLToPath(new URL(`../data/${f}`, import.meta.url));
 export const RAW = process.env.GENRANK_RAW || file("raw.json"), OUT = process.env.GENRANK_OUT || file("genrank.json");
 const saved = () => (fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT)) : null);
@@ -12,9 +12,23 @@ export function digest(raw) {
   const answers = Object.values(raw.results).filter(Boolean).flatMap((r) => r.responses.map((a) => ({ week: r.week, q: r.slug, ai: a.ai, ...readAnswer(a.text, G, a.cites) })));
   const got = new Set(answers.map((a) => `${a.q}|${a.week}`)), from = new Date(Date.parse(raw.week) - 7 * 6048e5).toISOString().slice(0, 10);
   answers.push(...(saved()?.answers.filter((a) => a.facts && a.week >= from && !got.has(`${a.q}|${a.week}`)) ?? []));
+  // AI가 근거로 든 글 가운데 제목에 지점 이름이 있는 것
+  const cites = {};
+  for (const r of Object.values(raw.results).filter(Boolean)) for (const a of r.responses) for (const [title, url] of a.cites ?? []) {
+    if (!title || !/^https?:/.test(url) || /genrank\.com|google\./.test(url)) continue;
+    const t = clean(title).replace(/\s?\.\.\.$/, "").slice(0, 60);
+    for (const g of G.gyms) if (names(g).test(t)) {
+      const l = (cites[g.id] ??= []), x = l.find((c) => c.url === url);
+      if (x) { x.n++; if (r.week > x.week) Object.assign(x, { week: r.week, q: r.slug, ai: a.ai }); } else l.push({ title: t, url, week: r.week, q: r.slug, ai: a.ai, n: 1 });
+    }
+  }
+  // 전문이 없는 주에 읽은 글은 정리본에서 이어받는다
+  for (const [id, l] of Object.entries(saved()?.cites ?? {})) for (const c of l) if (c.week >= from && !got.has(`${c.q}|${c.week}`) && !cites[id]?.some((x) => x.url === c.url)) (cites[id] ??= []).push(c);
+  const rank = (c) => (/세팅/.test(c.title) ? 2 : /map\.naver|place\.naver/.test(c.url) ? 0 : 1); // 세팅 공지를 맨 앞, 지도 항목은 뺀다
+  for (const id in cites) cites[id] = cites[id].filter(rank).sort((a, b) => rank(b) - rank(a) || b.n - a.n || b.week.localeCompare(a.week)).slice(0, 4);
   answers.sort((a, b) => b.week.localeCompare(a.week) || a.q.localeCompare(b.q));
   if (!answers.length) throw new Error("받은 답이 하나도 없습니다");
-  const data = { week: raw.week, category: raw.category, questions: raw.questions, answers };
+  const data = { week: raw.week, category: raw.category, questions: raw.questions, cites, answers };
   fs.writeFileSync(OUT, JSON.stringify(data).replace(/\{"week"/g, '\n{"week"') + "\n");
   return answers.length;
 }

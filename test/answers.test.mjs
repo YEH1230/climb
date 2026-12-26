@@ -51,3 +51,15 @@ test("출처 제목에만 나오거나 폐점했다고 밝힌 지점", () => {
   assert.equal(read("[더클라임 서울대점 후기](https://a.b/c)").closed.length, 0);
   assert.equal(read("더클라임 신사점은 폐점했습니다.").closed[0].aware, true);
 });
+const why = (t) => read(t).facts.filter((f) => ["learn", "room", "endure", "wash"].includes(f.kind)).map((f) => `${f.gym} ${f.kind}`);
+test("암장을 고르는 이유", () => {
+  assert.deepEqual(why("더클라임 양재점: 샤워실, 세족실 등 편의시설이 쾌적합니다."), ["theclimb-yangjae wash"]);
+  assert.deepEqual(why("서울숲클라이밍 종로점: 초보자를 위한 강습 별도 공간이 마련되어 있습니다."), ["seoulforest-jongno learn"]);
+  assert.deepEqual(why("- 서울숲클라이밍 구로점: 지구력 벽과 트레이닝 공간이 있습니다."), ["seoulforest-guro endure"]);
+});
+test("체인 자랑, 어렵다는 말, 다른 암장 이야기는 이유가 아니다", () => {
+  assert.deepEqual(why("더클라임 강남점, 양재점: 국내 최대 규모 체인으로 대형 지점이 많습니다."), []);
+  assert.deepEqual(why("피커스 종로점의 메인벽은 초보에게 어려운 편이지만 좋습니다."), []);
+  assert.deepEqual(why("더클라임 논현점: 좋습니다.\n- 더플라스틱 염창점: 지하에 지구력벽이 있습니다."), []);
+});
+test("괄호 안 동네 이름은 지점이 아니다", () => assert.deepEqual(why("더클라임 논현점 (강남/서초): 초보자 프로그램이 체계적입니다."), ["theclimb-nonhyeon learn"]));

@@ -9,23 +9,31 @@ export const BRANDS = [
   ["damjang", /신촌\s?담장|담장\s?클라이밍/g],
 ];
 const COLOR = /흰색|하양|하얀색|노랑|노란색|주황|초록|파랑|파란색|남색|빨강|빨간색|핑크|분홍|회색|갈색|검정|검은색|(?:^|[\s,·/(>→~])보라(?=색|\s*[,·/)>→~])/; // "초보라면"의 보라는 색이 아니다
+export const REASONS = [
+  ["learn", /초보|입문|기초\s?강습|스타터/g, /추천|친절|체계|좋|인기|쉬[운워]|적합|친화|전용|별도|최적|세심/],
+  ["endure", /지구력|리드(?:월|벽|·|\s?클라이밍)|킬터|문보드|트레이닝\s?(?:존|공간)/g],
+  ["room", /(?:공간|매장)[이은도]? (?:매우 |아주 )?넓|넓(?:은|고 쾌적한) (?:공간|환경|매장|시설)|대형|쾌적한 (?:시설|환경|공간)|\d{3}평/g],
+  ["wash", /샤워|세족|라커|락커|무료 주차|스트레칭/g],
+];
 const UNSURE = /확인하지 못|찾지 못|언급은 없|보장은 아|근거는|암장들|암장은 보통/;
 const AWARE = /폐점|폐업|문을 닫|영업\s?종료/;
-const OTHER = /클라이밍|클라임|볼더|짐\b|센터/; // 우리 목록에 없는 암장의 이야기가 시작되는 줄
+const OTHER = /클라이밍|클라임|볼더|짐\b|센터|더플라스틱|장한평|게이트원|웨이브락|알레|손짐|구파발/; // 우리 목록에 없는 암장의 이야기가 시작되는 줄
 
 const branches = (g) => [g.name.match(/\s(\S+)점$/)?.[1], g.aka?.replace(/점$/, "")].filter(Boolean);
 export const clean = (s) => s
   .replace(/\\([^\w\s])/g, "$1").replace(/\*\*|`|\[강조 표시 (?:시작|끝)\]/g, "")
   .replace(/\(https?:[^\s)]*\)?/g, "").replace(/https?:\S+/g, "")
   .replace(/(?:^|(?<=\s))_?[A-Za-z0-9-]*_[A-Za-z0-9_-]{8,}/g, "").replace(/\[\d+(?:,\s*\d+)*\]/g, "").replace(/\s{2,}/g, " ").trim();
+// 글 제목에서 그 지점을 찾는 식
+export const names = (g) => new RegExp(`(?:${BRANDS.find(([id]) => id === g.brand)[1].source})[^가-힣]{0,3}(?:클라이밍\\s?)?(?:짐\\s?)?(?:${branches(g).join("|") || "$^"})`, "i");
 const brandsIn = (l) => BRANDS.flatMap(([id, re]) => [...l.matchAll(re)].map((m) => ({ id, at: m.index, end: m.index + m[0].length }))).sort((a, b) => a.at - b.at);
 
 // 그 말이 들어 있는 문장만 잘라 온다. 길면 앞뒤를 줄인다.
 function quote(line, at, end = at, max = 96) {
   let a = 0, z = line.length;
   for (const m of line.matchAll(/[.!?]\s+|\s\|\s/g)) { const e = m.index + m[0].length; if (e <= at) a = e; else if (m.index >= end) { z = m.index + (m[0][0] === " " ? 0 : 1); break; } }
-  if (z - a > max) { const s = Math.max(a, Math.min(at - max / 2, z - max)), e = s + max; return (s > a ? "…" : "") + line.slice(s, e).replace(/^[-*•|#\d.\s]+/, "").trim() + (e < z ? "…" : ""); }
-  return line.slice(a, z).replace(/^[-*•|#\d.\s]+/, "").trim();
+  if (z - a > max) { const s = Math.max(a, Math.min(at - max / 2, z - max)), e = s + max; return (s > a ? "…" : "") + line.slice(s, e).replace(/^(?:[-*•|#\s]+|\d+\.\s)+/, "").trim() + (e < z ? "…" : ""); }
+  return line.slice(a, z).replace(/^(?:[-*•|#\s]+|\d+\.\s)+/, "").replace(/[\s|]+$/, "");
 }
 
 export function readAnswer(text, { gyms, closed }, cites = []) {
@@ -41,6 +49,7 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
     for (const g of gyms) for (const b of branches(g)) for (const m of line.matchAll(new RegExp(`${b}(?=점|\\s*[,·/)|:]|\\s등|$)`, "g"))) {
       const before = line.slice(0, m.index);
       if (/[가-힣]$/.test(before) && !/(클라임|클라이밍|파크|피커스|짐)$/.test(before)) continue;
+      if (/점\s?\($/.test(before) && /^[^)]{0,8}\)/.test(line.slice(m.index))) continue; // "논현점 (강남/서초)"의 강남은 동네 이름
       if (near(m.index) === g.brand) spots.push({ at: m.index, gym: g.id, brand: g.brand });
     }
     spots.sort((a, b) => a.at - b.at);
@@ -85,8 +94,14 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
     }
     for (const m of line.matchAll(/(?:비교적|상대적으로)\s?쉬[운워]|난이도가?\s?(?:비교적\s?)?(?:쉬운|후한)/g)) say("feel", -1, m.index);
     for (const m of line.matchAll(/난이도[가는]?[^.|]{0,14}(?:매콤|매운|빡센|짠\s)/g)) say("feel", 1, m.index);
+    // 암장을 고르는 이유. 지점을 콕 집어 좋게 말한 문장만 센다.
+    if (!/상이|유무|부산|수원|판교|원하시|알려\s?주시|말씀/.test(line)) for (const [kind, re, good] of REASONS) for (const m of line.matchAll(re)) {
+      const said = quote(line, m.index, m.index, 400);
+      // 체인 전체 자랑과 "초보에게 어렵다"는 말은 지점을 고르는 이유가 아니다
+      if (!/체인|프랜차이즈|브랜드|다수 지점|여러 지점|지점(?:이|을|들을) (?:보유|운영|두|많)/.test(said) && !/어려운|어렵|홍대|신사/.test(said) && (!good || good.test(said))) say(kind, 1, m.index);
+    }
     for (const m of line.matchAll(/일일\s?(?:이용)?권[^0-9|+되]{0,14}?(?:([0-9]{1,2}),?([0-9]{3})\s?원|([0-9])만\s?원)/g)) say("pass", m[3] ? m[3] * 1e4 : Number(m[1] + m[2]), m.index, m.index + m[0].length);
   }
-  const list = facts.filter((f) => f.gym || !["feel"].includes(f.kind));
+  const list = facts.filter((f) => f.gym || ["day", "every", "pass"].includes(f.kind));
   return { color: COLOR.test(text), facts: list, closed: [...shut.values()], brands: [...found].map(([id, s]) => ({ id, gyms: [...s] })) };
 }
