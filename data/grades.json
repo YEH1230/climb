@@ -7,7 +7,7 @@
   "peakers":{"name":"피커스","colors":[["검정",7,9],["회색",10,13],["보라",14,16],["남색",17,19],["파랑",20,22],["초록",23,24],["노랑",25,26],["주황",27,28],["빨강",29,31]]},
   "park":{"name":"클라이밍파크","colors":[["흰색",5,7],["검정",8,9],["회색",10,11],["갈색",12,13],["빨강",14,16],["파랑",17,20],["핑크",21,24],["노랑",25,28]]},
   "parkjongno":{"name":"클라이밍파크 종로점","colors":[["검정",5,8],["회색",9,11],["갈색",12,13],["보라",14,16],["빨강",17,19],["파랑",20,22],["핑크",23,25],["노랑",26,29]]},
-  "son":{"name":"손상원클라이밍짐","colors":[],"hint":"회색이 더클라임 빨강과 비슷하다는 후기가 하나 있습니다.","hintUrl":"https://gall.dcinside.com/mgallery/board/view/?id=rock_climbing&no=73956"},
-  "damjang":{"name":"담장클라이밍","colors":[],"hint":"보라 안에서 다시 V등급으로 나눈다는 후기가 하나 있습니다.","hintUrl":"https://gall.dcinside.com/mgallery/board/view/?id=rock_climbing&no=73956"}
+  "son":{"name":"손상원클라이밍짐","colors":[],"hint":"회색이 더클라임 빨강과 비슷하다는 후기가 하나 있어요.","hintUrl":"https://gall.dcinside.com/mgallery/board/view/?id=rock_climbing&no=73956"},
+  "damjang":{"name":"담장클라이밍","colors":[],"hint":"보라 안에서 다시 V등급으로 나눈다는 후기가 하나 있어요.","hintUrl":"https://gall.dcinside.com/mgallery/board/view/?id=rock_climbing&no=73956"}
  }
 }

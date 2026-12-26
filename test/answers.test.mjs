@@ -67,3 +67,7 @@ test("붙여 넣은 글의 줄임말", () => {
   assert.deepEqual(read(spell("더클 신림점, 손상원 강남점, 서울숲 구로점, 클팍 성수점")).brands.flatMap((b) => b.gyms).sort(), ["park-seongsu", "seoulforest-guro", "son-gangnam", "theclimb-sillim"]);
   assert.equal(spell("더클라임, 손상원클라이밍짐, 서울숲클라이밍 구로점"), "더클라임, 손상원클라이밍짐, 서울숲클라이밍 구로점");
 });
+test("다른 암장의 동네 이름과 지점마다 다르다는 말은 그 지점 이야기가 아니다", () => {
+  assert.deepEqual(read("- 더클라임 강남점 매주 수요일 세팅\n\n- 클라임원(성수) 교육 프로그램이 체계적이라 입문자에게 추천.").facts.filter((f) => f.kind !== "every").map((f) => f.gym), ["theclimb-gangnam"]);
+  assert.deepEqual(read("클라이밍파크 강남점: 초보자를 위한 친절한 강습으로 유명하며, 지점에 따라 입문 프로그램 운영").facts, []);
+});

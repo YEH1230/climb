@@ -31,7 +31,8 @@ export const names = (g) => new RegExp(`(?:${BRANDS.find(([id]) => id === g.bran
 const brandsIn = (l) => BRANDS.flatMap(([id, re]) => [...l.matchAll(re)].map((m) => ({ id, at: m.index, end: m.index + m[0].length }))).sort((a, b) => a.at - b.at);
 
 // 그 말이 들어 있는 문장만 잘라 온다. 길면 앞뒤를 줄인다.
-function quote(line, at, end = at, max = 96) {
+const quote = (...a) => cut(...a).replace(/^[^\[\]]{0,80}\.\.\.\]\s*—\s*/, ""); // 잘린 출처 제목은 뗀다
+function cut(line, at, end = at, max = 96) {
   let a = 0, z = line.length;
   for (const m of line.matchAll(/[.!?]\s+|\s\|\s/g)) { const e = m.index + m[0].length; if (e <= at) a = e; else if (m.index >= end) { z = m.index + (m[0][0] === " " ? 0 : 1); break; } }
   if (z - a > max) { const s = Math.max(a, Math.min(at - max / 2, z - max)), e = s + max; return (s > a ? "…" : "") + line.slice(s, e).replace(/^(?:[-*•|#\s]+|\d+\.\s)+/, "").trim() + (e < z ? "…" : ""); }
@@ -52,6 +53,7 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
       const before = line.slice(0, m.index);
       if (/[가-힣]$/.test(before) && !/(클라임|클라이밍|파크|피커스|짐)$/.test(before)) continue;
       if (/점\s?\($/.test(before) && /^[^)]{0,8}\)/.test(line.slice(m.index))) continue; // "논현점 (강남/서초)"의 강남은 동네 이름
+      if (!hits.length && /(?:클라이밍|클라임|볼더|짐|센터)[가-힣A-Za-z]*\s?\($/.test(before)) continue; // "- 클라임원(성수)"는 앞에서 말하던 암장의 지점이 아니다
       if (near(m.index) === g.brand) spots.push({ at: m.index, gym: g.id, brand: g.brand });
     }
     spots.sort((a, b) => a.at - b.at);
@@ -100,7 +102,7 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
     if (!/상이|유무|부산|수원|판교|원하시|알려\s?주시|말씀/.test(line)) for (const [kind, re, good] of REASONS) for (const m of line.matchAll(re)) {
       const said = quote(line, m.index, m.index, 400);
       // 체인 전체 자랑과 "초보에게 어렵다"는 말은 지점을 고르는 이유가 아니다
-      if (!/체인|프랜차이즈|브랜드|다수 지점|여러 지점|지점(?:이|을|들을) (?:보유|운영|두|많)/.test(said) && !/어려운|어렵|홍대|신사/.test(said) && (!good || good.test(said))) say(kind, 1, m.index);
+      if (!/지점에 따라|평부터|체인|프랜차이즈|브랜드|다수 지점|여러 지점|지점(?:이|을|들을) (?:보유|운영|두|많)/.test(said) && !/어려운|어렵|홍대|신사/.test(said) && (!good || good.test(said))) say(kind, 1, m.index);
     }
     for (const m of line.matchAll(/일일\s?(?:이용)?권[^0-9|+되]{0,14}?(?:([0-9]{1,2}),?([0-9]{3})\s?원|([0-9])만\s?원)/g)) say("pass", m[3] ? m[3] * 1e4 : Number(m[1] + m[2]), m.index, m.index + m[0].length);
   }
