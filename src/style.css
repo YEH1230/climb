@@ -47,7 +47,7 @@ nav.menu{position:fixed;inset:auto 0 0;z-index:10;display:grid;grid-template-col
 /* 누르는 것 */
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:var(--tap);padding:var(--s2) var(--s4);border:1.5px solid var(--ink);border-radius:var(--r1);background:var(--ink);color:#fff;font-weight:700;line-height:1.3;text-align:center;text-decoration:none;cursor:pointer;white-space:nowrap}
 .btn.sub{background:var(--card);color:var(--ink);border-color:var(--edge)}.btn.wide{width:100%}
-.acts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}.acts>:first-child:not(.sub),.acts>:last-child:nth-child(even):not(.sub){grid-column:1/-1}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}.acts>:first-child:not(.sub),.acts>:last-child:nth-child(even):not(.sub){grid-column:1/-1}.acts .btn{white-space:normal}.acts>:first-child:not(.sub)~:last-child:nth-child(even){grid-column:1/-1}
 .chips,.tapes{display:flex;flex-wrap:wrap;gap:var(--s2)}
 .chip{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:var(--s1) var(--s4);border:1.5px solid var(--edge);border-radius:99px;background:var(--card);line-height:1.3;text-decoration:none}
 .chip:is([aria-pressed=true],[aria-current]){background:var(--ink);border-color:var(--ink);color:#fff;font-weight:700}
@@ -99,6 +99,9 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
 .conv{width:100%;border-collapse:collapse;background:var(--card);border-radius:var(--r2);overflow:hidden}.conv :is(th,td){text-align:left;padding:var(--s3) var(--s1)}.conv tr>:first-child{padding-left:var(--s4)}.conv thead th{white-space:nowrap;font-size:var(--t1);font-weight:400;color:var(--soft)}.conv tbody tr{border-top:1px solid var(--line)}.conv th small{display:block;font-weight:400}.conv td:nth-child(3){background:var(--dawn-soft)}.conv thead th:nth-child(3){background:var(--dawn-soft);color:var(--ink);font-weight:700}
 
 .wait:empty{min-height:400px} /* 결과가 그려지기 전에 아래가 밀리지 않게 */
+
+.vs{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--card);border-radius:var(--r2);overflow:hidden}.vs :is(th,td){text-align:left;vertical-align:top;padding:var(--s3) var(--s2);line-height:1.45}.vs tr>:first-child{width:27%;padding-left:var(--s4);font-size:var(--t1);font-weight:400;color:var(--soft)}.vs tbody tr{border-top:1px solid var(--line)}
+.said{display:grid;gap:var(--s1);font-size:var(--t1);color:var(--soft)}.said .bad{color:var(--ink)}
 
 /* 사진, 크루 */
 .stage{position:relative}.stage canvas{display:block;width:100%;height:auto;border-radius:var(--r2);cursor:crosshair;touch-action:manipulation}.stage i{position:absolute;width:34px;height:34px;margin:-17px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px var(--ink);pointer-events:none}

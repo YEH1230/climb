@@ -19,6 +19,11 @@ const UNSURE = /확인하지 못|찾지 못|언급은 없|보장은 아|근거�
 const AWARE = /폐점|폐업|문을 닫|영업\s?종료/;
 const OTHER = /클라이밍|클라임|볼더|짐\b|센터|더플라스틱|장한평|게이트원|웨이브락|알레|손짐|구파발/; // 우리 목록에 없는 암장의 이야기가 시작되는 줄
 
+// 주기를 말하는 문장에서 우리 목록에 없는 암장으로 넘어갔는지. "영등포점은 매주, 퍼즐클라이밍은 2주마다"의 2주는 영등포점 이야기가 아니다.
+const NAME = /[가-힣A-Za-z]{2,}\s?(?:클라이밍|클라임|볼더)|그랩잇|스포츠아일랜드|([가-힣]{2,4})점(?=[은는이도]\s)/g;
+const ROAM = /교차|원정|옮겨|지점을 돌|여러 지점/; // 지점을 옮겨 다니면 매주 새 문제라는 말은 그 지점의 주기가 아니다
+const EACH = /지점(?:마다|별로)/;
+
 const branches = (g) => [g.name.match(/\s(\S+)점$/)?.[1], g.aka?.replace(/점$/, "")].filter(Boolean);
 export const clean = (s) => s
   .replace(/\\([^\w\s])/g, "$1").replace(/\*\*|`|\[강조 표시 (?:시작|끝)\]/g, "")
@@ -92,9 +97,22 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
     const url = () => { const t = line.match(/^\W*(?:\[?\d*\]?\s*)?\[(.{6,}?)(?:\s?\.\.\.)?\]\s*(?:—|$)/)?.[1]; return t && cites.find(([c]) => c && clean(c).slice(0, 14) === t.slice(0, 14))?.[1]; };
     const say = (kind, v, i, end) => { for (const a of about(i)) add({ ...a, kind, v, quote: quote(line, i, end), ...(url() && { url: url() }) }); };
 
+    // 앞에서 말하던 암장과 이 말 사이에, 또는 "2주마다 바뀌는 ○○클라이밍"처럼 바로 뒤에 다른 암장이 끼어 있는지
+    const ours = (at, end) => hits.some((h) => h.at < end && h.end > at) || spots.some((s) => s.at >= at && s.at < end);
+    const others = (from, to) => { const part = line.slice(from, to); return [...part.matchAll(NAME)].some((m) => !ours(from + m.index, from + m.index + m[0].length) && !/^(?:실내|스포츠|리드|전국|대형|체인)/.test(m[0])); };
+    const stray = (i, n) => {
+      const from = Math.max(0, ...hits.filter((h) => h.at <= i).map((h) => h.end), ...spots.filter((s) => s.at < i).map((s) => s.at + 2));
+      const next = line.slice(i + n).match(/^\s*[가-힣]{1,6}(?:는|된)\s[^,.]{0,24}/);
+      return others(from, i) || (!!next && others(i + n, i + n + next[0].length));
+    };
     if (/세팅|셋팅|문제|리셋/.test(line)) {
       for (const m of line.matchAll(/매주\s*(?:정기\s*)?([월화수목금토일])요일(?!\s*등)/g)) say("day", "일월화수목금토".indexOf(m[1]), m.index);
-      if (!/매주\s*(?:혹은|또는|~)\s*격주/.test(line)) for (const m of line.matchAll(/격주|[2-4]주마다|매주/g)) say("every", m[0] === "매주" ? 1 : m[0] === "격주" ? 2 : Number(m[0][0]), m.index);
+      if (!/매주\s*(?:혹은|또는|~)\s*격주/.test(line)) for (const m of line.matchAll(/격주|[2-4]주마다|매주/g)) {
+        const said = quote(line, m.index, m.index, 400);
+        if (ROAM.test(said) || stray(m.index, m[0].length)) continue;
+        const who = about(m.index), list = EACH.test(said) && who.length ? [{ brand: who[0].brand, gym: null }] : who;
+        for (const a of list) add({ ...a, kind: "every", v: m[0] === "매주" ? 1 : m[0] === "격주" ? 2 : Number(m[0][0]), quote: quote(line, m.index), ...(url() && { url: url() }) });
+      }
     }
     for (const m of line.matchAll(/(?:비교적|상대적으로)\s?쉬[운워]|난이도가?\s?(?:비교적\s?)?(?:쉬운|후한)/g)) say("feel", -1, m.index);
     for (const m of line.matchAll(/난이도[가는]?[^.|]{0,14}(?:매콤|매운|빡센|짠\s)/g)) say("feel", 1, m.index);
@@ -108,4 +126,18 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
   }
   const list = facts.filter((f) => f.gym || ["day", "every", "pass"].includes(f.kind));
   return { color: COLOR.test(text), facts: list, closed: [...shut.values()], brands: [...found].map(([id, s]) => ({ id, gyms: [...s] })) };
+}
+
+// 리드벽이 있는 시설을 두고 한 말. 시설 이름이 나온 줄부터 다음 시설이 나오기 전까지를 그 시설 이야기로 읽는다.
+export function readLead(text, places) {
+  const lines = text.split(/\n+/).map((l) => [!/^\s*[-*•]?\s*(?:\*\*)?\s*(?:특징|시설|추천|장점|팁|위치|참고|운영|주소|편의|주요|이용|정보|요금)/.test(l) && /^(?:\S|\s*#)/.test(l), clean(l)]).filter(([, l]) => l), out = [];
+  for (const p of places) {
+    const re = new RegExp(p.text), at = lines.flatMap(([, l], i) => (re.test(l) && !/^\W*\[/.test(l) && !UNSURE.test(l) ? [i] : []));
+    if (!at.length) continue;
+    const block = at.flatMap((i) => { let z = i + 1; while (z < lines.length && z < i + 5 && !lines[z][0]) z++; return lines.slice(i, z).map(([, l]) => l); });
+    const say = block.find((l) => /리드/.test(l) && l.length > 24 && !/\|/.test(l)) ?? block.find((l) => /리드/.test(l) && l.length > 14);
+    const inside = block.filter((l) => !/실외|외벽|야외/.test(l)).join(" ");
+    out.push({ id: p.id, m: [...new Set([...inside.replace(/폭\s?\d+\s?m/g, "").replace(/(\d{1,2})\s?[~–-]\s?(?=\d{1,2}\s?m)/g, "$1m ").matchAll(/(\d{1,2})\s?m(?![a-z])/gi)].map((m) => Number(m[1])).filter((n) => n >= 8 && n <= 20))], alone: /오토\s?빌레이/.test(inside), h: block.join(" ").match(/[월화수목금토]\s?[~–-]\s?[금토일]\s?\d{1,2}:\d\d\s?[~–-]\s?\d{1,2}:\d\d/)?.[0].replace(/\s/g, "").replace(/[–-]/g, "~") ?? "", quote: say ? quote(say, say.search(/리드/)).replace(/^[^가-힣A-Za-z“"(]+/, "").replace(/^(?:특징|시설|장점|추천 이유)\s?:\s*/, "") : "" });
+  }
+  return out;
 }

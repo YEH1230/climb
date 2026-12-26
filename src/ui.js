@@ -1,5 +1,5 @@
 // 브라우저에서 같이 쓰는 것: 이 기기에만 남는 기록, 내 정보, 달력, 복사
-import { convert, buildGraph, minutesFrom, wallOn } from "./core.js";
+import { convert, buildGraph, minutesFrom, wallOn, setsSince } from "./core.js";
 import { grades, gyms, subway } from "./data.js";
 import { chips, tapes, meBar } from "./parts.js";
 export const $ = (s) => document.querySelector(s);
@@ -37,7 +37,18 @@ export const toBrand = (key, from = me) => (key === from.brand ? { match: from.c
 export const startColor = (key) => { const l = grades.brands[key].colors; if (!l.length) return null; const r = toBrand(key); return r.match ?? r.start ?? l[0][0]; };
 
 export const lastSet = (id) => { try { return localStorage.getItem(`set:${id}`) || ""; } catch { return ""; } }; // 날짜 글자 그대로
-export const wallOf = (g, when = new Date()) => wallOn(when, g.days, lastSet(g.id));
+// 직접 가 보니 AI가 말한 요일이 맞았는지(1) 달랐는지(-1). AI의 말이 바뀌면 예전 확인은 쓰지 않는다.
+export const checked = (g) => { const c = (store.get("said", {}) ?? {})[g.id]; return c && g.days && String(c.days) === String(g.days) ? c.v : 0; };
+export const check = (g, v) => { const all = store.get("said", {}) ?? {}; if (v) all[g.id] = { v, days: g.days }; else delete all[g.id]; store.set("said", all); };
+const daysOf = (g) => (checked(g) < 0 ? null : g.days);
+export const wallOf = (g, when = new Date()) => wallOn(when, daysOf(g), lastSet(g.id), g.every?.v);
+
+// 다녀온 기록: [{ g: 암장, d: "2026-12-20", c: 가장 어려웠던 푼 색 }], 최근 것부터
+export const visits = (id) => { const l = store.get("visits", []); return (Array.isArray(l) ? l : []).filter((v) => /^\d{4}-\d\d-\d\d$/.test(v?.d) && gyms.some((g) => g.id === v.g) && (!id || v.g === id)).map((v) => ({ g: v.g, d: v.d, c: hasColor(byId(v.g).key, v.c) ? v.c : null })).sort((a, b) => b.d.localeCompare(a.d)); };
+export const saveVisit = (v) => store.set("visits", [v, ...visits().filter((x) => x.g !== v.g || x.d !== v.d)]);
+export const dropVisit = (v) => store.set("visits", visits().filter((x) => x.g !== v.g || x.d !== v.d));
+export const sinceOf = (g, now = new Date()) => { const v = visits(g.id)[0]; return v ? setsSince(v.d, now, daysOf(g), lastSet(g.id), g.every?.v) : null; };
+export const sinceText = (s) => (!s?.gone ? "" : !s.n && s.about ? "그 뒤 새 문제는 아직 모름" : s.n ? `그 뒤로 새 문제 ${s.about ? "약 " : ""}${s.n}번` : "그 뒤로 새 문제 없음");
 export const minutes = () => { const t = me.station ? minutesFrom(graph, me.station) : null; return (g) => t?.get(g.station) ?? null; };
 
 // 암장 고르고 색 고르기. 내 정보와 크루가 같이 쓴다.

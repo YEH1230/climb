@@ -108,13 +108,38 @@ export function setDays(facts, gym) {
 }
 // 가장 최근 세팅일부터 며칠 지났는지. 세팅한 날이 0이다.
 export const wallAge = (weekday, days) => (days?.length ? Math.min(...days.map((d) => (weekday - d + 7) % 7)) : null);
+// 이 지점의 문제가 몇 주마다 바뀐다고 했는지. 지점을 콕 집은 말이 먼저고, 말이 갈리면 가장 많이 나온 쪽(같으면 최근)을 쓴다.
+export function cycleOf(facts, gym) {
+  const all = facts.filter((f) => f.kind === "every"), own = all.filter((f) => f.gym === gym.id), use = own.length ? own : all.filter((f) => !f.gym && f.brand === gym.brand);
+  if (!use.length) return null;
+  const answers = (v) => new Set(use.filter((f) => f.v === v).map((f) => f.week + f.q + f.ai)).size, latest = [...use].sort((a, b) => b.week.localeCompare(a.week));
+  const v = [...new Set(latest.map((f) => f.v))].sort((a, b) => answers(b) - answers(a))[0];
+  return { v, whole: !own.length, n: answers(v), said: latest.find((f) => f.v === v) };
+}
+// 같은 말을 한 답의 수, AI 종류, 나온 주의 수. 한 번 나온 말과 여러 AI가 되풀이한 말을 구별한다.
+export const weigh = (list) => ({ n: new Set(list.map((f) => f.week + f.q + f.ai)).size, ais: new Set(list.map((f) => f.ai)).size, weeks: new Set(list.map((f) => f.week)).size });
+
+const noon = (d) => new Date(new Date(typeof d === "string" ? `${d}T12:00` : d).setHours(12, 0, 0, 0));
+export const daysBetween = (a, b) => Math.round((noon(b) - noon(a)) / 864e5);
 // 그날 가면 며칠 된 문제인지. last는 내가 적은 새 문제 날짜("2026-12-22")이고 AI가 말한 요일보다 먼저 쓴다.
-// 일주일이 지나면, 매주 바뀐다고 알려진 암장만 같은 요일에 또 바뀌었다고 본다.
-export function wallOn(when, days, last) {
-  const since = last ? Math.round((new Date(when).setHours(12, 0, 0, 0) - new Date(`${last}T12:00`)) / 864e5) : -1;
-  if (since >= 0) return { n: since > 6 && days ? since % 7 : since, days: since < 7 || days ? [new Date(`${last}T12:00`).getDay()] : null, mine: true };
+// 일주일이 지나면, 매주(또는 every주마다) 바뀐다고 알려진 암장만 그만큼 뒤에 또 바뀌었다고 본다.
+export function wallOn(when, days, last, every) {
+  const since = last ? daysBetween(last, when) : -1, turn = days ? 7 : every ? every * 7 : 0;
+  if (since >= 0) return { n: turn ? since % turn : since, days: turn === 7 || (!turn && since < 7) ? [noon(last).getDay()] : null, mine: true };
   return days ? { n: wallAge(new Date(when).getDay(), days), days, mine: false } : null;
 }
+// 다녀온 뒤로 새 문제가 몇 번 나왔는지. 다녀온 날 나온 것은 세지 않는다. 날짜를 모르고 주기만 알면 about: true, 아무것도 모르면 null.
+export function setsSince(visit, now, days, last, every) {
+  const gone = daysBetween(visit, now), turn = days ? 7 : every ? every * 7 : 0;
+  if (gone < 0) return null;
+  let n = 0;
+  if (last && (turn || last > visit)) { for (let d = daysBetween(last, now); d >= 0; d -= turn) { if (d < gone) n++; if (!turn) break; } return { n, gone, about: false }; }
+  if (days) { for (let i = 0; i < gone; i++) if (days.includes(new Date(noon(now).getTime() - i * 864e5).getDay())) n++; return { n, gone, about: false }; }
+  return turn ? { n: Math.floor(gone / turn), gone, about: true } : null;
+}
+// 추천 순서. 가는 시간 1분과 문제가 하루 묵은 것을 1:3으로 견준다. 요일을 모르면 확실한 곳이 앞서도록 주기의 뒤쪽으로 본다.
+// 다녀온 뒤로 바뀐 것이 없으면 뒤로 보낸다. 작을수록 좋다.
+export const pickScore = ({ min, wall, every, since }) => (min ?? 30) + (wall ? Math.min(wall.n, 10) * 3 : every ? every * 14 : 28) + (since && !since.n ? (since.about ? 10 : 20) : 0);
 
 // 사진에서 읽은 색을 그 암장이 쓰는 색 이름 중 가까운 순서로 돌려준다(Lab 거리, 밝기는 조명을 타서 덜 본다).
 const REF = { 흰색: [[238, 238, 234]], 노랑: [[242, 206, 40], [200, 165, 30]], 주황: [[236, 126, 34], [200, 100, 30]], 초록: [[40, 140, 72], [110, 185, 60], [20, 85, 45]], 파랑: [[44, 110, 212], [70, 150, 225], [30, 80, 160]], 남색: [[28, 48, 112], [35, 45, 80]], 빨강: [[206, 42, 42], [150, 25, 30]], 핑크: [[226, 84, 150], [240, 150, 190]], 보라: [[118, 64, 178], [80, 45, 120]], 회색: [[140, 143, 143], [95, 97, 98]], 갈색: [[116, 74, 42], [85, 55, 35]], 검정: [[26, 26, 28], [50, 50, 52]] };

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as c from "../src/core.js";
+import { readLead } from "../src/answers.js";
 const J = (f) => JSON.parse(fs.readFileSync(new URL(`../data/${f}.json`, import.meta.url)));
 const grades = J("grades"), { gyms } = J("gyms"), graph = c.buildGraph(J("subway"));
 test("후기와 같은 결과: 더클라임 빨강은 서울숲 보라, 피커스 회색이나 보라", () => {
@@ -43,4 +44,40 @@ test("세팅 요일: 지점을 집은 말이 먼저, 최근 주가 먼저", () =
   assert.deepEqual([r.days, r.whole, r.older.length, r.answers], [[1], true, 1, 1]);
   assert.equal(c.setDays([], g), null);
   assert.equal(c.wallAge(4, [3, 4]), 0); assert.equal(c.wallAge(1, [3]), 5); assert.equal(c.wallAge(1, null), null);
+});
+const at = (s) => new Date(`${s}T12:00`);
+test("새 문제가 나온 날을 한 번 적으면 주기만큼 뒤도 센다", () => {
+  assert.equal(c.wallOn(at("2027-01-05"), null, "2026-12-23", 1).n, 6);
+  assert.equal(c.wallOn(at("2027-01-05"), null, "2026-12-23", 2).n, 13);
+  assert.equal(c.wallOn(at("2027-01-07"), null, "2026-12-23", 2).n, 1);
+  assert.equal(c.wallOn(at("2027-01-05"), null, "", 1), null); // 요일도 날짜도 모르면 모른다
+});
+test("다녀온 뒤로 새 문제가 나온 횟수", () => {
+  const now = at("2026-12-27"); // 일요일
+  assert.equal(c.setsSince("2026-12-10", now, [2]).n, 2); // 15일, 22일
+  assert.equal(c.setsSince("2026-12-22", now, [2]).n, 0); // 다녀온 날 나온 것은 이미 봤다
+  assert.equal(c.setsSince("2026-12-24", now, [3, 4]).n, 0);
+  assert.equal(c.setsSince("2026-12-20", now, null, "2026-12-23").n, 1); // 적어 둔 날짜 하나
+  assert.equal(c.setsSince("2026-12-10", now, null, "2026-12-09", 1).n, 2); // 16일, 23일
+  assert.deepEqual(c.setsSince("2026-12-01", now, null, "", 2), { n: 1, gone: 26, about: true });
+  assert.equal(c.setsSince("2026-12-01", now, null, ""), null);
+  assert.equal(c.setsSince("2026-12-30", now, [2]), null);
+});
+test("추천 순서: 가까운 곳, 새 문제, 아직 그대로인 곳은 뒤", () => {
+  const s = (o) => c.pickScore({ min: 10, wall: { n: 1 }, ...o });
+  assert.ok(s({}) < s({ min: 40 }) && s({}) < s({ wall: { n: 5 } }) && s({}) < s({ since: { n: 0 } }) && s({ since: { n: 2 } }) === s({}));
+  assert.ok(s({ wall: null, every: 1 }) < s({ wall: null, every: 2 }) && s({ wall: null, every: 2 }) <= s({ wall: null }));
+});
+test("주기: 지점을 집은 말이 먼저, 갈리면 많이 나온 쪽", () => {
+  const f = (o) => ({ kind: "every", gym: null, brand: "park", v: 1, week: "2026-12-20", q: "a", ai: "x", ...o }), g = { id: "p1", brand: "park" };
+  assert.deepEqual([c.cycleOf([f({}), f({ gym: "p1", v: 2 })], g)].map((r) => [r.v, r.whole]), [[2, false]]);
+  assert.equal(c.cycleOf([f({ v: 2 }), f({ ai: "y" }), f({ ai: "z" })], g).v, 1);
+  assert.equal(c.cycleOf([], g), null);
+  assert.deepEqual(c.weigh([f({}), f({}), f({ ai: "y", week: "2026-12-13" })]), { n: 2, ais: 2, weeks: 2 });
+});
+test("리드 시설: 높이는 실내벽 이야기에서만 읽는다", () => {
+  const { places } = J("lead"), r = readLead("### 1. 북한산 국제클라이밍센터 (강북구)\n* **시설:** 높이 12m, 폭 18m의 실내 리드월이 있어 겨울에도 탈 수 있습니다.\n* **참고:** 실외 리드벽은 15m입니다.\n### 2. 다른 암장\n* **시설:** 리드벽 14m", places);
+  assert.deepEqual(r.map((x) => [x.id, x.m]), [["bukhansan", [12]]]);
+  assert.match(r[0].quote, /실내 리드월/);
+  for (const p of places) assert.ok(!p.station || graph.stations.has(p.station), p.name);
 });

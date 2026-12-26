@@ -30,6 +30,9 @@ export function gymRow(g, { up = "./", color, wall, min, rank, day = "오늘", o
 
 // AI가 한 말. 인용, AI 이름, 측정 주, 질문 링크가 늘 같은 순서로 붙는다.
 export const cite = (f, head = "") => `<figure class="cite">${head ? `<b>${head}</b>` : ""}<blockquote>“${esc(f.quote)}”</blockquote><figcaption>${esc(f.ai)}${f.week ? `, ${f.week}` : ""}<br>${link(f.href, f.q ? `질문 “${esc(f.q)}”` : "안내 보기")}</figcaption></figure>`;
+// 한 번 나온 말인지, 여러 AI가 되풀이한 말인지. h: weigh 결과
+export const heard = (h) => `AI 답변 ${h.n}개${h.n === 1 ? ", 한 번만 나온 말" : h.weeks > 1 ? `, AI ${h.ais}종류가 ${h.weeks}주에 걸쳐` : ""}`;
+export const cycle = (v) => (v === 1 ? "매주" : `${v}주마다`);
 export const fold = (title, body, open = false) => `<details class="fold"${open ? " open" : ""}><summary>${title}</summary><div>${body}</div></details>`;
 export const facts = (rows) => `<dl class="facts">${rows.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
 
@@ -41,9 +44,10 @@ export const convTable = (rows) => `<table class="conv"><thead><tr><th scope="co
 // 내 정보 막대. 색과 출발역은 여기 한 곳에서만 바꾼다.
 export const meBar = ({ name, color, station, known, first }) => `<div class="me-now">${known ? `<p><span>${first ? "클라이밍이 처음" : `${name} ${tape(color)}`}</span>${station ? `<span>${stop(station)} 출발</span>` : ""}</p>` : `<p class="ask">평소 무슨 색을 푸세요?</p><small>지금은 ${name} ${color} 기준이에요</small>`}</div><button type="button" class="btn sub">${known ? "바꾸기" : "내 색 고르기"}</button>`;
 // 암장 화면의 정보표. 빌드가 그린 것과 브라우저가 고쳐 그린 것의 줄 수가 같아야 화면이 흔들리지 않는다.
-export const gymFacts = (g, { color, news, by, way }) => facts([
+export const gymFacts = (g, { color, news, by, way, last }) => facts([
   ["처음 풀 색", color ? `${tape(color)}부터` : "색 자료가 부족해요"],
-  ["새 문제", news ? `<b>${news}</b><br><small>${by ?? `${g.plan.answers ? `AI 답변 ${g.plan.answers}개가 ${g.plan.whole ? "브랜드 전체를 두고 " : ""}매주 ${dayText(g.plan.days)}이라고 했어요.` : `지점 안내에 매주 ${dayText(g.plan.days)}이라고 나와요.`}`}</small>` : "나오는 요일을 아직 몰라요"],
+  ["새 문제", news ? `<b>${news}</b><br><small>${by ?? `${g.plan.answers ? `AI 답변 ${g.plan.answers}개가 ${g.plan.whole ? "브랜드 전체를 두고 " : ""}매주 ${dayText(g.plan.days)}이라고 했어요.` : `지점 안내에 매주 ${dayText(g.plan.days)}이라고 나와요.`}`}</small>` : g.every ? `요일은 몰라요<br><small>AI 답변 ${g.every.n}개가 ${g.every.whole ? "브랜드 전체를 두고 " : ""}${cycle(g.every.v)} 바뀐다고 했어요. 새 문제가 나온 날을 한 번 적으면 그 뒤도 계산해 드려요.</small>` : "나오는 요일을 아직 몰라요"],
+  ["지난번", last ?? ""],
   ["난이도", g.feel ? `${g.feel.v < 0 ? "쉬운 편" : "어려운 편"}<br><small>AI 답변 ${g.feel.n}개 기준. ${g.feel.v < 0 ? "한 단계 위도 노려 보세요." : "한 단계 아래로 몸을 풀고 시작하세요."}</small>` : ""],
   ["가는 시간", way ?? ""],
   ["일일권", g.pass ? `${g.pass}<br><small>AI 답변 ${g.paid.n}개 기준. 바뀌었을 수 있어요.</small>` : ""],

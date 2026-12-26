@@ -1,11 +1,12 @@
-import { $, me, onMe, byId, minutes, startColor, wallOf, lastSet, addCalendar, feltBox, iso, week as dates, goDay } from "./ui.js";
-import { DAY, ago, dayText, gymFacts, hold, stop, trip } from "./parts.js";
+import { $, me, onMe, byId, minutes, startColor, wallOf, lastSet, addCalendar, feltBox, checked, check, visits, saveVisit, dropVisit, sinceOf, sinceText, setMe, iso, week as dates, goDay } from "./ui.js";
+import { grades } from "./data.js";
+import { DAY, ago, chips, dayText, gymFacts, hold, stop, tape, tapes, trip } from "./parts.js";
 const g = byId($("#sum").dataset.id), set = $("#set"), felt = $("#felt");
 const go = goDay(), kor = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일`; // go: 앞 화면에서 고른 날
 function draw() {
-  const color = startColor(g.key), wall = wallOf(g, go ?? undefined), min = minutes()(g);
+  const color = startColor(g.key), wall = wallOf(g, go ?? undefined), min = minutes()(g), last = visits(g.id)[0], since = sinceText(sinceOf(g, go ?? undefined));
   const news = !wall ? "" : go ? `${kor(go)} ${DAY[go.getDay()]}요일에 가면 ${wall.n ? ago(wall.n) : "그날"} 나온 문제` : ago(wall.n);
-  $("#facts").innerHTML = gymFacts(g, { color, news, by: wall?.mine ? "내가 적은 날짜로 셌어요." : undefined, way: min === null ? "" : min ? `${stop(me.station)}에서 ${trip(min)}쯤` : `${stop(me.station)} 바로 근처` });
+  $("#facts").innerHTML = gymFacts(g, { color, news, last: last && `${kor(new Date(`${last.d}T12:00`))}${last.c ? `, ${tape(last.c)}까지` : ""}${since && `<br><small>${since}</small>`}`, by: wall?.mine ? "내가 적은 날짜로 셌어요." : undefined, way: min === null ? "" : min ? `${stop(me.station)}에서 ${trip(min)}쯤` : `${stop(me.station)} 바로 근처` });
   for (const a of document.querySelectorAll("#order a")) a.toggleAttribute("aria-current", a.textContent === color);
   $("#week").innerHTML = dates.map((d, i) => { const w = wallOf(g, d); return `<li class="${w?.n === 0 ? "hot" : ""}"><small>${i ? DAY[d.getDay()] : "오늘"}</small>${hold(color, w?.n ?? 0)}</li>`; }).join("");
   $("#week").closest(".card").hidden = !wall;
@@ -18,12 +19,36 @@ $("#cal").onclick = (e) => { // 앞에서 고른 날, 없으면 새 문제가 �
   addCalendar(g, iso(d), startColor(g.key)); e.target.textContent = `${kor(d)}로 넣었어요`;
 };
 if (felt) feltBox(felt, g.key, draw);
+
+// 다녀온 기록. 날짜를 남기면 푼 색과, AI가 말한 요일이 맞았는지를 묻는다.
+const box = $("#visit"), order = grades.brands[g.key].colors.map((c) => c[0]), today = iso(new Date());
+let adding = !visits(g.id).length;
+function drawVisit(focus) {
+  const list = visits(g.id), v = list[0], ok = checked(g), now = startColor(g.key), up = v?.c && order.indexOf(v.c) < order.indexOf(now);
+  box.innerHTML = `${list.length ? `<ul class="people">${list.slice(0, 5).map((x, i) => `<li><b>${kor(new Date(`${x.d}T12:00`))}</b>${x.c ? `<span>${tape(x.c)}까지</span>` : ""}<button type="button" class="btn sub" data-drop="${i}" aria-label="${kor(new Date(`${x.d}T12:00`))} 기록 지우기">지우기</button></li>`).join("")}</ul>` : ""}
+${adding ? `<label class="field"><b>다녀온 날</b><input type="date" id="went" max="${today}" value="${today}"></label><button type="button" class="btn sub wide" data-act="save">다녀왔어요</button>${list.length ? "" : `<p class="note">남겨 두면 그 뒤로 새 문제가 몇 번 나왔는지 “오늘” 화면에서 알려 드려요. 이 기기에만 저장돼요.</p>`}`
+    : `${order.length ? `<div class="field" data-ask="color"><b>푼 문제 가운데 가장 어려운 색</b>${tapes(grades.brands[g.key].colors, v.c, "푼 색")}</div>` : ""}${up ? `<button type="button" class="btn sub wide" data-act="up">내 정보도 ${grades.brands[g.key].name} ${v.c}${/[가-힣]$/.test(v.c) && (v.c.charCodeAt(v.c.length - 1) - 0xac00) % 28 ? "으로" : "로"} 바꾸기</button>` : ""}
+${g.plan?.answers ? `<div class="field" data-ask="day"><b>AI는 매주 ${dayText(g.days)}에 새 문제가 나온다고 했어요. 맞았나요?</b>${chips([["1", "맞았어요"], ["-1", "달랐어요"]], ok ? String(ok) : "", "요일 확인")}${ok < 0 ? `<p class="note">이 기기에서는 이 요일을 쓰지 않을게요. 새 문제가 나온 날을 아래에 적으면 그 날짜로 계산해요.</p>` : ""}</div>` : ""}<button type="button" class="btn sub wide" data-act="more">또 다녀왔어요</button>`}`;
+  if (focus) box.querySelector(focus)?.focus();
+}
+box.onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const list = visits(g.id), ask = b.closest("[data-ask]")?.dataset.ask, act = b.dataset.act; let focus = "";
+  if (b.dataset.drop) { dropVisit(list[b.dataset.drop]); adding = !visits(g.id).length; focus = "button"; }
+  if (act === "save") { const d = $("#went").value; if (!d || d > today) return $("#went").focus(); saveVisit({ g: g.id, d, c: list.find((v) => v.d === d)?.c ?? null }); adding = false; focus = "[data-ask] button"; }
+  if (act === "more") { adding = true; focus = "#went"; }
+  if (act === "up") { setMe({ brand: g.key, color: list[0].c, first: false }); focus = "[data-ask] [aria-pressed=true]"; }
+  if (ask === "color") { saveVisit({ ...list[0], c: list[0].c === b.dataset.v ? null : b.dataset.v }); focus = `[data-ask=color] [data-v="${b.dataset.v}"]`; }
+  if (ask === "day") { check(g, checked(g) === Number(b.dataset.v) ? 0 : Number(b.dataset.v)); focus = `[data-ask=day] [data-v="${b.dataset.v}"]`; }
+  draw(); drawVisit(focus);
+};
+drawVisit();
 onMe(draw);
 
 // 온 곳으로 돌아간다. 고른 조건과 날짜가 그대로 남는다.
 const from = document.referrer && new URL(document.referrer), back = $(".back a");
 if (from?.origin === location.origin && history.length > 1) {
   const root = new URL("../../", location.href).pathname, at = decodeURI(from.pathname).slice(root.length);
-  const name = { "": "오늘", find: "암장 찾기", ai: "AI 추천 확인하기", crew: "같이 가기", gyms: "암장 전체", day: "요일별 암장" }[at.split("/")[0]];
+  const name = { "": "오늘", find: "암장 찾기", ai: "AI 추천 확인하기", crew: "같이 가기", gyms: "암장 전체", vs: "비교하기", day: "요일별 암장" }[at.split("/")[0]];
   if (name) { back.textContent = name; back.onclick = (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); history.back(); }; }
 }

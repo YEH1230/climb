@@ -71,3 +71,12 @@ test("다른 암장의 동네 이름과 지점마다 다르다는 말은 그 지
   assert.deepEqual(read("- 더클라임 강남점 매주 수요일 세팅\n\n- 클라임원(성수) 교육 프로그램이 체계적이라 입문자에게 추천.").facts.filter((f) => f.kind !== "every").map((f) => f.gym), ["theclimb-gangnam"]);
   assert.deepEqual(read("클라이밍파크 강남점: 초보자를 위한 친절한 강습으로 유명하며, 지점에 따라 입문 프로그램 운영").facts, []);
 });
+const every = (t) => read(t).facts.filter((f) => f.kind === "every").map((f) => [f.gym ?? f.brand, f.v]);
+test("다른 암장의 주기는 우리 암장에 붙지 않는다", () => {
+  assert.deepEqual(every("서울숲클라이밍 영등포점은 매주, 스포츠아일랜드와 퍼즐클라이밍은 2주마다 문제가 바뀝니다."), [["seoulforest-yeongdeungpo", 1]]);
+  assert.deepEqual(every("매주 문제가 바뀌는 서울숲클라이밍 영등포점, 2주마다 업데이트되는 다산 퍼즐클라이밍을 추천해요.").filter(([, v]) => v === 2), []);
+});
+test("지점을 옮겨 다니면 매주라는 말은 그 지점의 주기가 아니다", () => {
+  assert.deepEqual(every("더클라임(양재, 마곡 등)은 전 지점 교차 이용이 가능해 매주 새 문제를 즐길 수 있습니다."), []);
+  assert.deepEqual(every("더클라임(마곡점, 신림점)은 각 지점마다 매주 새 세팅이 올라옵니다."), [["theclimb", 1]]);
+});
