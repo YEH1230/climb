@@ -8,9 +8,9 @@ function draw() {
   $("#facts").innerHTML = facts([
     ["처음 풀 색", color ? `${tape(color)}부터` : "색 자료가 부족해요"],
     ["새 문제", wall ? `<b>${go ? `${kor(go)} ${DAY[go.getDay()]}요일에 가면 ${wall.n ? ago(wall.n) : "그날"} 나온 문제` : ago(wall.n)}</b><br><small>${by}</small>` : "나오는 요일을 아직 몰라요"],
-    ["난이도", g.feel ? `${g.feel.v < 0 ? "쉬운 편" : "어려운 편"}<br><small>AI 답변 ${g.feel.n}개의 말. ${g.feel.v < 0 ? "한 단계 위도 노려 보세요." : "한 단계 아래로 몸을 풀고 시작하세요."}</small>` : ""],
+    ["난이도", g.feel ? `${g.feel.v < 0 ? "쉬운 편" : "어려운 편"}<br><small>AI 답변 ${g.feel.n}개 기준. ${g.feel.v < 0 ? "한 단계 위도 노려 보세요." : "한 단계 아래로 몸을 풀고 시작하세요."}</small>` : ""],
     ["가는 시간", min === null ? "" : min ? `${stop(me.station)}에서 ${trip(min)}쯤` : `${stop(me.station)} 바로 근처`],
-    ["일일권", g.pass ? `${g.pass}<br><small>AI 답변 ${g.paid.n}개의 말. 바뀌었을 수 있어요.</small>` : ""],
+    ["일일권", g.pass ? `${g.pass}<br><small>AI 답변 ${g.paid.n}개 기준. 바뀌었을 수 있어요.</small>` : ""],
   ].filter(([, v]) => v));
   for (const a of document.querySelectorAll("#order a")) a.toggleAttribute("aria-current", a.textContent === color);
   $("#week").innerHTML = dates.map((d, i) => { const w = wallOf(g, d); return `<li class="${w?.n === 0 ? "hot" : ""}"><small>${i ? DAY[d.getDay()] : "오늘"}</small>${hold(color, w?.n ?? 0)}</li>`; }).join("");
