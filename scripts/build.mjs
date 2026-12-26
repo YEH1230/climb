@@ -165,7 +165,7 @@ if (gen?.lead) page("find/리드/index.html", { title: `로프 타는 리드벽�
 // 비교. 고른 암장은 주소의 #에 남아 그대로 보낼 수 있다.
 page("vs/index.html", { title: "서울 클라이밍장 비교하기 | 새벽", desc: "고민되는 암장 두세 곳의 새 문제, 가는 시간, 일일권, 처음 풀 색을 나란히 놓고 볼 수 있어요.",
   back: ["find/", "암장 찾기"], h1: "어디로 갈지 고민되나요?", lead: "두세 곳을 골라 나란히 비교해 보세요.",
-  body: cols(`${me}<section class="card"><ul id="picked" class="people" hidden></ul><form id="put" class="group"><div class="put"><label class="field"><b>비교할 암장</b><input id="gym" list="gym-list" autocomplete="off" placeholder="예: 피커스 종로점"></label><button class="btn sub">넣기</button></div><datalist id="gym-list">${gyms.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist><p class="err" role="alert"></p></form><div id="near" class="field"></div></section>`,
+  body: cols(`${me}<section class="card"><ul id="picked" class="people" hidden></ul><form id="put" class="group"><div class="put"><label class="field"><b>비교할 암장</b><input id="gym" list="gym-list" autocomplete="off" placeholder="예: 피커스 종로점"></label><button class="btn sub">넣기</button></div><datalist id="gym-list">${gyms.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist><p class="err" role="alert"></p></form><div id="near" class="field"><b>AI 답변에 자주 나온 암장</b>${chips([...gyms].sort((a, b) => b.seen - a.seen).slice(0, 4).map((g) => [g.id, g.name]), null, "바로 넣기")}</div></section>`,
     `<section id="out" class="wait" aria-live="polite"><noscript><p>이 화면은 자바스크립트가 켜져 있어야 해요.</p></noscript></section>`), script: "vs.js" });
 
 page("ai/index.html", { title: "AI가 추천한 암장, 가도 될까? | 새벽", desc: "AI가 추천한 암장 답변을 붙여 넣으면 문 닫은 지점을 걸러 내고 내가 풀 색을 알려 드려요.",
