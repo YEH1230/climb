@@ -11,8 +11,9 @@ export const btn = (href, text, cls = "btn sub") => `<a class="${cls}" href="${e
 export const tape = (c) => `<span class="tape" data-c="${c}">${c}</span>`;
 export const hold = (color, n = 0, cls = "") => `<i class="hold ${cls}"${color ? ` data-c="${color}"` : ""} style="--age:${Math.min(n ?? 0, 6)}" aria-hidden="true"></i>`;
 
-// 고르기 단추 묶음. items: [값, 글자(HTML)]
-export const chips = (items, on, name) => `<div class="chips" role="group" aria-label="${name}">${items.map(([v, t]) => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${[].concat(on).includes(v)}">${t}</button>`).join("")}</div>`;
+// 고르기 단추 묶음. items: [값, 글자(HTML)]. 순서처럼 보기만 바꾸는 것은 sorts, 내용을 고르는 것은 chips를 쓴다.
+export const sorts = (items, on) => chips(items, on, "순서", "sorts");
+export const chips = (items, on, name, cls = "chips") => `<div class="${cls}" role="group" aria-label="${name}">${items.map(([v, t]) => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${[].concat(on).includes(v)}">${t}</button>`).join("")}</div>`;
 export const tapes = (colors, on, name) => `<div class="tapes" role="group" aria-label="${name}">${[...colors].reverse().map(([c]) => `<button type="button" data-v="${c}" aria-pressed="${c === on}">${tape(c)}</button>`).join("")}</div>`;
 
 export const ago = (n) => (n === 0 ? "오늘" : n === 1 ? "하루 전" : `${n}일 전`);
@@ -38,4 +39,4 @@ export const convTable = (rows) => `<table class="conv"><thead><tr><th scope="co
     : `<td colspan="3">${r.beyond === "hard" ? "가장 어려운 색보다 위예요" : `가장 쉬운 ${tape(r.start)}부터`}</td>`}</tr>`).join("")}</tbody></table>`;
 
 // 내 정보 막대. 색과 출발역은 여기 한 곳에서만 바꾼다.
-export const meBar = ({ name, color, station, known, first }) => `<div class="me-now"><small>${known ? "내 정보" : "예시로 보는 중"}</small><p>${first ? "클라이밍이 처음" : `${name} ${tape(color)}`}${station ? `<span>${stop(station)} 출발</span>` : ""}</p></div><button type="button" class="btn ${known ? "sub" : ""}">${known ? "바꾸기" : "내 색 고르기"}</button>`;
+export const meBar = ({ name, color, station, known, first }) => `<div class="me-now">${known ? `<small>내 정보</small><p><span>${first ? "클라이밍이 처음" : `${name} ${tape(color)}`}</span>${station ? `<span>${stop(station)} 출발</span>` : ""}</p>` : `<p class="ask">평소 무슨 색을 푸세요?</p><small>지금은 ${name} ${color} 기준이에요</small>`}</div><button type="button" class="btn sub">${known ? "바꾸기" : "내 색 고르기"}</button>`;

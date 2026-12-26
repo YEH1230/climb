@@ -1,7 +1,7 @@
 import { $, me, onMe, openMe, minutes, startColor, wallOf } from "./ui.js";
 import { gyms, wants } from "./data.js";
 import { norm } from "./core.js";
-import { chips, cite, fold, gymRow, dayText } from "./parts.js";
+import { sorts, cite, fold, gymRow, dayText } from "./parts.js";
 const box = $("#wants"), word = $("#word"), out = $("#found"), FEW = 8, up = location.pathname.replace(/\/$/, "").endsWith("/find") ? "../" : "../../";
 const hash = location.hash.slice(1).split(",").filter((k) => wants.some((w) => w.key === k));
 const on = new Set(hash.length ? hash : [...box.querySelectorAll("[aria-pressed=true]")].map((b) => b.dataset.v));
@@ -17,7 +17,7 @@ function draw() {
     return { g, wall, hit, min: min(g), n: hit.reduce((s, k) => s + (g.why[k]?.n ?? 0), 0) };
   }).filter((r) => !on.size || r.hit.length).sort((a, b) => b.hit.length - a.hit.length || (sort === "near" ? far(a) - far(b) : b.n - a.n || (a.wall?.n ?? 99) - (b.wall?.n ?? 99)));
   const full = list.filter((r) => r.hit.length === on.size), use = full.length ? full : list;
-  out.innerHTML = `<div class="head"><h2>${!use.length ? "맞는 암장이 없어요" : full.length ? `암장 ${use.length}곳` : "조건에 모두 맞는 곳은 없어요"}</h2>${use.length ? chips([["many", on.size ? "많이 말한 순" : "새 문제 순"], ["near", "가까운 순"]], sort, "순서") : ""}</div>
+  out.innerHTML = `<div class="head"><h2>${!use.length ? "맞는 암장이 없어요" : full.length ? `암장 ${use.length}곳` : "조건에 모두 맞는 곳은 없어요"}</h2>${use.length ? sorts([["many", on.size ? "많이 말한 순" : "새 문제 순"], ["near", "가까운 순"]], sort) : ""}</div>
 ${use.length && !full.length ? `<p>가장 많이 맞는 곳부터 보여 드려요.</p>` : ""}${use.length ? `<ul class="list">${(all ? use : use.slice(0, FEW)).map(row).join("")}</ul>` : `<p>${word.value ? "철자를 확인하거나 역 이름으로 찾아보세요." : "조건을 하나 빼 보세요."}</p><button type="button" class="btn sub wide" id="reset">모두 지우고 다시 찾기</button>`}
 ${use.length > FEW ? `<button type="button" class="btn sub wide" id="all">${all ? "접기" : `${use.length - FEW}곳 더 보기`}</button>` : ""}
 ${on.size && use.length ? `<p class="note">AI 답변이 그렇게 말했다는 뜻이고, 시설을 직접 확인한 것은 아니에요.</p>` : ""}`;
@@ -39,6 +39,6 @@ out.onclick = (e) => {
   if (b.id === "all") { all = !all; draw(); return $("#all").focus(); }
   if (b.id === "reset") { on.clear(); word.value = ""; note(); draw(); return word.focus(); }
   if (b.dataset.v === "near" && !me.station) { wantNear = true; return openMe(); }
-  sort = b.dataset.v; draw(); out.querySelector(".chips [aria-pressed=true]").focus();
+  sort = b.dataset.v; draw(); out.querySelector(".sorts [aria-pressed=true]").focus();
 };
 onMe(() => { if (wantNear && me.station) sort = "near"; wantNear = false; draw(); });

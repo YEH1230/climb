@@ -12,12 +12,16 @@ function draw() {
     ["가는 시간", min === null ? "" : min ? `${stop(me.station)}에서 ${trip(min)}쯤` : `${stop(me.station)} 바로 근처`],
     ["일일권", g.pass ? `${g.pass}<br><small>AI 답변 ${g.paid.n}개의 말. 바뀌었을 수 있어요.</small>` : ""],
   ].filter(([, v]) => v));
+  for (const a of document.querySelectorAll("#order a")) a.toggleAttribute("aria-current", a.textContent === color);
   $("#week").innerHTML = dates.map((d, i) => { const w = wallOf(g, d); return `<li class="${w?.n === 0 ? "hot" : ""}"><small>${i ? DAY[d.getDay()] : "오늘"}</small>${hold(color, w?.n ?? 0)}</li>`; }).join("");
   $("#week").closest(".card").hidden = !wall;
   if (wall) $("#week-note").textContent = wall.days ? `${dayText(wall.days)}에 새 문제가 나와요. 홀드에 흰 초크가 많을수록 오래된 문제예요.` : "홀드에 흰 초크가 많을수록 오래된 문제예요.";
 }
 set.value = lastSet(g.id); set.max = iso(new Date());
 set.onchange = () => { try { set.value ? localStorage.setItem(`set:${g.id}`, set.value) : localStorage.removeItem(`set:${g.id}`); } catch {} draw(); };
-$("#cal").onclick = () => { const i = dates.findIndex((d) => wallOf(g, d)?.n === 0); addCalendar(g, iso(dates[Math.max(i, 0)]), startColor(g.key)); };
+$("#cal").onclick = (e) => { // 새 문제가 나오는 날로 넣고, 모르면 오늘로 넣는다
+  const d = dates[Math.max(dates.findIndex((x) => wallOf(g, x)?.n === 0), 0)];
+  addCalendar(g, iso(d), startColor(g.key)); e.target.textContent = `${d.getMonth() + 1}월 ${d.getDate()}일로 넣었어요`;
+};
 if (felt) feltBox(felt, g.key, draw);
 onMe(draw);
