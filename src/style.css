@@ -59,6 +59,7 @@ nav.menu{position:fixed;inset:auto 0 0;z-index:10;display:grid;grid-template-col
 /* 입력 */
 .field{display:grid;gap:var(--s2)}.field.line{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:var(--s4)}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3)}.field b small{font-weight:400}
 input:not([type=file]),textarea{width:100%;min-width:0;min-height:var(--tap);padding:var(--s2) var(--s3);border:1.5px solid var(--edge);border-radius:var(--r1);background:var(--card)}textarea{resize:vertical;display:block}::placeholder{color:#6b747a;opacity:1}
+input[type=date]{-webkit-appearance:none;appearance:none}input::-webkit-date-and-time-value{text-align:left} /* 아이폰이 날짜를 가운데로 모으지 않게 */
 .drop{position:relative;cursor:pointer}.drop input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.drop:focus-within{outline:3px solid var(--focus);outline-offset:2px}
 
 /* 내 정보 */
