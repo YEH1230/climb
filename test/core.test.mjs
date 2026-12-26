@@ -81,3 +81,8 @@ test("리드 시설: 높이는 실내벽 이야기에서만 읽는다", () => {
   assert.match(r[0].quote, /실내 리드월/);
   for (const p of places) assert.ok(!p.station || graph.stations.has(p.station), p.name);
 });
+test("역에서 가까운 암장: 암장이 없는 역에서도 찾는다", () => {
+  const near = c.nearby(graph, gyms, "합정");
+  assert.ok(near.has("theclimb-yeonnam") && [...near.values()].every((m) => m <= 15));
+  assert.equal(c.nearby(graph, gyms, "의정부").size, 5);
+});

@@ -65,6 +65,11 @@ export function minutesFrom(graph, station) {
   return out;
 }
 
+// 그 역에서 15분 안에 닿는 암장(id → 분). 없으면 가장 가까운 다섯 곳
+export function nearby(graph, gyms, from, within = 15) {
+  const t = minutesFrom(graph, from), l = gyms.map((g) => [g.id, t.get(g.station)]).filter(([, m]) => m != null).sort((a, b) => a[1] - b[1]), close = l.filter(([, m]) => m <= within);
+  return new Map(close.length ? close : l.slice(0, 5));
+}
 export function recommend({ gyms, grades, graph, members }) {
   const times = members.map((m) => minutesFrom(graph, m.station));
   const ranked = [], unknown = [];

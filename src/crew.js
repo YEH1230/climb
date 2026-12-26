@@ -1,7 +1,7 @@
 import { recommend, encodeCrew, decodeCrew } from "./core.js";
 import { $, me, graph, picker, station, stationList, wallOf, iso, addCalendar, copy } from "./ui.js";
 import { gyms, grades } from "./data.js";
-import { esc, gymRow, stop, tape } from "./parts.js";
+import { cycle, esc, gymRow, stop, tape } from "./parts.js";
 const form = $("#add"), date = $("#date"), out = $("#out"), err = form.querySelector(".err"), more = $("#more");
 const sat = new Date(); sat.setDate(sat.getDate() + ((6 - sat.getDay() + 7) % 7)); date.value = iso(sat);
 let members = [], demo = false, open = true, pick = {}, top = [];
@@ -33,9 +33,9 @@ function draw() {
   }
   const { ranked, unknown } = recommend({ gyms, grades, graph, members }), when = new Date(`${date.value}T12:00`);
   // 새 문제 나오는 날을 아는 곳은 최근일수록 앞으로 당긴다(하루에 2분꼴).
-  const fresh = (g) => { const w = wallOf(g, when); return w ? Math.max(0, 7 - w.n) * 2 : 0; };
+  const fresh = (g) => { const w = wallOf(g, when); return w ? Math.max(0, 7 - w.n) * 2 : g.every ? 4 / g.every.v : 0; }; // 요일을 모르면 주기만큼만
   top = ranked.sort((a, b) => a.score - fresh(a.gym) - (b.score - fresh(b.gym))).slice(0, 3);
-  out.innerHTML = `<h2>${demo ? "예시: 세 명이 같이 가기 좋은 곳" : "같이 가기 좋은 곳"}</h2><ol class="picks">${top.map((r, i) => `${gymRow(r.gym, { up: "../", rank: i + 1, wall: wallOf(r.gym, when), day: "그날", on: date.value, tags: [`가장 먼 사람 ${r.max}분`], more: people(r, i) })}`).join("")}</ol>
+  out.innerHTML = `<h2>${demo ? "예시: 세 명이 같이 가기 좋은 곳" : "같이 가기 좋은 곳"}</h2><ol class="picks">${top.map((r, i) => `${gymRow(r.gym, { up: "../", rank: i + 1, wall: wallOf(r.gym, when), day: "그날", on: date.value, tags: [`가장 먼 사람 ${r.max}분`, ...(!wallOf(r.gym, when) && r.gym.every ? [`요일은 모르지만 ${cycle(r.gym.every.v)} 바뀐대요`] : [])], more: people(r, i) })}`).join("")}</ol>
 ${demo ? `<p class="note">내 정보를 넣으면 예시는 사라져요.</p>` : `<button type="button" class="btn wide" id="share">이 모임 링크 복사하기</button><p class="note">받은 사람이 자기 정보를 넣으면 링크가 바뀌어요. 바뀐 링크를 다시 보내 주세요. 이름과 역은 링크 안에만 있고 서버로 가지 않아요.</p>`}
 <p class="note">시간은 정거장 2분, 환승 5분으로 셈한 대략이에요. ${unknown.length ? `색 자료가 부족한 ${unknown.map((u) => u.gym.name).join(", ")}은 뺐어요.` : ""}</p>`;
 }
