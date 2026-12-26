@@ -21,10 +21,10 @@ export const stop = (s) => (s.endsWith("역") ? s : `${s}역`); // "서울역"�
 export const trip = (min) => (min == null ? "" : min ? `지하철 ${min}분` : "출발역 근처");
 
 // 암장 한 줄. 어디서든 누르면 암장 정보로 간다.
-// g: 암장, color: 처음 풀 색, rank: 여러 사람이 볼 때 색 대신 붙는 순위, wall: wallOn 결과, day: 그날을 부르는 말, tags: 이름표, more: 줄 아래에 붙는 것
-export function gymRow(g, { up = "./", color, wall, min, rank, day = "오늘", tags = [], more = "" } = {}) {
+// g: 암장, color: 처음 풀 색, rank: 여러 사람이 볼 때 색 대신 붙는 순위, wall: wallOn 결과, day: 그날을 부르는 말, on: 가는 날(암장 화면까지 이어진다), tags: 이름표, more: 줄 아래에 붙는 것
+export function gymRow(g, { up = "./", color, wall, min, rank, day = "오늘", on = "", tags = [], more = "" } = {}) {
   const n = wall?.n;
-  return `<li class="gym" data-id="${g.id}"><a class="gym-link" href="${up}gym/${g.id}/">${rank ? `<span class="rank">${rank}</span>` : hold(color, n)}<span class="gym-main"><b>${esc(g.name)}</b><span class="meta">${[`${g.station}역`, trip(min)].filter(Boolean).join(" · ")}</span>${rank ? "" : color ? `<span>${tape(color)}부터</span>` : `<span class="meta">색 자료 없음</span>`}${tags.length ? `<span class="tags">${tags.map((t) => `<i>${t}</i>`).join("")}</span>` : ""}</span>${
+  return `<li class="gym" data-id="${g.id}"><a class="gym-link" href="${up}gym/${g.id}/${on && `#${on}`}">${rank ? `<span class="rank">${rank}</span>` : hold(color, n)}<span class="gym-main"><b>${esc(g.name)}</b><span class="meta">${[`${g.station}역`, trip(min)].filter(Boolean).join(" · ")}</span>${rank ? "" : color ? `<span>${tape(color)}부터</span>` : `<span class="meta">색 자료 없음</span>`}${tags.length ? `<span class="tags">${tags.map((t) => `<i>${t}</i>`).join("")}</span>` : ""}</span>${
     n == null ? "" : `<span class="gym-new${n < 2 ? " hot" : ""}"><small>새 문제</small><b>${n === 0 ? day : ago(n)}</b></span>`}</a>${more}</li>`;
 }
 
@@ -39,4 +39,4 @@ export const convTable = (rows) => `<table class="conv"><thead><tr><th scope="co
     : `<td colspan="3">${r.beyond === "hard" ? "가장 어려운 색보다 위예요" : `가장 쉬운 ${tape(r.start)}부터`}</td>`}</tr>`).join("")}</tbody></table>`;
 
 // 내 정보 막대. 색과 출발역은 여기 한 곳에서만 바꾼다.
-export const meBar = ({ name, color, station, known, first }) => `<div class="me-now">${known ? `<small>내 정보</small><p><span>${first ? "클라이밍이 처음" : `${name} ${tape(color)}`}</span>${station ? `<span>${stop(station)} 출발</span>` : ""}</p>` : `<p class="ask">평소 무슨 색을 푸세요?</p><small>지금은 ${name} ${color} 기준이에요</small>`}</div><button type="button" class="btn sub">${known ? "바꾸기" : "내 색 고르기"}</button>`;
+export const meBar = ({ name, color, station, known, first }) => `<div class="me-now">${known ? `<p><span>${first ? "클라이밍이 처음" : `${name} ${tape(color)}`}</span>${station ? `<span>${stop(station)} 출발</span>` : ""}</p>` : `<p class="ask">평소 무슨 색을 푸세요?</p><small>지금은 ${name} ${color} 기준이에요</small>`}</div><button type="button" class="btn sub">${known ? "바꾸기" : "내 색 고르기"}</button>`;

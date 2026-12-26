@@ -83,6 +83,9 @@ export function stationList(id) {
   return l;
 }
 
+export const week = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); return d; }); // 오늘부터 7일
+// 주소에 적힌 가는 날(#2026-12-30). 없거나 지난 날이면 null
+export const goDay = () => { const s = location.hash.slice(1), d = /^\d{4}-\d\d-\d\d$/.test(s) ? new Date(`${s}T12:00`) : null; return d && d >= week[0] ? d : null; };
 export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export function addCalendar(g, day, color) {
   const next = new Date(`${day}T12:00`), f = (s) => s.replaceAll("-", ""); next.setDate(next.getDate() + 1);

@@ -1,4 +1,4 @@
-import { $, me, onMe, openMe, minutes, startColor, wallOf } from "./ui.js";
+import { $, me, onMe, openMe, minutes, startColor, wallOf, store } from "./ui.js";
 import { gyms, wants } from "./data.js";
 import { norm } from "./core.js";
 import { sorts, cite, fold, gymRow, dayText } from "./parts.js";
@@ -6,7 +6,7 @@ const box = $("#wants"), word = $("#word"), out = $("#found"), FEW = 8, up = loc
 const hash = location.hash.slice(1).split(",").filter((k) => wants.some((w) => w.key === k));
 const on = new Set(hash.length ? hash : [...box.querySelectorAll("[aria-pressed=true]")].map((b) => b.dataset.v));
 const label = (k) => wants.find((w) => w.key === k).label;
-let all = false, sort = me.station ? "near" : "many", wantNear = false;
+let all = false, sort = me.station && store.get("sort") !== "new" ? "near" : "many", wantNear = false;
 
 function draw() {
   for (const b of box.children) b.setAttribute("aria-pressed", on.has(b.dataset.v));
@@ -39,6 +39,6 @@ out.onclick = (e) => {
   if (b.id === "all") { all = !all; draw(); return $("#all").focus(); }
   if (b.id === "reset") { on.clear(); word.value = ""; note(); draw(); return word.focus(); }
   if (b.dataset.v === "near" && !me.station) { wantNear = true; return openMe(); }
-  sort = b.dataset.v; draw(); out.querySelector(".sorts [aria-pressed=true]").focus();
+  sort = b.dataset.v; store.set("sort", sort === "near" ? "near" : "new"); draw(); out.querySelector(".sorts [aria-pressed=true]").focus();
 };
-onMe(() => { if (wantNear && me.station) sort = "near"; wantNear = false; draw(); });
+onMe(() => { if (wantNear && me.station) store.set("sort", (sort = "near")); wantNear = false; draw(); });
