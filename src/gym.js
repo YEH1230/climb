@@ -1,17 +1,11 @@
 import { $, me, onMe, byId, minutes, startColor, wallOf, lastSet, addCalendar, feltBox, iso, week as dates, goDay } from "./ui.js";
-import { DAY, ago, dayText, facts, hold, stop, tape, trip } from "./parts.js";
+import { DAY, ago, dayText, gymFacts, hold, stop, trip } from "./parts.js";
 const g = byId($("#sum").dataset.id), set = $("#set"), felt = $("#felt");
 const go = goDay(), kor = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일`; // go: 앞 화면에서 고른 날
 function draw() {
   const color = startColor(g.key), wall = wallOf(g, go ?? undefined), min = minutes()(g);
-  const by = !wall ? "" : wall.mine ? "내가 적은 날짜로 셌어요." : g.plan.answers ? `AI 답변 ${g.plan.answers}개가 ${g.plan.whole ? "브랜드 전체를 두고 " : ""}매주 ${dayText(wall.days)}이라고 했어요.` : `지점 안내에 매주 ${dayText(wall.days)}이라고 나와요.`;
-  $("#facts").innerHTML = facts([
-    ["처음 풀 색", color ? `${tape(color)}부터` : "색 자료가 부족해요"],
-    ["새 문제", wall ? `<b>${go ? `${kor(go)} ${DAY[go.getDay()]}요일에 가면 ${wall.n ? ago(wall.n) : "그날"} 나온 문제` : ago(wall.n)}</b><br><small>${by}</small>` : "나오는 요일을 아직 몰라요"],
-    ["난이도", g.feel ? `${g.feel.v < 0 ? "쉬운 편" : "어려운 편"}<br><small>AI 답변 ${g.feel.n}개 기준. ${g.feel.v < 0 ? "한 단계 위도 노려 보세요." : "한 단계 아래로 몸을 풀고 시작하세요."}</small>` : ""],
-    ["가는 시간", min === null ? "" : min ? `${stop(me.station)}에서 ${trip(min)}쯤` : `${stop(me.station)} 바로 근처`],
-    ["일일권", g.pass ? `${g.pass}<br><small>AI 답변 ${g.paid.n}개 기준. 바뀌었을 수 있어요.</small>` : ""],
-  ].filter(([, v]) => v));
+  const news = !wall ? "" : go ? `${kor(go)} ${DAY[go.getDay()]}요일에 가면 ${wall.n ? ago(wall.n) : "그날"} 나온 문제` : ago(wall.n);
+  $("#facts").innerHTML = gymFacts(g, { color, news, by: wall?.mine ? "내가 적은 날짜로 셌어요." : undefined, way: min === null ? "" : min ? `${stop(me.station)}에서 ${trip(min)}쯤` : `${stop(me.station)} 바로 근처` });
   for (const a of document.querySelectorAll("#order a")) a.toggleAttribute("aria-current", a.textContent === color);
   $("#week").innerHTML = dates.map((d, i) => { const w = wallOf(g, d); return `<li class="${w?.n === 0 ? "hot" : ""}"><small>${i ? DAY[d.getDay()] : "오늘"}</small>${hold(color, w?.n ?? 0)}</li>`; }).join("");
   $("#week").closest(".card").hidden = !wall;
