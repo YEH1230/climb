@@ -6,36 +6,39 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { convert, gradeKey } from "../src/core.js";
+import { swapCard, wallArt } from "../src/parts.js";
 const root = fileURLToPath(new URL("..", import.meta.url)), J = (f) => JSON.parse(fs.readFileSync(path.join(root, "data", f)));
 const grades = J("grades.json").brands, { gyms } = J("gyms.json"), out = path.join(root, "src/og"), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "og-"));
-const C = { 흰색: "#fff", 노랑: "#f6cf1f", 주황: "#ee8420", 초록: "#23803f", 파랑: "#2c6fd6", 남색: "#1d3a78", 빨강: "#cf2e2b", 핑크: "#c93886", 보라: "#7440b4", 회색: "#6d7673", 갈색: "#744a28", 검정: "#111" };
-const shapes = ["58% 42% 55% 45%/60% 48% 52% 40%", "44% 56% 40% 60%/55% 62% 38% 45%", "50% 50% 38% 62%/42% 56% 44% 58%"];
-const holds = (list, chalk = false) => `<div class="h">${list.map((c, i) => `<i style="background:${C[c]};border-radius:${shapes[i % 3]};transform:rotate(${[-8, 14, -20][i % 3]}deg);margin-top:${[0, 46, 14][i % 3]}px"><u style="opacity:${chalk ? i * 0.15 : 0}"></u></i>`).join("")}</div>`;
+// 화면과 같은 벽 그림과 색 카드를 쓴다. 날짜가 바뀌어도 맞도록 새 문제가 나온 지 며칠인지는 그리지 않는다.
+const css = fs.readFileSync(path.join(root, "src/style.css"), "utf8").replace(/@font-face\{[^}]*\}/g, "");
+const startOf = (key) => { const l = grades[key].colors; if (!l.length) return null; if (key === "theclimb") return "파랑"; const r = convert({ brands: grades }, "theclimb", "파랑", key); return r.match ?? r.start; };
 const jobs = [];
-const add = (name, title, sub, list, chalk) => jobs.push([name, title, sub, list, chalk]);
-const week = Array(7).fill("파랑");
-add("home", "오늘 어느 암장에<br>갈까요?", "새 문제가 나온 지 얼마 안 된 서울 암장", week, true);
+// list: 벽에 붙은 난이도 표시의 색(맨 앞이 켜진 문제), card: 벽 대신 놓는 색 카드
+const add = (name, title, sub, list, card) => jobs.push([name, title, sub, list, card]);
+add("home", "오늘 어느 암장에<br>갈까요?", "새 문제가 나온 지 얼마 안 된 서울 암장", ["파랑", "노랑", "빨강", "초록"]);
 add("color", "처음 가는 암장,<br>무슨 색부터 풀까요?", "서울 암장 색 비교표", ["노랑", "초록", "파랑", "남색", "빨강", "보라", "갈색"]);
 add("photo", "이 색,<br>내가 풀 수 있을까요?", "벽 사진을 올리고 홀드를 누르세요", ["빨강", "주황", "노랑", "파랑", "남색", "보라"]);
-add("crew", "다 같이<br>어느 암장에 갈까요?", "출발역과 푸는 색이 달라도 함께 갈 곳", ["파랑", "노랑", "보라"]);
+add("crew", "다 같이 어느<br>암장에 갈까요?", "출발역과 푸는 색이 달라도 함께 갈 곳", ["파랑", "노랑", "보라"]);
 add("ai", "AI가 추천한 암장,<br>가도 될까요?", "문 닫은 지점을 걸러 내요", ["빨강", "회색", "초록"]);
 add("find", "어떤 암장을<br>찾으세요?", "초보에게 추천, 넓은 곳, 지구력벽, 샤워실", ["초록", "파랑", "노랑", "빨강", "보라"]);
 for (const [k, t, l] of [["초보", "초보에게<br>추천한 암장", ["흰색", "노랑", "초록"]], ["넓은곳", "넓고 쾌적하다고<br>한 암장", ["초록", "파랑", "남색"]], ["지구력", "지구력벽·보드가<br>있다고 한 암장", ["빨강", "보라", "갈색", "검정"]], ["샤워", "씻고 쉴 곳이<br>있다고 한 암장", ["파랑", "흰색", "회색"]]]) add(`find-${k}`, t, "AI 답변의 말과 출처", l);
 add("find-리드", "로프 타는 리드벽을<br>찾으세요?", "시간, 요금, AI 답변의 말", ["초록", "노랑", "빨강", "파랑", "보라"]);
 add("vs", "어디로 갈지<br>고민되나요?", "새 문제, 가는 시간, 요금을 나란히", ["파랑", "빨강"]);
 add("gyms", `서울 암장<br>${gyms.length}곳`, "난이도 색, 새 문제, 가까운 역", ["흰색", "노랑", "초록", "파랑", "빨강", "검정"]);
-for (const d of "일월화수목금토") add(`day-${d}`, `${d}요일에<br>새 문제가 나오는 암장`, "AI 답변이 말한 세팅 요일", week, true);
-for (const g of gyms) { const l = [...grades[gradeKey(g)].colors].reverse().map((c) => c[0]); add(`gym-${g.id}`, g.name.replace(" ", "<br>"), `${g.station}역 근처`, l.length ? l : ["회색", "회색", "회색"]); }
+for (const d of "일월화수목금토") add(`day-${d}`, `${d}요일에<br>새 문제가 나오는 암장`, "AI 답변이 말한 세팅 요일", ["파랑", "노랑", "빨강", "초록"]);
+for (const g of gyms) { const k = gradeKey(g), l = grades[k].colors.map((c) => c[0]), c = startOf(k); add(`gym-${g.id}`, g.name.replace(" ", "<br>"), `난이도 색과 새 문제 나오는 날<br>${g.station}역 근처`, [c, ...l.filter((x) => x !== c)]); }
 for (const [k, b] of Object.entries(grades)) for (const [c] of b.colors) {
-  const near = Object.keys(grades).filter((t) => t !== k).map((t) => convert({ brands: grades }, k, c, t)).map((r) => r?.match ?? r?.start).filter(Boolean);
-  add(`color-${k}-${c}`, `${b.name}<br>${c}`, "다른 암장에서는 무슨 색?", [c, ...near]);
+  const [, o] = Object.entries(grades).find(([x, y]) => x !== k && y.colors.length), to = Object.keys(grades).find((x) => grades[x] === o);
+  add(`color-${k}-${c}`, `${b.name}<br>${c}`, "다른 암장에서는 무슨 색?<br>비교표로 맞춘 대략이에요", null, swapCard(b.name, c, o.name, convert({ brands: grades }, k, c, to)));
 }
 fs.mkdirSync(out, { recursive: true });
 const only = process.argv[2]; // 앞 글자가 같은 것만: node scripts/og.mjs find
-for (const [name, title, sub, list, chalk] of jobs) {
+for (const [name, title, sub, list, card] of jobs) {
   if (only && !name.startsWith(only)) continue;
   const f = path.join(tmp, "a.html");
-  fs.writeFileSync(f, `<!doctype html><meta charset="utf-8"><style>${[["regular", 400], ["bold", 700]].map(([f, w]) => `@font-face{font-family:P${w};src:url(file://${root}src/font/${f}.woff2)}@font-face{font-family:P${w}m;src:url(file://${root}src/font/${f}-more.woff2)}`).join("")}body{margin:0;width:1200px;height:630px;background:#f1f3f3;color:#161b20;font-family:P400,P400m,sans-serif;box-sizing:border-box;padding:64px 72px;overflow:hidden}h1,b{font-family:P700,P700m}h1{font-size:88px;line-height:1.16;letter-spacing:-.03em;margin:0;font-weight:700;height:204px;white-space:nowrap}p{font-size:34px;margin:14px 0 0;color:#535c63}b{position:absolute;right:72px;top:64px;font-size:34px}.h{display:flex;gap:26px;margin-top:56px}.h i{display:block;position:relative;width:${list.length > 8 ? 74 : 120}px;height:${list.length > 8 ? 66 : 104}px;overflow:hidden;box-shadow:0 0 0 ${"1px #0002"}}u{position:absolute;inset:0;background:#fff}</style><b>새벽</b><h1>${title}</h1><p>${sub}</p>${holds(list, chalk)}`);
+  fs.writeFileSync(f, `<!doctype html><meta charset="utf-8"><style>${[["regular", 400], ["bold", 700]].map(([f, w]) => `@font-face{font-family:P${w};src:url(file://${root}src/font/${f}.woff2)}@font-face{font-family:P${w}m;src:url(file://${root}src/font/${f}-more.woff2)}`).join("")}${css}
+body{margin:0;padding:0;width:1200px;height:630px;overflow:hidden;background:var(--wall1);font-family:P400,P400m,sans-serif}h1,b,p b{font-family:P700,P700m}svg{position:absolute;right:0;top:0;width:600px;height:630px}h1{position:absolute;left:64px;top:150px;font-size:74px;line-height:1.18;white-space:nowrap}.sub{position:absolute;left:64px;top:352px;font-size:32px;line-height:1.5;color:var(--soft)}.name{position:absolute;left:64px;top:56px;font-size:36px}.src{position:absolute;left:64px;bottom:48px;font-size:26px;color:var(--soft)}
+.swap{position:absolute;right:0;top:0;width:620px;height:630px;border-radius:0}.swap p{padding:40px 28px}.swap b{font-size:84px}.swap small{font-size:30px}</style>${card ?? wallArt(list[0], list.filter(Boolean), list[0] ? 0 : null)}<b class="name">새벽</b><h1>${title}</h1><p class="sub">${sub}</p><p class="src">AI 답변 출처: GenRank.com</p>`);
   execFileSync(process.env.CHROME || "google-chrome", ["--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--window-size=1200,630", `--screenshot=${path.join(out, `${name}.png`)}`, `file://${f}`], { stdio: "ignore" });
 }
 fs.rmSync(tmp, { recursive: true });

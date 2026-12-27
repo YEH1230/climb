@@ -9,6 +9,7 @@ export const link = (href, text) => `<a href="${esc(href)}"${out(href)}>${text}<
 export const btn = (href, text, cls = "btn sub") => `<a class="${cls}" href="${esc(href)}"${out(href)}>${text}</a>`;
 
 export const tape = (c) => `<span class="tape" data-c="${c}">${c}</span>`;
+// 홀드 하나. 난이도는 홀드의 색이 아니라 옆에 붙은 표시의 색이다.
 // n: 새 문제가 나온 지 며칠인지. 흰 초크가 그만큼 묻고, 모르면(null) 속을 비운다.
 export const hold = (color, n = 0) => `<i class="hold${n == null ? " unk" : ""}"${color ? ` data-c="${color}"` : ""} style="--age:${Math.min(n ?? 0, 6)}" aria-hidden="true"></i>`;
 
@@ -19,14 +20,16 @@ export const basis = (g, mine) => (mine ? "내가 적은 날짜" : g.plan ? `${g
 const SHAPES = ["M-15-6C-12-16 8-17 14-8S13 13 2 14-18 5-15-6Z", "M-17 2C-17-9-5-10 3-11S18-4 16 5 4 11-4 11-17 11-17 2Z", "M-9-13C0-18 9-12 12-3S9 15-1 14-13 5-13-3-13-10-9-13Z", "M-18 6C-14-7-5-13 5-11S20 2 16 8-20 15-18 6Z"];
 const ROUTE = [[170, 226], [226, 216], [166, 150], [224, 118], [176, 88], [236, 62], [198, 26]]; // 내가 먼저 풀 문제
 const REST = [[22, 40], [62, 78], [30, 122], [82, 24], [96, 134], [48, 176], [104, 196], [20, 224], [128, 60], [290, 30], [334, 62], [368, 24], [300, 104], [352, 120], [276, 160], [330, 172], [372, 196], [292, 222], [344, 230], [70, 236]];
-const grip = ([x, y], i, c, n, cls = "") => `<g class="grip ${cls}"${c ? ` data-c="${c}"` : ""} transform="translate(${x} ${y}) rotate(${(i * 47) % 360}) scale(${cls ? 1.12 : 0.8 + (i % 3) * 0.12})"><path d="${SHAPES[i % 4]}"/>${n ? `<g class="chalk" opacity="${(Math.min(n, 6) * 0.15).toFixed(2)}"><path d="M-11-3C-8-10 3-11 9-6S9 3 3 2-13 4-11-3Z"/><path d="M-8 6l13 2M-3 10l7-1M9-1l4 5"/><circle cx="18" cy="-10" r="1.8"/><circle cx="-17" cy="12" r="1.4"/><circle cx="-13" cy="-13" r="1.1"/></g>` : `<circle class="bolt" r="2"/>`}</g>`;
-const wallArt = (color, colors, n) => { const rest = colors.filter((c) => c !== color); return `<svg viewBox="0 75 390 155" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><pattern id="nuts" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="13" cy="13" r="1.3"/></pattern></defs><path class="p1" d="M-400 0H118L142 250H-400Z"/><path class="p2" d="M118 0H284L262 250H142Z"/><path class="p3" d="M284 0H790V250H262Z"/><path fill="url(#nuts)" class="nuts" d="M-400 0H790V250H-400Z"/>
-${REST.map((p, i) => grip(p, i, rest[i % (rest.length || 1)], n)).join("")}${ROUTE.map((p, i) => grip(p, i + 1, color, n, n == null ? "mine unk" : "mine")).join("")}<g class="body"><path d="M199 160 180 163 168 148M199 160l21-14 4-25M199 160l-3 34M196 194l-22 5-3 25M196 194l22-3 8 23"/><circle cx="201" cy="139" r="11"/></g></svg>`; };
+const grip = ([x, y], i, n, cls = "") => `<g class="grip ${cls}" transform="translate(${x} ${y}) rotate(${(i * 47) % 360}) scale(${cls ? 1.12 : 0.8 + (i % 3) * 0.12})"><path d="${SHAPES[i % 4]}"/>${n ? `<g class="chalk" opacity="${(Math.min(n, 6) * 0.15).toFixed(2)}"><path d="M-11-3C-8-10 3-11 9-6S9 3 3 2-13 4-11-3Z"/><path d="M-8 6l13 2M-3 10l7-1M9-1l4 5"/><circle cx="18" cy="-10" r="1.8"/><circle cx="-17" cy="12" r="1.4"/><circle cx="-13" cy="-13" r="1.1"/></g>` : `<circle class="bolt" r="2"/>`}</g>`;
+// 난이도 표시. 한 문제의 시작 홀드 옆에 붙는다. 켜진 문제의 홀드는 난이도와 상관없는 색(--lit)으로 그린다.
+const strip = ([x, y], c, k = 1) => (c ? `<rect class="strip-t" data-c="${c}" x="${-13 * k}" y="${-4.5 * k}" width="${26 * k}" height="${9 * k}" transform="translate(${x} ${y}) rotate(-14)"/>` : "");
+export const wallArt = (color, colors, n) => { const rest = colors.filter((c) => c !== color); return `<svg viewBox="0 75 390 155" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><pattern id="nuts" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="13" cy="13" r="1.3"/></pattern></defs><path class="p1" d="M-400 0H118L142 250H-400Z"/><path class="p2" d="M118 0H284L262 250H142Z"/><path class="p3" d="M284 0H790V250H262Z"/><path fill="url(#nuts)" class="nuts" d="M-400 0H790V250H-400Z"/>
+${REST.map((p, i) => grip(p, i, n) + (i % 3 ? "" : strip([p[0], p[1] + 19], rest[(i / 3) % (rest.length || 1)]))).join("")}${ROUTE.map((p, i) => grip(p, i + 1, n, n == null ? "mine unk" : "mine")).join("")}${strip([150, 129], color, 1.25)}${strip([238, 97], color, 1.25)}<g class="body"><path d="M199 160 180 163 168 148M199 160l21-14 4-25M199 160l-3 34M196 194l-22 5-3 25M196 194l22-3 8 23"/><circle cx="201" cy="139" r="11"/></g></svg>`; };
 // color: 처음 풀 색, colors: 그 암장의 색, wall: wallOn 결과(없으면 요일로 말한다), when: 가는 날을 부르는 말, on: 주소에 이을 날짜
 export function scene(g, { up = "./", color, colors = [], wall, when = "", on = "" } = {}) {
   const n = wall?.n ?? null, day = /^(오늘|내일)$/.test(when) ? when : `${when}에`, set = `<b>새 문제</b>`;
   const news = n === 0 ? `${when === "오늘" || when === "내일" ? when : `${when}은`} 세팅하는 날이래요. 그 벽은 못 쓸 수 있으니 공지를 보세요.` : n != null ? (when === "오늘" ? `${ago(n)}에 ${set}가 나왔을 거예요.` : `${day} 가면 ${ago(n)}에 나온 ${set}일 거예요.`) : !when && g.days ? `매주 ${dayText(g.days)}에 ${set}가 나온다고 해요.` : g.every ? `${cycle(g.every.v)} ${set}가 나온대요. 나온 날은 몰라요.` : `${set}가 나온 날은 아직 몰라요.`, by = basis(g, wall?.mine), src = !wall?.mine && (g.plan?.said ?? g.every)?.href;
-  return `<div class="say"><h2>${esc(g.name)}</h2><p>${news}${color ? `<br>${tape(color)} 문제부터 풀어 보세요.` : ""}</p>${by ? `<p class="tags">${src ? link(src, `${g.plan ? "요일" : "주기"} 근거: ${by}`) : `<i>${by}</i>`}</p>` : ""}</div>${wallArt(color, colors, n)}<div class="mat"><p>${n == null ? "그림이에요. 실제 벽이 아니에요." : "요일로 셈해 그린 그림이고 실제 벽이 아니에요. 흰 초크가 많을수록 오래된 문제예요."}</p>${btn(`${up}gym/${g.id}/${on && `#${on}`}`, "자세히 보기", "btn sub")}</div>`;
+  return `<div class="say"><h2>${esc(g.name)}</h2><p>${news}${color ? `<br>${tape(color)} 표시가 붙은 문제부터 풀어 보세요.` : ""}</p>${by ? `<p class="tags">${src ? link(src, `${g.plan ? "요일" : "주기"} 근거: ${by}`) : `<i>${by}</i>`}</p>` : ""}</div>${wallArt(color, colors, n)}<div class="mat"><p>${n == null ? "그림이에요. 실제 벽이 아니에요." : "요일로 셈해 그린 그림이고 실제 벽이 아니에요. 흰 초크가 많을수록 오래된 문제예요."}</p><div class="acts">${btn(`${up}gym/${g.id}/${on && `#${on}`}`, "자세히 보기")}</div></div>`;
 }
 
 // 색 통역 카드. r: convert 결과. 받은 사람도 같은 답을 보도록 내 체감은 넣지 않는다.
@@ -46,7 +49,7 @@ export const trip = (min) => (min == null ? "" : min ? `지하철 ${min}분` : "
 // g: 암장, color: 처음 풀 색, many: 여러 사람이 볼 때(풀 색은 사람마다 아래에 적는다), wall: wallOn 결과, day: 그날을 부르는 말, on: 가는 날(암장 화면까지 이어진다), tags: 이름표, more: 줄 아래에 붙는 것
 export function gymRow(g, { up = "./", color, wall, min, many, day = "오늘", on = "", tags = [], more = "" } = {}) {
   const n = wall?.n;
-  return `<li class="gym" data-id="${g.id}"><a class="gym-link" href="${up}gym/${g.id}/${on && `#${on}`}">${hold(many ? "" : color, n ?? null)}<span class="gym-main"><b>${esc(g.name)}</b><span class="gym-at">${many ? "" : color ? `<span>${tape(color)} 문제부터</span>` : `<span class="meta">색 자료 없음</span>`}<span class="meta">${g.station}역${min == null ? "" : min ? `까지 ${min}분` : ", 바로 근처"}</span></span>${tags.length ? `<span class="tags">${tags.map((t) => `<i>${t}</i>`).join("")}</span>` : ""}</span>${
+  return `<li class="gym" data-id="${g.id}"><a class="gym-link" href="${up}gym/${g.id}/${on && `#${on}`}"><span class="tile">${hold(many ? "" : color, n ?? null)}</span><span class="gym-main"><b>${esc(g.name)}</b><span class="gym-at">${many ? "" : color ? `<span>난이도 ${tape(color)}부터</span>` : `<span class="meta">색 자료 없음</span>`}<span class="meta">${g.station}역${min == null ? "" : min ? `까지 ${min}분` : ", 바로 근처"}</span></span>${tags.length ? `<span class="tags">${tags.map((t) => `<i>${t}</i>`).join("")}</span>` : ""}</span>${
     n == null ? "" : `<span class="gym-new${n < 2 ? " hot" : ""}"><small>새 문제</small><b>${n === 0 ? day : ago(n)}</b></span>`}</a>${more}</li>`;
 }
 
@@ -67,7 +70,7 @@ export const convTable = (rows) => `<table class="conv"><thead><tr><th scope="co
 export const meBar = ({ name, color, station, known, first }) => `<div class="me-now">${known ? `<p><span>${first ? "클라이밍이 처음" : `${name} ${tape(color)}`}</span>${station ? `<span>${stop(station)} 출발</span>` : ""}</p>` : `<p class="ask">평소 무슨 색을 푸세요?</p><small>지금은 ${station ? `${stop(station)}, ` : ""}${name} ${color} 기준이에요</small>`}</div><button type="button" class="btn sub">${known ? "바꾸기" : "내 색 고르기"}</button>`;
 // 암장 화면의 정보표. 빌드가 그린 것과 브라우저가 고쳐 그린 것의 줄 수가 같아야 화면이 흔들리지 않는다.
 export const gymFacts = (g, { color, news, by, way, last }) => facts([
-  ["처음 풀 색", color ? `${tape(color)} 문제부터` : "색 자료가 부족해요"],
+  ["처음 풀 색", color ? `${tape(color)} 표시가 붙은 문제부터` : "색 자료가 부족해요"],
   ["새 문제", news ? `<b>${news}</b><br><small>${by ?? `${g.plan.answers ? `AI 답변 ${g.plan.answers}개가 ${g.plan.whole ? "브랜드 전체를 두고 " : ""}매주 ${dayText(g.plan.days)}이라고 했어요.` : `지점 안내에 매주 ${dayText(g.plan.days)}이라고 나와요.`}`}</small>` : g.every ? `요일은 몰라요<br><small>AI 답변 ${g.every.n}개가 ${g.every.whole ? "브랜드 전체를 두고 " : ""}${cycle(g.every.v)} 바뀐다고 했어요. 새 문제가 <a href="#set">나온 날을 한 번 적으면</a> 그 뒤도 계산해 드려요.</small>` : `나오는 요일을 아직 몰라요<br><small>아래 공지를 보거나, 다녀왔다면 <a href="#set">나온 날을 적어 주세요</a></small>`],
   ["지난번", last ?? ""],
   ["난이도", g.feel ? `${g.feel.v < 0 ? "쉬운 편" : "어려운 편"}<br><small>AI 답변 ${g.feel.n}개 기준. ${g.feel.v < 0 ? "한 단계 위도 노려 보세요." : "한 단계 아래로 몸을 풀고 시작하세요."}</small>` : ""],
