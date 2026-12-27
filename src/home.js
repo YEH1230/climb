@@ -1,6 +1,6 @@
 import { $, me, onMe, openMe, minutes, startColor, wallOf, visits, sinceOf, sinceText, checked, store, week as dates, goDay, iso } from "./ui.js";
 import { gyms, grades } from "./data.js";
-import { pickScore, daysBetween, settingDay } from "./core.js";
+import { pickScore, daysBetween, settingDay, newsAge } from "./core.js";
 import { DAY, sorts, gymRow, cycle, basis, scene } from "./parts.js";
 const board = $("#board"), daysBox = $("#days"), FEW = 6;
 let at = Math.max(0, dates.findIndex((d) => iso(d) === iso(goDay() ?? dates[0]))), all = false, sort = ["near", "new"].includes(store.get("sort")) ? store.get("sort") : "pick", want = "";
@@ -8,7 +8,7 @@ const name = (i) => (i === 0 ? "오늘" : i === 1 ? "내일" : `${DAY[dates[i].g
 
 function draw() {
   daysBox.innerHTML = dates.map((d, i) => `<button type="button" data-v="${i}" aria-pressed="${i === at}" aria-label="${d.getMonth() + 1}월 ${d.getDate()}일 ${DAY[d.getDay()]}요일"><span>${i ? DAY[d.getDay()] : "오늘"}</span><small>${d.getDate()}</small></button>`).join("");
-  const min = minutes(), far = (r) => r.min ?? 999, by = me.station ? sort : "new", old = (r) => r.wall?.n ?? 99;
+  const min = minutes(), far = (r) => r.min ?? 999, by = me.station ? sort : "new", old = (r) => newsAge(r.wall);
   const list = gyms.map((g) => { const r = { g, wall: wallOf(g, dates[at]), min: min(g), every: g.every?.v, since: sinceOf(g, dates[at]) }; return { ...r, score: pickScore(r) }; }).filter((r) => r.wall || by !== "new")
     .sort((a, b) => (by === "pick" ? a.score - b.score : by === "near" ? far(a) - far(b) || old(a) - old(b) : old(a) - old(b) || far(a) - far(b)) || (b.g.plan?.answers ?? 0) - (a.g.plan?.answers ?? 0));
   const top = list[0];
