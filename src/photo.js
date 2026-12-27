@@ -1,12 +1,12 @@
 // 한 문제만 켜는 카메라. 카메라, 사진, 연습용 벽이 같은 길을 지난다: 그림 한 장 → 누른 홀드의 색 → 그 색만 남기기. 그림은 기기 밖으로 보내지 않는다.
 import { colorNames, picker, lightUp, mainColors, relight } from "./core.js";
 import { $, onMe, store, toBrand, iso } from "./ui.js";
-import { grades } from "./data.js";
+import { grades, gyms } from "./data.js";
 import { SHAPES, tape, tapes } from "./parts.js";
 const cv = $("#cv"), dot = $("#dot"), out = $("#verdict"), pal = $("#palette"), level = $("#level"), hereBox = $("#here"), all = $("#all"), cam = $("#cam"), wide = $("#wide"), more = $("#more"), send = $("#send"), cx = cv.getContext("2d", { willReadFrequently: true });
-const ok = (k) => !!grades.brands[k]?.colors.length, asked = location.hash.slice(1); // 암장 화면에서 /photo/#seoulforest로 온다
-let picked = [asked, store.get("here")].find(ok), here = picked ?? "seoulforest", // picked: 사람이 고른 암장. 고르기 전에는 보내는 그림에 암장 이름을 적지 않는다
-  mode = "practice", base = null, taps = [], adding = false, cut = [], seen = null, on = null, mark = null, video = null, starts = [], said = 0;
+const ok = (k) => !!grades.brands[k]?.colors.length, asked = location.hash.slice(1), came = gyms.find((g) => g.id === asked); // 암장 화면에서 /photo/#seoulforest-jongno로 온다. 브랜드만 적은 옛 주소도 받는다
+let spot = came?.name, picked = [came?.key ?? asked, store.get("here")].find(ok), here = picked ?? "seoulforest", // picked: 사람이 고른 암장. 고르기 전에는 보내는 그림에 암장 이름을 적지 않는다
+  mode = "practice", base = null, taps = [], adding = false, cut = [], seen = null, on = null, mark = null, video = null, starts = [], lit = null, said = 0; // spot: 지점까지 아는 암장의 이름, lit: 연습용 벽에서 켜 둔 문제의 난이도 표시
 const PAINT = { 흰색: "#f2f2ee", 노랑: "#f2ce28", 주황: "#ec7e22", 초록: "#288c48", 파랑: "#2c6ed4", 남색: "#1c3070", 빨강: "#ce2a2a", 핑크: "#e25496", 보라: "#7640b2", 회색: "#8c8f8f", 갈색: "#744a2a", 검정: "#1a1a1c" };
 const colors = () => colorNames(grades.brands[here]);
 const mine = () => { const r = toBrand(here); return r.beyond === "hard" ? null : r.match ?? r.start; };
@@ -49,7 +49,7 @@ function press(x, y, title) {
   const s = 4, w = base.width, v = [[], [], []];
   for (let b = Math.max(0, y - s); b <= Math.min(base.height - 1, y + s); b++) for (let a = Math.max(0, x - s); a <= Math.min(w - 1, x + s); a++) { const i = ((b | 0) * w + (a | 0)) * 4; for (const j of [0, 1, 2]) v[j].push(base.data[i + j]); }
   const rgb = v.map((l) => l.sort((a, b) => a - b)[l.length >> 1]), was = taps, plus = adding, before = plus ? seen.area : 0;
-  taps = [...(plus ? was : []), { rgb, back: mainColors(base.data)[0], now: rgb, at: title || video ? null : { x, y } }]; if (!plus) cut = []; add(false);
+  taps = [...(plus ? was : []), { rgb, back: mainColors(base.data)[0], now: rgb, at: title || video ? null : { x, y } }]; if (!plus) cut = []; add(false); lit = mode === "practice" ? starts.find((q) => { const i = (q.y * w + Math.round(q.x)) * 4; return rgb.every((c, j) => c === base.data[i + j]); })?.m ?? null : null;
   if (light(title) - before > WALL) { // 벽이다. 더하던 중이면 앞서 켠 것은 남긴다
     taps = plus ? was : []; if (taps.length) light(); else reset();
     return say("벽과 색이 비슷해요", plus ? "이 홀드는 색으로 가를 수 없어요. 켜 둔 홀드는 그대로예요." : "홀드 가운데를 다시 눌러 주세요. 벽과 같은 색 홀드는 가를 수 없어요.");
@@ -129,9 +129,10 @@ cv.onclick = (e) => { if (!base) return; const r = cv.getBoundingClientRect(); c
 all.onclick = () => { reset(); out.querySelector("h2").tabIndex = -1; out.querySelector("h2").focus({ preventScroll: true }); };
 
 // 켠 그림 아래에 띠를 붙여 보낸다. 화면의 점만 새로 그리므로 사진에 있던 위치 정보는 따라가지 않는다. 아무 데도 올리지 않는다.
+const tag = () => (mode === "practice" ? lit : mark); // 그림에 적을 난이도 표시
 async function poster() {
   const W = 1080, k = W / cv.width, H = Math.round(cv.height * k), c = document.createElement("canvas"), g = c.getContext("2d"), v = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  const d = new Date(), name = mode === "practice" ? "연습용 벽" : picked ? grades.brands[picked].name : "한 문제만 켠 벽", own = "새벽";
+  const d = new Date(), name = mode === "practice" ? "연습용 벽" : spot ?? (picked ? grades.brands[picked].name : "한 문제만 켠 벽"), own = "새벽", mark = tag();
   const line = `켜진 홀드만 잡고 오르는 문제 · ${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일에 만든 그림`, note = "색으로 골라서 다른 문제의 홀드가 섞일 수 있어요.";
   const f = (n, size) => `${n} ${size}px Pretendard, Early, sans-serif`; await Promise.all([document.fonts.load(f(700, 52), name + mark + own), document.fonts.load(f(400, 32), line + note)]).catch(() => {});
   const put = (font, t, x, y, color = "#fff") => { g.font = font; g.fillStyle = color; g.fillText(t, x, y); };
@@ -153,7 +154,7 @@ send.onclick = async () => {
     const file = await poster();
     if (navigator.canShare?.({ files: [file] })) try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === "AbortError") return; }
     const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    say("그림을 저장했어요", mark ? "내려받은 파일에서 볼 수 있어요." : "아래에서 난이도 표시의 색을 고르면 그 색도 함께 적혀요.");
+    say("그림을 저장했어요", tag() ? "내려받은 파일에서 볼 수 있어요." : "아래에서 난이도 표시의 색을 고르면 그 색도 함께 적혀요.");
   } catch { say("그림을 만들지 못했어요", "다시 눌러 주세요."); }
   finally { send.disabled = false; }
 };
@@ -174,6 +175,6 @@ function gym() {
   $("#find").innerHTML = c ? `${tape(c)} 표시가 붙은 시작 홀드를 찾으세요.` : "이 암장에는 내 색보다 쉬운 색만 있어요. 가장 어려운 표시부터 찾아보세요.";
   verdict(); if (mode === "practice") practice();
 }
-hereBox.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; here = picked = b.dataset.v; store.set("here", here); gym(); };
+hereBox.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; here = picked = b.dataset.v; spot = null; store.set("here", here); gym(); };
 if (!navigator.mediaDevices?.getUserMedia) cam.hidden = true;
 gym(); onMe(gym);
