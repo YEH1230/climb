@@ -77,6 +77,8 @@ npm test
 - 리드 시설의 주소, 시간, 요금은 `data/lead.json`에 출처와 함께 직접 옮겼습니다. 바뀔 수 있습니다.
 - 지점과 폐점 정보의 출처는 `data/gyms.json`에 있습니다.
 
+자료의 모양과 고치는 법은 [docs/architecture.md](docs/architecture.md)에 있습니다. 고친 뒤 `npm test`를 돌리면 틀린 값을 알려 줍니다.
+
 ## 쓴 도구
 
 Claude로 자료 조사, 코드, 문구를 만들었습니다. 주제와 암장 선택은 사람이 했습니다.
