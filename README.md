@@ -44,18 +44,28 @@
 
 ## 실행
 
-Node 22.9 이상. 설치할 패키지는 없습니다.
+1. [Node.js](https://nodejs.org) 22.9 이상(LTS)을 설치합니다. 다른 패키지는 필요 없습니다.
+2. 이 저장소를 내려받아(Code > Download ZIP) 압축을 풉니다.
+3. 윈도우는 `run.bat`을 두 번 누르고, 맥과 리눅스는 터미널에서 `sh run.sh`를 실행합니다.
+
+저장된 자료로 바로 열리고 브라우저가 뜹니다. API 키가 있으면 뒤에서 새 주를 받아 화면을 다시 만듭니다. 8000번 포트를 다른 프로그램이 쓰고 있으면 다음 번호로 엽니다.
 
 ```
-npm start    # 새 자료를 받고, 만들고, http://localhost:8000 에서 열기
-npm run data # 자료만 받기
+npm start                # run.bat, run.sh와 같음 (윈도우 PowerShell은 npm.cmd start)
+npm start -- --offline   # 새 자료를 받지 않기
+npm start -- --no-open   # 브라우저를 열지 않기
+npm run data             # 자료만 받기
+npm run build            # dist/에 페이지만 만들기
+npm run check            # 만든 페이지의 끊긴 링크와 출처 표시 검사
 npm test
 ```
+
+`main`에 올릴 때마다 GitHub Actions가 윈도우, 맥, 리눅스에서 테스트하고 실행 파일로 열어 봅니다(`ci.yml`). `package.json`의 버전과 같은 태그(`v0.9.0`)를 올리면 내려받을 묶음을 릴리스 초안으로 만듭니다(`release.yml`). 배포(`deploy.yml`)는 손으로만 돌립니다.
 
 ## API 키 넣기
 
 [API 키](https://www.genrank.com/api-key)는 저장소에 올리지 않습니다.
-- 내 컴퓨터: `.env.example`을 `.env`로 복사해 키를 적고 `npm start`를 실행합니다. 처음에는 1~2분 걸리고, 키가 없거나 실패하면 이유를 알리고 가진 자료로 엽니다. `.env`는 저장소에 올라가지 않습니다.
+- 내 컴퓨터: `.env.example`을 `.env`로 복사해 키를 적고 `npm start`를 실행합니다. 처음 받을 때는 몇 분 걸리고, 그동안 저장된 자료로 볼 수 있습니다. `.env`는 저장소에 올라가지 않습니다.
 - GitHub: 저장소 Settings > Secrets and variables > Actions에 `GENRANK_API_KEY`로 저장하고, Settings > Pages의 Source를 GitHub Actions로 바꿉니다.
 
 사용하는 GenRank.com API v2 경로:
@@ -76,6 +86,8 @@ npm test
 - 추천 순: 가는 시간 1분과 문제가 하루 묵은 것을 1:3으로 견줍니다(`src/core.js`의 `pickScore`). 직접 정한 비율입니다.
 - 리드 시설의 주소, 시간, 요금은 `data/lead.json`에 출처와 함께 직접 옮겼습니다. 바뀔 수 있습니다.
 - 지점과 폐점 정보의 출처는 `data/gyms.json`에 있습니다.
+
+자료의 모양과 고치는 법은 [docs/architecture.md](docs/architecture.md)에 있습니다. 고친 뒤 `npm test`를 돌리면 틀린 값을 알려 줍니다.
 
 ## 쓴 도구
 

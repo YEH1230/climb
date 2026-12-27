@@ -1,0 +1,6 @@
+# 어느 운영체제에서 받아도 줄바꿈이 같게 한다
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.woff2 binary

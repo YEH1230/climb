@@ -1,5 +1,7 @@
 dist/
+dist-next/
 .env
 node_modules/
-data/raw.json
+data/raw.json*
+data/*.tmp
 backup.tgz

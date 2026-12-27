@@ -1,37 +1,58 @@
 // GenRank.com API v2에서 실내 클라이밍 질문의 답변을 최근 8주 받아 data/genrank.json에 정리한다.
 // 전문은 data/raw.json에 저장해 이 컴퓨터에만 두고(.gitignore), 앱에는 사실과 짧은 인용만 넣는다. 이미 받은 주는 다시 부르지 않는다.
 import fs from "node:fs";
-import { digest, known, RAW } from "./digest.mjs";
+import { digest, known, RAW, OUT } from "./digest.mjs";
+import { readGenrank, write, Told } from "./io.mjs";
 const KEY = process.env.GENRANK_API_KEY?.trim();
 const BASE = process.env.GENRANK_BASE || "https://www.genrank.com/api/v2";
-const GAP = Number(process.env.GENRANK_GAP ?? 2100); // 분당 30건 한도
+let gap = Number(process.env.GENRANK_GAP ?? 2100); // 대회 키는 분당 30건. 한도를 넘기면 기본 키(분당 10건)에 맞춰 늦춘다
 const CAT = "services-fitness-climbing", WEEKS = 8;
 const soft = process.argv.includes("--soft"); // npm start: 실패해도 저장해 둔 자료로 계속한다
 const stop = (msg) => { console.error(msg); process.exit(soft ? 0 : 1); };
-if (!KEY) stop("API 키가 없습니다. .env 파일의 GENRANK_API_KEY= 뒤에 키를 적어 주세요. 이번에는 GenRank 자료 없이 엽니다.");
+if (!KEY) {
+  const week = soft && readGenrank(OUT)?.week;
+  stop(week ? `저장된 GenRank.com 자료(${week} 주)로 엽니다. 새 주를 받으려면 README의 "API 키 넣기"를 보세요.` : "API 키가 없습니다. .env 파일의 GENRANK_API_KEY= 뒤에 키를 적어 주세요.");
+}
 
-const HELP = { UNAUTHORIZED: "키가 맞지 않습니다. .env의 키 앞뒤에 빠지거나 더 붙은 글자가 없는지 보세요.", QUOTA_EXCEEDED: "오늘이나 이번 달 호출 한도를 다 썼습니다." };
+const kept = soft ? "저장된 자료로 엽니다" : "새 자료를 받지 못했습니다";
+const HELP = { UNAUTHORIZED: `API 키가 맞지 않아 ${kept}. .env의 키 앞뒤에 빠지거나 더 붙은 글자가 없는지 보세요.`, QUOTA_EXCEEDED: `오늘이나 이번 달 호출 한도를 다 써서 ${kept}. 한도가 풀린 뒤 npm run data로 다시 받으세요.` };
 let last = 0;
 async function get(path, params = {}) {
   const url = `${BASE}${path}?${new URLSearchParams({ language: "ko", ...params })}`;
-  for (let i = 0; i < 3; i++) {
-    await new Promise((f) => setTimeout(f, Math.max(0, last + GAP - Date.now())));
+  for (let i = 0; i < 4; i++) {
+    await new Promise((f) => setTimeout(f, Math.max(0, last + gap - Date.now())));
     last = Date.now();
     const r = await fetch(url, { headers: { Authorization: `Bearer ${KEY}` }, signal: AbortSignal.timeout(20000) });
     if (r.ok) return r.json();
     const { code = "" } = await r.json().catch(() => ({}));
     if (code === "WEEK_NOT_MEASURED") return null;
-    const wait = Number(r.headers.get("retry-after") || 5);
-    if ((code === "RATE_LIMITED" || r.status === 503) && wait <= 90) { await new Promise((f) => setTimeout(f, wait * 1000)); continue; }
-    throw new Error(HELP[code] ?? `${path} 응답 ${r.status} ${code}`);
+    const slow = code === "RATE_LIMITED", wait = Number(r.headers.get("retry-after")) || (slow ? 60 : 5);
+    if (slow && gap) gap = Math.max(gap, 6500);
+    if ((slow || r.status === 503) && wait <= 90) {
+      if (slow) console.log(`분당 한도에 닿아 ${wait}초 기다립니다`);
+      await new Promise((f) => setTimeout(f, wait * 1000));
+      continue;
+    }
+    if (HELP[code]) throw new Told(HELP[code]);
+    throw new Error(`${path} 응답 ${r.status} ${code}`);
   }
-  throw new Error(`${path}를 세 번 불렀지만 받지 못했습니다`);
+  throw new Error(`${path}를 네 번 불렀지만 받지 못했습니다`);
+}
+
+// 잘리거나 깨진 전문은 지우지 않고 옆으로 옮긴 뒤 새로 받는다
+function readRaw() {
+  if (!fs.existsSync(RAW)) return { results: {} };
+  try { const raw = JSON.parse(fs.readFileSync(RAW, "utf8")); if (raw.results) return raw; } catch {}
+  const bad = `${RAW}.bad-${Date.now()}`;
+  fs.renameSync(RAW, bad);
+  console.log(`data/raw.json을 읽을 수 없어 ${bad.split(/[\\/]/).pop()}으로 옮기고 새로 받습니다`);
+  return { results: {} };
 }
 
 try {
-  const raw = fs.existsSync(RAW) ? JSON.parse(fs.readFileSync(RAW)) : { results: {} };
+  const raw = readRaw();
   const had = known();
-  const save = () => fs.writeFileSync(RAW, JSON.stringify(raw));
+  const save = () => write(RAW, JSON.stringify(raw));
   const load = async (slug, week) => {
     const key = `${slug}|${week}`;
     if (key in raw.results || had.has(key)) return;
@@ -60,5 +81,6 @@ try {
   } catch (e) { console.log(`지역 질문은 건너뜁니다: ${e.message}`); }
   console.log(`답변 ${digest(raw)}편을 정리해 저장했습니다`);
 } catch (e) {
-  stop(`GenRank.com 자료를 새로 받지 못했습니다: ${e.name === "TimeoutError" ? "20초 안에 답이 없었습니다" : e.message}`);
+  const offline = e.name === "TimeoutError" || e.message === "fetch failed";
+  stop(e instanceof Told ? e.message : offline ? `GenRank.com에 연결하지 못해 ${kept}. 인터넷을 확인하고 npm run data로 다시 받으세요.` : `GenRank.com 답변을 받다가 멈춰 ${kept}: ${e.message}`);
 }

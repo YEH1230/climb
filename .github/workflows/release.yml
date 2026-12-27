@@ -1,0 +1,27 @@
+name: 릴리스 묶음
+# v0.9.0 같은 태그를 올리면 묶음을 만들어 초안으로 둔다. 공개는 사람이 GitHub에서 누른다.
+on:
+  push: { tags: ["v*"] }
+permissions: { contents: write }
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { TAG: "${{ github.ref_name }}" }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: 태그와 package.json의 버전이 같은지
+        run: test "$TAG" = "v$(node -p 'require("./package.json").version')"
+      - run: npm test
+      - name: 묶고, 풀어서 다시 검사하기
+        run: |
+          git archive --format=zip --prefix="saebyeok-$TAG/" -o "saebyeok-$TAG.zip" HEAD
+          if unzip -Z1 "saebyeok-$TAG.zip" | grep -E '(^|/)(\.env|raw\.json.*)$'; then echo "나가면 안 되는 파일이 있습니다"; exit 1; fi
+          mkdir out && unzip -q "saebyeok-$TAG.zip" -d out
+          cd "out/saebyeok-$TAG" && npm run build && npm run check
+      - name: 초안 만들기
+        run: gh release create "$TAG" "saebyeok-$TAG.zip" --draft --verify-tag --title "새벽 $TAG" --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}" }

@@ -1,4 +1,4 @@
-import { $, me, onMe, byId, minutes, startColor, wallOf, lastSet, addCalendar, feltBox, checked, check, visits, saveVisit, dropVisit, sinceOf, sinceText, setMe, iso, week as dates, goDay } from "./ui.js";
+import { $, me, onMe, byId, minutes, startColor, wallOf, lastSet, saveSet, addCalendar, feltBox, checked, check, visits, saveVisit, dropVisit, sinceOf, sinceText, setMe, iso, week as dates, goDay } from "./ui.js";
 import { grades } from "./data.js";
 import { DAY, ago, chips, dayText, gymFacts, hold, stop, tape, tapes, trip } from "./parts.js";
 const g = byId($("#sum").dataset.id), set = $("#set"), felt = $("#felt");
@@ -13,7 +13,7 @@ function draw() {
   if (wall) $("#week-note").textContent = wall.days ? `${wall.mine ? "내가 적은 날짜" : g.plan.answers ? "AI 답변" : "지점 안내"}대로라면 ${dayText(wall.days)}에 새 문제가 나와요. 홀드에 흰 초크가 많을수록 오래된 문제예요.` : "홀드에 흰 초크가 많을수록 오래된 문제예요.";
 }
 set.value = lastSet(g.id); set.max = iso(new Date());
-set.onchange = () => { try { set.value ? localStorage.setItem(`set:${g.id}`, set.value) : localStorage.removeItem(`set:${g.id}`); } catch {} draw(); };
+set.onchange = () => { saveSet(g.id, set.value); draw(); };
 $("#facts").onclick = (e) => { if (!e.target.closest('[href="#set"]')) return; e.preventDefault(); set.scrollIntoView({ block: "center" }); set.focus({ preventScroll: true }); };
 $("#cal").onclick = (e) => { // 앞에서 고른 날, 없으면 새 문제가 나오는 날, 그것도 모르면 오늘
   const d = go ?? dates[Math.max(dates.findIndex((x) => wallOf(g, x)?.n === 0), 0)];

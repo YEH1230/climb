@@ -5,11 +5,18 @@ import { chips, tapes, meBar } from "./parts.js";
 export const $ = (s) => document.querySelector(s);
 export const graph = buildGraph(subway);
 export const graded = Object.entries(grades.brands).filter(([, b]) => b.colors.length);
+const KEY = "saebyeok:"; // localhost와 github.io는 다른 앱과 저장 공간을 같이 쓴다
 export const store = {
-  get(k, d = null) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
-  get ok() { try { localStorage.setItem("ok", "1"); localStorage.removeItem("ok"); return true; } catch { return false; } }, // 저장을 막은 브라우저인지
+  get(k, d = null) { try { return JSON.parse(localStorage.getItem(KEY + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(KEY + k) : localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} },
+  get ok() { try { localStorage.setItem(KEY + "ok", "1"); localStorage.removeItem(KEY + "ok"); return true; } catch { return false; } }, // 저장을 막은 브라우저인지
 };
+// 접두어가 없던 때의 기록을 한 번만 옮겨 적는다. 옛 기록은 지우지 않는다.
+if (!store.get("moved")) try {
+  for (const k of ["me", "from", "sort", "find-sort", "felt", "visits", "said", "here"]) { const v = localStorage.getItem(k); if (v !== null && localStorage.getItem(KEY + k) === null) localStorage.setItem(KEY + k, v); }
+  store.set("sets", { ...Object.fromEntries(gyms.map((g) => [g.id, localStorage.getItem(`set:${g.id}`)]).filter(([, d]) => d)), ...store.get("sets", {}) });
+  store.set("moved", 1);
+} catch {}
 const hasColor = (b, c) => !!grades.brands[b]?.colors.some((x) => x[0] === c);
 export const station = (s) => { const v = s.trim().replace(/(?<!서울)역$/, ""); return v === "서울" ? "서울역" : v; };
 
@@ -37,7 +44,8 @@ export const toBrand = (key, from = me) => (key === from.brand ? { match: from.c
 // 이 암장에서 처음 풀 색. 색 자료가 없으면 null
 export const startColor = (key) => { const l = grades.brands[key].colors; if (!l.length) return null; const r = toBrand(key); return r.match ?? r.start ?? l[0][0]; };
 
-export const lastSet = (id) => { try { return localStorage.getItem(`set:${id}`) || ""; } catch { return ""; } }; // 날짜 글자 그대로
+export const lastSet = (id) => (store.get("sets", {}) ?? {})[id] || ""; // 날짜 글자 그대로
+export const saveSet = (id, d) => { const all = store.get("sets", {}) ?? {}; if (d) all[id] = d; else delete all[id]; store.set("sets", all); };
 // 직접 가 보니 AI가 말한 요일이 맞았는지(1) 달랐는지(-1). AI의 말이 바뀌면 예전 확인은 쓰지 않는다.
 export const checked = (g) => { const c = (store.get("said", {}) ?? {})[g.id]; return c && g.days && String(c.days) === String(g.days) ? c.v : 0; };
 export const check = (g, v) => { const all = store.get("said", {}) ?? {}; if (v) all[g.id] = { v, days: g.days }; else delete all[g.id]; store.set("said", all); };

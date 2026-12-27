@@ -10,22 +10,25 @@ jobs:
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - run: npm test
       - name: GenRank.com 새 주 받기 (실패하면 저장해 둔 주를 계속 쓴다)
         run: npm run data || echo "::warning::GenRank.com 답변을 받지 못했습니다"
         env: { GENRANK_API_KEY: "${{ secrets.GENRANK_API_KEY }}" }
-      - name: 새 주 저장
-        run: |
-          git add -A data
-          git diff --cached --quiet || { git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -m "GenRank.com 새 주 저장" && git push; }
+      # 받은 자료로 검사한다. 여기서 멈추면 저장도 배포도 하지 않는다.
+      - run: npm test
       - id: p
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       - run: npm run build
         env: { SITE_URL: "${{ steps.p.outputs.base_url }}" }
-      - uses: actions/upload-pages-artifact@v3
+      - run: npm run check
+        env: { GENRANK_API_KEY: "${{ secrets.GENRANK_API_KEY }}" }
+      - name: 새 주 저장
+        run: |
+          git add data/genrank.json
+          git diff --cached --quiet || { git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -m "GenRank.com 새 주 저장" && git push; }
+      - uses: actions/upload-pages-artifact@v5
         with: { path: dist }
       - id: d
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

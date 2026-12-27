@@ -2,13 +2,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readGenrank, tellErrors } from "./io.mjs";
 import { convert, gradeKey, mid, setDays, cycleOf, weigh } from "../src/core.js";
 import { esc, link, btn, tape, josa, DAY, dayText, chips, tapes, gymRow, cite, fold, hold, facts as factList, gymFacts, convTable, meBar, mapUrl, heard, cycle } from "../src/parts.js";
+tellErrors();
 const root = fileURLToPath(new URL("..", import.meta.url));
 const J = (f) => JSON.parse(fs.readFileSync(path.join(root, "data", f)));
 const grades = J("grades.json"), G = J("gyms.json"), subway = J("subway.json"), L = J("lead.json");
 const gpath = process.env.GENRANK_OUT || path.join(root, "data/genrank.json");
-const gen = fs.existsSync(gpath) ? JSON.parse(fs.readFileSync(gpath)) : null;
+const gen = readGenrank(gpath);
 const SITE = (process.env.SITE_URL || "").replace(/\/$/, "");
 const dist = process.env.DIST || path.join(root, "dist");
 fs.rmSync(dist, { recursive: true, force: true });
