@@ -27,7 +27,6 @@ const weeks = gen ? new Set(gen.answers.map((a) => a.week)).size : 0;
 // 서울 지점이 하나뿐인 암장은 브랜드를 두고 한 말이 곧 그 지점 이야기다
 const only = Object.fromEntries(Object.entries(Object.groupBy(G.gyms, (g) => g.brand)).filter(([, l]) => l.length === 1).map(([b, [g]]) => [b, g.id]));
 const facts = gen?.answers.flatMap((a) => a.facts.map((f) => ({ ...f, gym: f.gym ?? only[f.brand] ?? null, week: a.week, q: a.q, ai: a.ai }))) ?? []; // 최신 주부터
-const count = (list) => new Set(list.map((f) => f.week + f.q + f.ai)).size;
 // 옮긴 말(via)과 폐점을 알려 준 말(told)을 가려 낸 자료일 때만 수를 적는다. 둘 다 없으면 가려 내기 전에 만든 자료라 수가 부풀려 있다.
 const shut = gen && shutNews(gen.answers, G.closed), sure = shut?.wrong && (shut.via || shut.told), shutBrand = [...new Set(G.closed.map((c) => grades.brands[c.brand].name))].join("·");
 const shutLine = sure ? `${shutBrand} 지점을 말한 AI 답변 ${shut.named}개 중 ${shut.wrong}개가 문 닫은 지점을 있다고 했어요` : "문 닫은 지점을 아직 있다고 한 AI 답변도 있어요";
@@ -81,7 +80,7 @@ const NAV = [ // 휴대폰에서는 화면 아래에 붙는다
   ["color/", "색 비교", "M4 5h7v5H4zM13 8h7v5h-7zM4 13h7v6H4zM13 16h7v4h-7z", /^(color|photo)/],
   ["crew/", "같이 가기", "M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M3 20c0-8 12-8 12 0M16 6a3 3 0 0 1 0 5.5M17 14c3 .5 4 3 4 6", /^crew/],
 ];
-const TABS = { find: [["find/", "조건으로 찾기"], ["ai/", "AI 추천 확인하기"]], color: [["color/", "색 비교표"], ["photo/", "벽 사진으로 보기"]] };
+const TABS = { find: [["find/", "조건으로 찾기"], ["ai/", "AI 추천 확인하기"]], color: [["color/", "색 비교표"], ["photo/", "한 문제만 켜기"]] };
 const urls = [];
 // 화면 틀. h1과 한 줄 설명은 늘 같은 자리. 그 위에는 메뉴 하나에 든 두 화면을 오가는 tabs나 한 단계 위로 가는 back이 온다.
 function page(file, { title, desc, h1, lead, tabs, back, body, script, root: at }) {
@@ -196,10 +195,10 @@ for (const [k, b] of graded) for (const col of b.colors) {
     back: ["color/", "색 비교표"], h1: `${b.name} ${tape(c)}`, lead: `비교표에서 대략 ${v} 근처예요.${b.caveat ? ` ${b.caveat}` : ""}`,
     body: cols(`<section class="card" id="swap" data-b="${k}" data-c="${c}">${swapOf(k, c)}</section>`, `<section class="card"><div class="field"><b>${b.name}의 다른 색</b><div class="tapes">${[...b.colors].reverse().map(([x]) => `<a href="{up}color/${k}-${encodeURIComponent(x)}/"${x === c ? ' aria-current="page"' : ""}>${tape(x)}</a>`).join("")}</div></div>${btn("{up}color/", "색 비교표 보기", "btn sub wide")}</section><section><h2>다른 암장에서는 이 색부터</h2>${convTable(convRows(k, c))}</section>`), script: "shade.js" });
 }
-page("photo/index.html", { title: "벽 사진으로 보기: 이 색, 내가 풀 수 있을까? | 새벽", desc: "암장 벽 사진을 올리고 문제 색을 누르면 내 수준에서 몇 단계 위인지 알려 드려요.",
-  h1: "이 색, 내가 풀 수 있을까요?", lead: "벽 사진을 올리고 홀드를 누르세요. 사진은 이 기기 밖으로 나가지 않아요.", tabs: "color",
-  body: cols(`${me}<section class="card"><div class="field"><b>지금 있는 암장</b><div id="here">${chips(graded.map(([k, b]) => [k, b.name]), "seoulforest", "지금 있는 암장")}</div></div><label class="btn wide drop">벽 사진 올리기<input type="file" id="file" accept="image/*"></label></section>`,
-    `<section><div class="stage"><canvas id="cv" width="1000" height="620"></canvas><i id="dot" hidden></i></div><div class="card"><div id="verdict" class="group" aria-live="polite"><h2>연습용 벽이에요. 홀드를 눌러 보세요</h2></div><div class="field"><b>색을 직접 고르기</b><div id="palette">${tapes(grades.brands.seoulforest.colors, null, "벽의 색")}</div></div></div></section>`), script: "photo.js" });
+page("photo/index.html", { title: "한 문제만 켜는 카메라: 벽에서 내 문제 찾기 | 새벽", desc: "시작 홀드를 누르면 같은 색 홀드만 남겨, 섞여 있는 벽에서 한 문제만 보여 드려요. 카메라 화면과 사진은 기기 밖으로 나가지 않아요.",
+  h1: "벽에서 한 문제만 켜 볼까요?", lead: "한 문제는 같은 색 홀드로만 올라요. 시작 홀드를 누르면 그 문제만 남겨 드려요. 카메라 화면과 사진은 이 기기 밖으로 나가지 않아요.", tabs: "color",
+  body: cols(`${me}<section class="card"><div class="field"><b>지금 있는 암장</b><div id="here">${chips(graded.map(([k, b]) => [k, b.name]), "seoulforest", "지금 있는 암장")}</div></div><button type="button" class="btn wide" id="cam">카메라로 벽 비추기</button><label class="btn sub wide drop">벽 사진 고르기<input type="file" id="file" accept="image/*"></label></section>`,
+    `<section><p id="find" class="lead"></p><div class="stage"><canvas id="cv" width="1000" height="620" aria-label="벽 화면. 홀드를 누르면 같은 색 홀드만 남아요"></canvas><i id="dot" hidden></i></div><div class="card"><div id="verdict" class="group" aria-live="polite"><h2>연습용 벽이에요. 시작 홀드를 눌러 보세요</h2></div><button type="button" class="btn sub wide" id="all" hidden>모두 다시 켜기</button><label class="field" id="width" hidden><b>비슷한 색을 받아들이는 폭</b><input type="range" id="wide" min="0.6" max="1.8" step="0.1" value="1"></label><div class="field"><b>난이도 표시의 색</b><div id="palette">${tapes(grades.brands.seoulforest.colors, null, "난이도 표시의 색")}</div><div id="level" aria-live="polite"></div></div></div></section>`), script: "photo.js" });
 
 page("crew/index.html", { title: "실력이 달라도 같이 갈 암장 찾기 | 새벽", desc: "출발역과 푸는 색이 제각각이어도 모두 풀 문제가 있는 서울 암장을 찾아 드려요.",
   h1: "다 같이 어느 암장에 갈까요?", lead: "모두에게 풀 문제가 있고, 덜 멀고, 새 문제가 나온 곳을 골라 드려요.",

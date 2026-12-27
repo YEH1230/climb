@@ -3,7 +3,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { BRANDS } from "../src/answers.js";
-import { nearestColors } from "../src/core.js";
 const at = (f) => new URL(`../${f}`, import.meta.url), J = (f) => JSON.parse(fs.readFileSync(at(`data/${f}.json`), "utf8"));
 const grades = J("grades"), G = J("gyms"), subway = J("subway"), lead = J("lead"), gen = fs.existsSync(at("data/genrank.json")) ? J("genrank") : null;
 const stations = new Set(Object.values(subway).flat()), gymIds = new Set(G.gyms.map((g) => g.id)), closedIds = new Set(G.closed.map((c) => c.id)), placeIds = new Set(lead.places.map((p) => p.id));
@@ -37,7 +36,7 @@ test("grades.json", () => {
   shape(grades, { source: (v) => text(v.name) && url(v.url) && date(v.checked) && text(v.note), axis: list(([v, r]) => /^V\d+$/.test(v) && num(r)), brands: (v) => Object.keys(v).every(id) }, "grades");
   for (const [k, b] of Object.entries(grades.brands)) {
     shape(b, { name: text, colors: list(([c, a, z]) => text(c) && a >= 0 && a <= z && z <= 31), "caveat?": text, "mark?": (v) => ["tape", "hold"].includes(v.by) && text(v.where) && text(v.quote) && v.quote.length <= 98 && url(v.url) && date(v.checked), "hint?": text, "hintUrl?": url }, k);
-    assert.doesNotThrow(() => nearestColors([0, 0, 0], b.colors.map((c) => c[0])), `${k}: src/core.js가 모르는 색 이름`);
+    for (const [c] of b.colors) for (const f of ["style.css", "photo.js"]) assert.ok(fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").includes(f === "photo.js" ? `${c}: "#` : `[data-c=${c}]`), `${k}: src/${f}가 모르는 색 이름 ${c}`);
     assert.ok(b.colors.length || (b.hint && b.hintUrl), `${k}: 색 자료가 없으면 hint와 hintUrl이 있어야 함`);
   }
 });
