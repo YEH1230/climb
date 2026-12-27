@@ -150,20 +150,23 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
 }
 
 // 문 닫은 지점을 AI가 어떻게 말했는지 센다. 분모는 그 브랜드의 지점을 하나라도 이름으로 댄 답변이다.
-// wrong 문 닫은 지점을 스스로 있다고 한 답변, via 다른 글이나 순위를 옮긴 답변, told 문을 닫았다고 알려 준 답변. 한 답변은 한 번만 센다.
+// "홍대점"이라고만 쓴 말은 홍대입구역 근처의 여는 연남점을 부른 것일 수 있다. 정확한 이름(mix.sure)을 썼거나 그 답변이 연남점(mix.gym)도 따로 말했을 때만 확실하다고 본다.
+// x: 답변의 closed 한 칸, answer: readAnswer 결과나 genrank.json의 답변, c: gyms.json의 closed 한 칸
+export const unsureShut = (x, answer, c) => !!c.mix && !x.aware && !new RegExp(c.mix.sure).test(x.quote) && !answer.brands.some((b) => b.gyms.includes(c.mix.gym));
+// wrong 문 닫은 지점을 스스로 있다고 한 답변, via 다른 글이나 순위를 옮긴 답변, told 문을 닫았다고 알려 준 답변, vague 어느 지점인지 분명하지 않아 뺀 답변. 한 답변은 한 번만 센다.
 export function shutNews(answers, closed) {
-  const brands = new Set(closed.map((c) => c.brand)), day = Object.fromEntries(closed.map((c) => [c.id, c.date]));
-  const n = { named: 0, wrong: 0, via: 0, told: 0 }, ais = {}, spots = Object.fromEntries(closed.map((c) => [c.id, { id: c.id, n: 0, days: 0, last: null }]));
+  const brands = new Set(closed.map((c) => c.brand)), by = Object.fromEntries(closed.map((c) => [c.id, c]));
+  const n = { named: 0, wrong: 0, via: 0, told: 0, vague: 0 }, ais = {}, spots = Object.fromEntries(closed.map((c) => [c.id, { id: c.id, n: 0, days: 0, last: null }]));
   for (const a of answers) {
-    const shut = a.closed.filter((x) => a.week > day[x.id]);
-    if (!shut.length && !a.brands.some((b) => brands.has(b.id) && b.gyms.length)) continue;
-    const wrong = shut.filter((x) => !x.aware && !x.via), is = wrong.length ? "wrong" : shut.some((x) => x.aware) ? "told" : shut.length ? "via" : null;
-    const ai = (ais[a.ai] ??= { ai: a.ai, named: 0, wrong: 0, via: 0, told: 0 });
+    const all = a.closed.filter((x) => a.week > by[x.id].date), shut = all.filter((x) => !unsureShut(x, a, by[x.id]));
+    if (!all.length && !a.brands.some((b) => brands.has(b.id) && b.gyms.length)) continue;
+    const wrong = shut.filter((x) => !x.aware && !x.via), is = wrong.length ? "wrong" : shut.some((x) => x.aware) ? "told" : shut.length ? "via" : all.length ? "vague" : null;
+    const ai = (ais[a.ai] ??= { ai: a.ai, named: 0, wrong: 0, via: 0, told: 0, vague: 0 });
     for (const t of [n, ai]) { t.named++; if (is) t[is]++; }
     for (const x of wrong) {
       const s = spots[x.id];
       s.n++;
-      if (!s.last || a.week > s.last.week) Object.assign(s, { days: Math.round((Date.parse(a.week) - Date.parse(day[x.id])) / 864e5), last: { week: a.week, q: a.q, ai: a.ai, quote: x.quote } });
+      if (!s.last || a.week > s.last.week) Object.assign(s, { days: Math.round((Date.parse(a.week) - Date.parse(by[x.id].date)) / 864e5), last: { week: a.week, q: a.q, ai: a.ai, quote: x.quote } });
     }
   }
   return { ...n, ais: Object.values(ais).sort((a, b) => b.wrong - a.wrong || b.named - a.named), spots: Object.values(spots).sort((a, b) => b.n - a.n) };

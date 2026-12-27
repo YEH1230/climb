@@ -28,7 +28,7 @@ test("gyms.json", () => {
   for (const g of G.gyms) shape(g, { id, brand, name: text, addr: str, station: has(stations), src: (v) => url(v) || v in G.sources, "setDay?": (v) => Number.isInteger(v) && v >= 0 && v <= 6, "insta?": text, "aka?": text, "grade?": brand, "checked?": date }, g.id);
   for (const g of G.gyms) assert.ok(new URL(G.sources[g.src] ?? g.src).pathname !== "/", `${g.id}: src가 첫 화면이 아니라 그 지점을 볼 수 있는 주소여야 함`);
   for (const g of G.gyms) assert.ok(!("setDay" in g) || url(g.src), `${g.id}: setDay를 적으려면 src에 그 요일이 나온 주소가 있어야 함`);
-  for (const c of G.closed) shape(c, { id, brand, name: text, date, text: regex }, c.id);
+  for (const c of G.closed) shape(c, { id, brand, name: text, date, text: regex, "mix?": (v) => gymIds.has(v.gym) && regex(v.sure) }, c.id);
   unique([...G.gyms, ...G.closed].map((g) => g.id), "gyms");
   for (const { brand: b } of G.gyms) assert.ok(BRANDS.some(([k]) => k === b), `${b}: src/answers.js의 BRANDS에 없음`);
 });
