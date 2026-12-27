@@ -4,10 +4,20 @@ export const gradeKey = (gym) => gym.grade || gym.brand;
 
 // 다른 암장에서 같은 난이도 위치에 걸치는 색을 겹치는 폭이 큰 순서로 돌려준다.
 // shift: 내 체감 보정. 양수면 비교표보다 어렵게 느꼈다는 뜻이라 더 쉬운 쪽에서 찾는다.
+// 비교표와 후기(alt)의 말이 갈리는 브랜드는 둘 다 셈해 더 쉬운 색을 match로 주고, split에 양쪽의 답을 남긴다. 어려운 색부터 권하는 실수가 더 해롭다.
 export function convert(grades, fromKey, colorName, toKey, shift = 0) {
-  const base = grades.brands[fromKey]?.colors.find((c) => c[0] === colorName);
+  const from = grades.brands[fromKey], to = grades.brands[toKey], table = place(from?.colors, colorName, to?.colors, shift);
+  if (!table?.match || (!from.alt && !to.alt)) return table;
+  const review = place((from.alt ?? from).colors, colorName, (to.alt ?? to).colors, shift);
+  if (!review?.match || review.match === table.match) return table;
+  const order = colorNames(to);
+  return { ...(order.indexOf(review.match) > order.indexOf(table.match) ? review : table), split: { table: table.match, review: review.match } };
+}
+// 그 브랜드의 색 이름을 어려운 색부터. 비교표에 없고 후기에만 있는 색(서울숲 초록)도 든다.
+export const colorNames = ({ colors, alt }) => { const l = alt?.colors.map((c) => c[0]) ?? []; return [...colors.map((c) => c[0]).filter((c) => !l.includes(c)), ...l]; };
+function place(fromColors, colorName, to = [], shift) {
+  const base = fromColors?.find((c) => c[0] === colorName);
   const from = base && [base[0], base[1] + shift, base[2] + shift];
-  const to = grades.brands[toKey]?.colors ?? [];
   if (!from || !to.length) return null;
   const hits = to
     .map((c, i) => ({ color: c[0], i, overlap: Math.min(from[2], c[2]) - Math.max(from[1], c[1]) + 1 }))

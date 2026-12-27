@@ -7,9 +7,24 @@ import { readLead } from "../src/answers.js";
 const J = (f) => JSON.parse(fs.readFileSync(new URL(`../data/${f}.json`, import.meta.url)));
 const grades = J("grades"), { gyms } = J("gyms"), graph = c.buildGraph(J("subway"));
 test("후기와 같은 결과: 더클라임 빨강은 서울숲 보라, 피커스 회색이나 보라", () => {
-  assert.equal(c.convert(grades, "theclimb", "빨강", "seoulforest").match, "보라");
+  const s = c.convert(grades, "theclimb", "빨강", "seoulforest");
+  assert.ok([s.match, ...s.also].includes("보라"));
   const p = c.convert(grades, "theclimb", "빨강", "peakers");
   assert.ok([p.match, ...p.also].includes("보라"));
+});
+test("비교표와 후기가 갈리면 더 쉬운 색을 권하고 양쪽 답을 남긴다", () => {
+  const go = (a, x, b) => { const r = c.convert(grades, a, x, b); return [r.match, r.split]; };
+  assert.deepEqual(go("theclimb", "파랑", "seoulforest"), ["파랑", { table: "남색", review: "파랑" }]);
+  assert.deepEqual(go("theclimb", "초록", "seoulforest"), ["초록", { table: "파랑", review: "초록" }]); // 비교표에 없는 색
+  assert.deepEqual(go("seoulforest", "남색", "theclimb"), ["파랑", { table: "파랑", review: "빨강" }]); // 거꾸로 볼 때도 쉬운 쪽
+  assert.deepEqual(go("theclimb", "노랑", "seoulforest"), ["주황", undefined]);
+  assert.deepEqual(go("theclimb", "파랑", "peakers"), ["남색", undefined]);
+  // 어느 색에서 보든 비교표만 볼 때보다 어려운 색을 권하지 않는다
+  const plain = { brands: Object.fromEntries(Object.entries(grades.brands).map(([k, { alt, ...b }]) => [k, b])) };
+  for (const [k, b] of Object.entries(grades.brands)) for (const [x] of b.colors) for (const to of Object.keys(grades.brands)) if (to !== k && grades.brands[to].colors.length) {
+    const r = c.convert(grades, k, x, to), t = c.convert(plain, k, x, to), names = c.colorNames(grades.brands[to]);
+    if (t.match) assert.ok(names.indexOf(r.match) >= names.indexOf(t.match), `${k} ${x} → ${to}`);
+  }
 });
 test("자료가 없는 암장은 추측하지 않는다", () => assert.equal(c.convert(grades, "theclimb", "빨강", "son"), null));
 test("상대 암장에 없는 난이도", () => assert.equal(c.convert(grades, "theclimb", "갈색", "peakers").beyond, "hard"));
@@ -49,7 +64,7 @@ test("한 문제만 켜기: 벽을 누르면 고르지 않고, 노출이 바뀌�
   assert.equal(c.relight([200, 80, 80], [200, 180, 150], [90, 110, 190]), null); // 다른 색 벽
 });
 test("체감 보정은 더 쉬운 색으로 옮긴다", () => {
-  assert.equal(c.convert(grades, "theclimb", "빨강", "seoulforest", 4).match, "남색");
+  assert.equal(c.convert(grades, "theclimb", "빨강", "seoulforest", 4).split.table, "남색");
 });
 test("세팅 요일: 지점을 집은 말이 먼저, 최근 주가 먼저", () => {
   const f = (o) => ({ kind: "day", gym: null, brand: "park", week: "2026-12-20", q: "a", ai: "x", ...o });
