@@ -37,3 +37,14 @@ test("첫 화면의 답은 근거의 수를 밝히고, 한 번 나온 말과 브
   assert.match(today, /오늘 세팅하는 날이래요/); assert.match(scene({ id: "b", name: "나" }), /아직 몰라요/);
   assert.equal(swapText("더클라임", "파랑", "서울숲", { match: "남색", also: [] }), "더클라임 파랑은 서울숲에서 남색");
 });
+
+test("AI의 말이 맞았는지는 AI가 말한 요일을 오늘 볼 때만 묻고, 답하면 되돌릴 수 있다", () => {
+  const { askRow, canAsk } = p;
+  const g = { plan: { answers: 2 } }, ai = { n: 3, mine: false };
+  assert.ok(canAsk(g, ai));
+  const no = p.scene({ id: "a", name: "가", key: "k", days: [3], plan: { answers: 2, days: [3], said: { href: "https://www.genrank.com/ko-kr/q/x" } } }, { when: "오늘" });
+  assert.doesNotMatch(no, /요일 근거/); assert.match(no, /아직 몰라요/);
+  for (const [x, w, today] of [[g, ai, false], [g, { ...ai, n: 0 }, true], [g, { ...ai, mine: true }, true], [g, null, true], [{ plan: { answers: 0 } }, ai, true], [{ plan: null }, ai, true]]) assert.equal(canAsk(x, w, today), false);
+  assert.match(askRow(), /다녀왔다면/); assert.match(askRow(), /data-check="1".*data-check="-1"/);
+  for (const v of [1, -1]) { assert.match(askRow(v), /data-check="0"/); assert.match(askRow(v), /이 기기의 기록/); }
+});
