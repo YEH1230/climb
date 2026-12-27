@@ -2,7 +2,7 @@
 import { $, onMe, byId, graph, minutes, startColor, wallOf, visits, sinceOf, sinceText, copy } from "./ui.js";
 import { gyms, wants } from "./data.js";
 import { minutesFrom, norm } from "./core.js";
-import { ago, chips, cycle, tape, trip } from "./parts.js";
+import { ago, chips, cycle, hold, tape, trip } from "./parts.js";
 const MAX = 3, form = $("#put"), input = $("#gym"), err = form.querySelector(".err"), out = $("#out"), picked = $("#picked"), near = $("#near");
 const read = () => [...new Set(location.hash.slice(1).split(","))].map(byId).filter(Boolean).slice(0, MAX);
 let on = read();
@@ -32,7 +32,7 @@ function draw() {
   const rows = on.map((g) => ({ g, wall: wallOf(g), min: min(g), v: visits(g.id)[0], since: sinceOf(g) })), diff = points(rows);
   const line = (name, f) => { const cells = rows.map(f); return cells.some(Boolean) ? `<tr><th scope="row">${name}</th>${cells.map((c) => `<td>${c || `<small>모름</small>`}</td>`).join("")}</tr>` : ""; };
   out.innerHTML = `<h2>이런 점이 달라요</h2><div class="card">${diff.length ? `<ul class="group">${diff.map((d) => `<li>${d}</li>`).join("")}</ul>` : `<p>알려진 정보로는 비슷해요. 가까운 곳으로 가도 좋아요.</p>`}</div>
-<table class="vs"><thead><tr><td></td>${on.map((g) => `<th scope="col"><a href="../gym/${g.id}/">${g.name}</a></th>`).join("")}</tr></thead><tbody>${[
+<table class="vs"><thead><tr><td></td>${rows.map(({ g, wall }) => `<th scope="col">${hold(startColor(g.key), wall?.n ?? null)}<a href="../gym/${g.id}/">${g.name}</a></th>`).join("")}</tr></thead><tbody>${[
     line("처음 풀 색", ({ g }) => { const c = startColor(g.key); return c && tape(c); }),
     line("새 문제", ({ g, wall }) => (wall ? `<b>${ago(wall.n)}</b>` : g.every ? `${cycle(g.every.v)} 바뀐대요` : "")),
     line("가는 시간", (r) => trip(r.min)),
