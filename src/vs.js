@@ -7,6 +7,8 @@ const MAX = 3, form = $("#put"), input = $("#gym"), err = form.querySelector(".e
 const read = () => [...new Set(location.hash.slice(1).split(","))].map(byId).filter(Boolean).slice(0, MAX);
 let on = read();
 
+// 아직 고르지 않았을 때 보여 줄 두 곳: AI 답변에 가장 자주 나온 암장과, 브랜드가 다른 곳 가운데 가장 자주 나온 암장
+const seen = [...gyms].sort((a, b) => b.seen - a.seen), DEMO = [seen[0], seen.find((g) => g.brand !== seen[0].brand)];
 const best = (list, get, gap) => { // 하나만 뚜렷하게 앞설 때 그 암장과 차이
   const l = list.filter((x) => get(x) != null).sort((a, b) => get(a) - get(b));
   return l.length === list.length && l.length > 1 && get(l[1]) - get(l[0]) >= gap ? [l[0], get(l[1]) - get(l[0])] : null;
@@ -28,10 +30,10 @@ function draw() {
   const next = gyms.filter((g) => !on.includes(g)).map((g) => [g, t ? t.get(g.station) ?? 999 : min(g) ?? 999 - g.seen]).sort((a, b) => a[1] - b[1] || b[0].seen - a[0].seen).slice(0, 4);
   near.hidden = on.length >= MAX;
   near.innerHTML = `<b>${on.length ? `${on[0].name}에서 가까운 암장` : min(gyms[0]) != null ? "출발역에서 가까운 암장" : "AI 답변에 자주 나온 암장"}</b>${chips(next.map(([g]) => [g.id, g.name]), null, "바로 넣기")}`;
-  if (on.length < 2) { out.innerHTML = `<div class="card"><h2>${on.length ? "한 곳만 더 골라 주세요" : "두 곳을 골라 주세요"}</h2><p>새 문제, 가는 시간, 일일권, 처음 풀 색을 나란히 보여 드려요.</p></div>`; return; }
-  const rows = on.map((g) => ({ g, wall: wallOf(g), min: min(g), v: visits(g.id)[0], since: sinceOf(g) })), diff = points(rows);
+  if (on.length === 1) { out.innerHTML = `<div class="card"><h2>한 곳만 더 골라 주세요</h2><p>새 문제, 가는 시간, 일일권, 처음 풀 색을 나란히 보여 드려요.</p></div>`; return; }
+  const demo = !on.length, rows = (demo ? DEMO : on).map((g) => ({ g, wall: wallOf(g), min: min(g), v: visits(g.id)[0], since: sinceOf(g) })), diff = points(rows);
   const line = (name, f) => { const cells = rows.map(f); return cells.some(Boolean) ? `<tr><th scope="row">${name}</th>${cells.map((c) => `<td>${c || `<small>모름</small>`}</td>`).join("")}</tr>` : ""; };
-  out.innerHTML = `<h2>이런 점이 달라요</h2><div class="card">${diff.length ? `<ul class="group">${diff.map((d) => `<li>${d}</li>`).join("")}</ul>` : `<p>알려진 정보로는 비슷해요. 가까운 곳으로 가도 좋아요.</p>`}</div>
+  out.innerHTML = `<h2>${demo ? "예시: AI 답변에 자주 나온 두 곳" : "이런 점이 달라요"}</h2>${demo ? `<p class="note">암장을 하나라도 고르면 예시는 사라져요.</p>` : ""}<div class="card">${diff.length ? `<ul class="group">${diff.map((d) => `<li>${d}</li>`).join("")}</ul>` : `<p>알려진 정보로는 비슷해요. 가까운 곳으로 가도 좋아요.</p>`}</div>
 <table class="vs"><thead><tr><td></td>${rows.map(({ g, wall }) => `<th scope="col">${hold(startColor(g.key), wall?.n ?? null)}<a href="../gym/${g.id}/">${g.name}</a></th>`).join("")}</tr></thead><tbody>${[
     line("처음 풀 색", ({ g }) => { const c = startColor(g.key); return c && tape(c); }),
     line("새 문제", ({ g, wall }) => (wall ? `<b>${ago(wall.n)}</b>` : g.every ? `${cycle(g.every.v)} 바뀐대요` : "")),
@@ -41,7 +43,7 @@ function draw() {
     ...wants.filter((w) => w.key !== "fresh").map((w) => line(w.label, ({ g }) => g.why[w.key] && `있대요<br><small>답변 ${g.why[w.key].n}개</small>`)),
     line("이름이 나온 답변", ({ g }) => `${g.seen}개`),
     line("다녀온 날", ({ v, since }) => rows.some((r) => r.v) && (!v ? "<small>없음</small>" : `${Number(v.d.slice(5, 7))}월 ${Number(v.d.slice(8))}일${sinceText(since) && `<br><small>${sinceText(since)}</small>`}`))].join("")}</tbody></table>
-<button type="button" class="btn wide" id="share">비교 링크 복사하기</button><p class="note">“모름”은 AI 답변에 그런 말이 없었다는 뜻이에요. 새 문제, 일일권, 난이도와 답변 수는 AI 답변의 말이라 실제와 다를 수 있어요. 암장 이름을 누르면 근거를 볼 수 있어요.</p>`;
+${demo ? "" : `<button type="button" class="btn wide" id="share">비교 링크 복사하기</button>`}<p class="note">“모름”은 AI 답변에 그런 말이 없었다는 뜻이에요. 새 문제, 일일권, 난이도와 답변 수는 AI 답변의 말이라 실제와 다를 수 있어요. 암장 이름을 누르면 근거를 볼 수 있어요.</p>`;
 }
 const save = () => { history.replaceState(null, "", on.length ? `#${on.map((g) => g.id)}` : location.pathname); draw(); };
 const put = (g) => { on = [...on, g].slice(0, MAX); input.value = ""; err.textContent = ""; save(); };

@@ -205,8 +205,8 @@ page("photo/index.html", { title: "한 문제만 켜는 카메라: 벽에서 내
 
 page("crew/index.html", { title: "실력이 달라도 같이 갈 암장 찾기 | 새벽", desc: "출발역과 푸는 색이 제각각이어도 모두 풀 문제가 있는 서울 암장을 찾아 드려요.",
   h1: "다 같이 어느 암장에 갈까요?", lead: "모두에게 풀 문제가 있고, 덜 멀고, 새 문제가 나온 곳을 골라 드려요.",
-  body: cols(`<section class="face"><label class="field line"><b>가는 날</b><input type="date" id="date"></label><div class="head"><h2>같이 갈 사람</h2><span id="many" class="meta"></span></div><ul id="members" class="people" hidden></ul><button type="button" class="btn sub wide" id="more" hidden>한 명 더 넣기</button>
-<form id="add" class="group"><div class="pair"><label class="field"><b>이름</b><input name="who" maxlength="12" autocomplete="off" placeholder="예: 지우"></label><label class="field"><b>출발역</b><input name="station" list="st" autocomplete="off" placeholder="예: 강남"></label></div><div id="pick" class="pick"><div class="field"><b>자주 가는 암장</b>${chips(graded.map(([k, b]) => [k, b.name]), "theclimb", "자주 가는 암장")}</div><div class="field"><b>거기서 평소 푸는 색</b>${tapes(colorNames(grades.brands.theclimb), null, "평소 푸는 색")}</div></div><p class="err" role="alert"></p><div class="mat"><button class="btn wide">이 사람 넣기</button></div></form></section>`,
+  body: cols(`<section class="face"><label class="field line"><b>가는 날</b><input type="date" id="date"></label><div class="head"><h2>같이 갈 사람</h2><span id="many" class="meta"></span></div><ul id="members" class="people" hidden></ul><button type="button" class="btn sub wide" id="more">같이 갈 사람 넣기</button>
+<form id="add" class="group" hidden><div class="pair"><label class="field"><b>이름</b><input name="who" maxlength="12" autocomplete="off" placeholder="예: 지우"></label><label class="field"><b>출발역</b><input name="station" list="st" autocomplete="off" placeholder="예: 강남"></label></div><div id="pick" class="pick"><div class="field"><b>자주 가는 암장</b>${chips(graded.map(([k, b]) => [k, b.name]), "theclimb", "자주 가는 암장")}</div><div class="field"><b>거기서 평소 푸는 색</b>${tapes(colorNames(grades.brands.theclimb), null, "평소 푸는 색")}</div></div><p class="err" role="alert"></p><div class="mat"><button class="btn wide">이 사람 넣기</button></div></form></section>`,
     `<section id="out" class="wait" aria-live="polite"><noscript><p>이 화면은 자바스크립트가 켜져 있어야 해요.</p></noscript></section>`), script: "crew.js" });
 
 // 없는 주소. 어느 깊이에서 열려도 모양이 나오게 맨 위 주소부터 적는다.
@@ -234,7 +234,7 @@ for (const g of gyms) {
 <section><h2>다녀왔다면 알려 주세요</h2><div class="card parts"><div id="visit" class="group"></div><div class="group"><label class="field"><b>새 문제가 나온 날</b><input type="date" id="set"></label><p class="note">${p ? "벽에 붙은 날짜를 적으면 위에 있는 요일 대신 이 날짜로 계산해요." : "벽에 붙은 날짜를 적어 두면 “오늘” 목록에도 나와요."}</p></div>${b.colors.length ? `<div id="felt" class="group"></div>` : ""}</div></section>`, "even"), script: "gym.js" });
 }
 
-fs.writeFileSync(path.join(dist, "data.js"), `export const { measured, grades, gyms, subway, closed, wants } = ${JSON.stringify({ measured: gen?.week ?? null, grades: { brands: grades.brands }, gyms, subway, closed: G.closed, wants: WANTS.map(({ key, label }) => ({ key, label })) }).replace(/</g, "\\u003c")};\n`);
+fs.writeFileSync(path.join(dist, "data.js"), `export const { measured, dayAsk, grades, gyms, subway, closed, wants } = ${JSON.stringify({ measured: gen?.week ?? null, dayAsk: setAsked[0] ? qHref(setAsked[0]) : null, grades: { brands: grades.brands }, gyms, subway, closed: G.closed, wants: WANTS.map(({ key, label }) => ({ key, label })) }).replace(/</g, "\\u003c")};\n`);
 for (const f of ["core.js", "answers.js", "parts.js", "ui.js", "home.js", "color.js", "swap.js", "shade.js", "find.js", "list.js", "photo.js", "ai.js", "crew.js", "gym.js", "vs.js", "lead.js", "style.css"]) fs.copyFileSync(path.join(root, "src", f), path.join(dist, f));
 fs.cpSync(path.join(root, "src/font"), path.join(dist, "font"), { recursive: true });
 if (fs.existsSync(path.join(root, "src/og.png"))) fs.copyFileSync(path.join(root, "src/og.png"), path.join(dist, "og.png"));

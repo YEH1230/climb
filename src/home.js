@@ -1,7 +1,7 @@
 import { $, me, onMe, openMe, minutes, startColor, splitOf, wallOf, visits, sinceOf, sinceText, checked, check, score, store, week as dates, goDay, iso } from "./ui.js";
-import { gyms, grades } from "./data.js";
+import { gyms, grades, dayAsk } from "./data.js";
 import { colorNames, pickScore, daysBetween, settingDay, newsAge, turnDay } from "./core.js";
-import { DAY, canAsk, link, sorts, gymRow, cycle, basis, scene } from "./parts.js";
+import { dayBy, DAY, canAsk, link, sorts, gymRow, cycle, basis, scene } from "./parts.js";
 const board = $("#board"), daysBox = $("#days"), FEW = 6;
 let at = Math.max(0, dates.findIndex((d) => iso(d) === iso(goDay() ?? dates[0]))), all = false, sort = ["near", "new"].includes(store.get("sort")) ? store.get("sort") : "pick", want = "", cut = null; // cut: 방금 "달랐어요"를 눌러 뺀 암장
 const name = (i) => (i === 0 ? "오늘" : i === 1 ? "내일" : `${DAY[dates[i].getDay()]}요일`);
@@ -16,7 +16,7 @@ function draw() {
   shown = top; drawSaid();
   const why = by === "pick" && reason(list);
   board.innerHTML = `<div class="head"><h2>${name(at)} 가기 좋은 암장</h2>${sorts([["pick", "추천 순"], ["new", "새 문제 순"], ["near", "가까운 순"]], by)}</div>
-<p class="note">${why ? `${why} ` : ""}${by === "near" ? "날짜는" : "날짜와 순서는"} 새벽이 AI 답변 속 요일로 셈했어요. 줄마다 그렇게 말한 답변 수를 적었어요.</p><ul class="list">${(all ? list : list.slice(0, FEW)).map((r) => gymRow(r.g, { color: startColor(r.g.key), wall: r.wall, min: r.min, day: at ? "그날" : "오늘", on: at ? iso(dates[at]) : "", tags: tags(r) })).join("")}</ul>
+<p class="note">${why ? `${why} ` : ""}${dayBy(by === "near" ? "날짜는" : "날짜와 순서는", dayAsk)} 줄마다 그렇게 말한 답변 수를 적었어요.</p><ul class="list">${(all ? list : list.slice(0, FEW)).map((r) => gymRow(r.g, { color: startColor(r.g.key), wall: r.wall, min: r.min, day: at ? "그날" : "오늘", on: at ? iso(dates[at]) : "", tags: tags(r) })).join("")}</ul>
 ${list.length > FEW ? `<button type="button" class="btn sub wide" id="all">${all ? "접기" : `${list.length - FEW}곳 더 보기`}</button>` : ""}
 <p class="note">확인된 일정이 아니니 암장을 눌러 근거와 공지를 보세요.${list.some((r) => !r.wall) ? " 속이 빈 홀드는 새 문제가 나온 날을 모르는 곳이에요." : ""}</p>`;
 }

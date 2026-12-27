@@ -1,7 +1,7 @@
 import { $, graph, station, me, onMe, openMe, minutes, startColor, wallOf, store } from "./ui.js";
-import { gyms, wants, closed } from "./data.js";
+import { gyms, wants, closed, dayAsk } from "./data.js";
 import { norm, nearby, newsAge } from "./core.js";
-import { sorts, cite, stop, fold, gymRow, dayText } from "./parts.js";
+import { dayBy, sorts, cite, stop, fold, gymRow, dayText } from "./parts.js";
 const box = $("#wants"), word = $("#word"), out = $("#found"), FEW = 8, up = location.pathname.replace(/\/$/, "").endsWith("/find") ? "../" : "../../";
 const hash = location.hash.slice(1).split(",").filter((k) => wants.some((w) => w.key === k));
 const on = new Set(hash.length ? hash : [...box.querySelectorAll("[aria-pressed=true]")].map((b) => b.dataset.v));
@@ -20,7 +20,7 @@ function draw() {
   }).filter((r) => !on.size || r.hit.length).sort((a, b) => b.hit.length - a.hit.length || (sort === "near" || hub ? far(a) - far(b) : b.n - a.n || newsAge(a.wall) - newsAge(b.wall)));
   const full = list.filter((r) => r.hit.length === on.size), use = full.length ? full : list;
   out.innerHTML = `<div class="head"><h2>${!use.length ? "맞는 암장이 없어요" : full.length ? (hub ? `${stop(at)}에서 가까운 암장` : `암장 ${use.length}곳`) : "조건에 모두 맞는 곳은 없어요"}</h2>${use.length && !hub ? sorts([["many", on.size ? "많이 말한 순" : "새 문제 순"], ["near", "가까운 순"]], sort) : ""}</div>${shut.map((c) => `<p><b>${c.name}</b>은 ${c.date.replaceAll("-", ".")}에 문을 닫았어요.</p>`).join("")}
-${use.length && !full.length ? `<p>가장 많이 맞는 곳부터 보여 드려요.</p>` : ""}${use.length ? `<ul class="list">${(all ? use : use.slice(0, FEW)).map(row).join("")}</ul>` : `<p>${shut.length ? "가까운 역 이름을 적으면 다른 암장을 찾아 드려요." : word.value ? "철자를 확인하거나 역 이름으로 찾아보세요." : "조건을 하나 빼 보세요."}</p><button type="button" class="btn sub wide" id="reset">모두 지우고 다시 찾기</button>`}
+${use.length ? `<p class="note">${dayBy(on.size || hub || sort === "near" ? "새 문제 날짜는" : "새 문제 날짜와 순서는", dayAsk)} 줄을 누르면 근거가 나와요.</p>` : ""}${use.length && !full.length ? `<p>가장 많이 맞는 곳부터 보여 드려요.</p>` : ""}${use.length ? `<ul class="list">${(all ? use : use.slice(0, FEW)).map(row).join("")}</ul>` : `<p>${shut.length ? "가까운 역 이름을 적으면 다른 암장을 찾아 드려요." : word.value ? "철자를 확인하거나 역 이름으로 찾아보세요." : "조건을 하나 빼 보세요."}</p><button type="button" class="btn sub wide" id="reset">모두 지우고 다시 찾기</button>`}
 ${use.length > FEW ? `<button type="button" class="btn sub wide" id="all">${all ? "접기" : `${use.length - FEW}곳 더 보기`}</button>` : ""}
 ${on.size && use.length ? `<p class="note">AI 답변이 그렇게 말했다는 뜻이고, 시설을 직접 확인한 것은 아니에요.</p>` : ""}`;
 }
