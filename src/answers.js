@@ -11,7 +11,7 @@ export const BRANDS = [
 const COLOR = /흰색|하양|하얀색|노랑|노란색|주황|초록|파랑|파란색|남색|빨강|빨간색|핑크|분홍|회색|갈색|검정|검은색|(?:^|[\s,·/(>→~])보라(?=색|\s*[,·/)>→~])/; // "초보라면"의 보라는 색이 아니다
 export const REASONS = [
   ["learn", /초보|입문|기초\s?강습|스타터/g, /추천|친절|체계|좋|인기|쉬[운워]|적합|친화|전용|별도|최적|세심/],
-  ["endure", /지구력|리드(?:월|벽|·|\s?클라이밍)|킬터|문보드|트레이닝\s?(?:존|공간)/g],
+  ["endure", /지구력|리드(?:월|벽|·|\s?클라이밍)|킬터|문보드/g],
   ["room", /(?:공간|매장)[이은도]? (?:매우 |아주 )?넓|넓(?:은|고 쾌적한) (?:공간|환경|매장|시설)|대형(?!\s?쇼핑)|쾌적한 (?:시설|환경|공간)|\d{3}평/g],
   ["wash", /샤워|세족|라커|락커|무료 주차|스트레칭/g],
 ];
@@ -22,6 +22,8 @@ const OTHER = /클라이밍|클라임|볼더|짐\b|센터|더플라스틱|장한
 // 주기를 말하는 문장에서 우리 목록에 없는 암장으로 넘어갔는지. "영등포점은 매주, 퍼즐클라이밍은 2주마다"의 2주는 영등포점 이야기가 아니다.
 const NAME = /[가-힣A-Za-z]{2,}\s?(?:클라이밍|클라임|볼더)|그랩잇|스포츠아일랜드|([가-힣]{2,4})점(?=[은는이도]\s)/g;
 const ROAM = /교차|원정|옮겨|지점을 돌|여러 지점/; // 지점을 옮겨 다니면 매주 새 문제라는 말은 그 지점의 주기가 아니다
+// "매주 혹은 2주에 한 번"처럼 주기가 갈리는 말은 어느 쪽으로도 세지 않는다
+const SPLIT = /(?:매주|격주|[1-4]주)(?:마다|에\s?한\s?번씩?)?\s*(?:혹은|또는|이나|~)\s*(?:매주|격주|[2-4]주)(?:마다)?/g;
 const EACH = /지점(?:마다|별로)/;
 // "더클라임과 더불어 양대 산맥"처럼 견주려고 부른 이름. 그 줄은 앞에서 말하던 암장의 이야기다.
 const BESIDE = /^(?:\s?[가-힣]{2,4}점)?\s?(?:[와과]\s(?:더불어|함께|나란히|쌍벽|비교)|에\s(?:이어|버금)|\s?(?:못지않|다음으로))/;
@@ -117,7 +119,9 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
     };
     if (/세팅|셋팅|문제|리셋/.test(line)) {
       for (const m of line.matchAll(/매주\s*(?:정기\s*)?([월화수목금토일])요일(?!\s*등)/g)) say("day", "일월화수목금토".indexOf(m[1]), m.index);
-      if (!/매주\s*(?:혹은|또는|~)\s*격주/.test(line)) for (const m of line.matchAll(/격주|[2-4]주마다|매주/g)) {
+      const split = [...line.matchAll(SPLIT)];
+      for (const m of line.matchAll(/격주|[2-4]주마다|매주/g)) {
+        if (split.some((x) => m.index >= x.index && m.index < x.index + x[0].length)) continue;
         const said = quote(line, m.index, m.index, 400);
         if (ROAM.test(said) || stray(m.index, m[0].length)) continue;
         const who = about(m.index), list = EACH.test(said) && who.length ? [{ brand: who[0].brand, gym: null }] : who;

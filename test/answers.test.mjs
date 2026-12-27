@@ -98,3 +98,12 @@ test("여러 지점을 묶어 한 말에는 표시를 단다", () => {
   const both = "클라이밍파크 (성수, 강남 등)은 매주 월요일 세팅합니다.\n클라이밍파크 성수점은 매주 월요일 세팅합니다.";
   assert.deepEqual([group(both)["park-seongsu day"], group(both)["park-gangnam day"]], [false, true]); // 콕 집은 말이 먼저
 });
+test("트레이닝존만으로는 지구력벽이나 보드가 있다고 보지 않는다", () => {
+  assert.deepEqual(why("더클라임 양재점: 넓은 트레이닝존이 있습니다.").filter((w) => w.endsWith("endure")), []);
+  assert.deepEqual(why("더클라임 양재점: 트레이닝존에 킬터보드가 있습니다."), ["theclimb-yangjae endure"]);
+});
+test("주기가 갈리는 말은 매주로도 격주로도 세지 않는다", () => {
+  assert.deepEqual(every("더클라임은 벽을 섹터로 나누어, 매주 혹은 2주에 한 번씩 새로운 문제로 바꿉니다."), []);
+  assert.deepEqual(every("더클라임은 매주 또는 격주로 세팅합니다."), []);
+  assert.deepEqual(every("더클라임은 매주 혹은 2주마다, 피커스는 매주 문제를 바꿉니다."), [["peakers", 1]]);
+});
