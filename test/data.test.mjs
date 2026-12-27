@@ -55,7 +55,7 @@ test("genrank.json", { skip: !gen && "아직 받은 자료가 없음" }, () => {
     const where = `answers[${i}]`;
     shape(a, { ...said, color: bool, facts: Array.isArray, closed: Array.isArray, brands: Array.isArray }, where);
     for (const f of a.facts) {
-      shape(f, { brand, gym: (v) => v === null || gymIds.has(v), kind: (v) => v === "pass" || v in value, v: num, quote: short, "url?": url }, where);
+      shape(f, { brand, gym: (v) => v === null || gymIds.has(v), kind: (v) => v === "pass" || v in value, v: num, quote: short, "url?": url, "group?": (v) => v === true && f.gym !== null }, where);
       assert.ok(f.kind === "pass" ? f.v > 0 : value[f.kind].includes(f.v), `${where}: ${f.kind} ${f.v}`);
     }
     for (const c of a.closed) shape(c, { id: has(closedIds), aware: bool, quote: short }, where);

@@ -88,3 +88,16 @@ test("역에서 가까운 암장: 암장이 없는 역에서도 찾는다", () =
   assert.ok(near.has("theclimb-yeonnam") && [...near.values()].every((m) => m <= 15));
   assert.equal(c.nearby(graph, gyms, "의정부").size, 5);
 });
+test("묶어 한 말: 콕 집은 말이 먼저고, 처음 나온 말인지는 묶어 한 말까지 견준다", () => {
+  const gs = [{ id: "p1", brand: "park" }, { id: "p2", brand: "park" }], f = (o) => ({ kind: "day", gym: "p1", brand: "park", v: 1, week: "2026-12-27", q: "a", ai: "x", ...o }), many = (o) => gs.map((g) => f({ gym: g.id, group: true, ...o }));
+  const r = c.setDays([...many({}), f({ gym: null, week: "2026-12-20" }), f({ gym: null, v: 3, week: "2026-11-22" })], gs[0]);
+  assert.deepEqual([r.days, r.whole, r.answers, r.older.map((x) => x.v)], [[1], true, 2, [3]]);
+  assert.deepEqual([c.setDays([...many({ v: 3 }), f({ week: "2026-12-20" })], gs[0])].map((x) => [x.days, x.whole]), [[[1], false]]);
+  const news = (l) => c.dayNews(l, gs, "2026-12-27").map((x) => [x.id, x.was?.v ?? null]);
+  assert.deepEqual(news(many({})), [["park", null]]);
+  assert.deepEqual(news([...many({}), f({ gym: null, week: "2026-12-20" }), f({ gym: null, v: 3, week: "2026-11-22" })]), []); // 지난번과 같은 말
+  assert.deepEqual(news([...many({}), f({ gym: null, v: 3, week: "2026-12-20" })]), [["park", 3]]);
+  const first = (l) => c.firstSaid(l, gs, "2026-12-27").map((x) => x.gym);
+  assert.deepEqual(first([f({ kind: "room" }), ...many({ kind: "wash" })]), ["p1"]);
+  assert.deepEqual(first([f({ kind: "room" }), ...many({ kind: "room", week: "2026-12-20" })]), []);
+});

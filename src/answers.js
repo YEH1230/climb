@@ -12,7 +12,7 @@ const COLOR = /흰색|하양|하얀색|노랑|노란색|주황|초록|파랑|파
 export const REASONS = [
   ["learn", /초보|입문|기초\s?강습|스타터/g, /추천|친절|체계|좋|인기|쉬[운워]|적합|친화|전용|별도|최적|세심/],
   ["endure", /지구력|리드(?:월|벽|·|\s?클라이밍)|킬터|문보드|트레이닝\s?(?:존|공간)/g],
-  ["room", /(?:공간|매장)[이은도]? (?:매우 |아주 )?넓|넓(?:은|고 쾌적한) (?:공간|환경|매장|시설)|대형|쾌적한 (?:시설|환경|공간)|\d{3}평/g],
+  ["room", /(?:공간|매장)[이은도]? (?:매우 |아주 )?넓|넓(?:은|고 쾌적한) (?:공간|환경|매장|시설)|대형(?!\s?쇼핑)|쾌적한 (?:시설|환경|공간)|\d{3}평/g],
   ["wash", /샤워|세족|라커|락커|무료 주차|스트레칭/g],
 ];
 const UNSURE = /확인하지 못|찾지 못|언급은 없|보장은 아|근거는|암장들|암장은 보통/;
@@ -23,6 +23,12 @@ const OTHER = /클라이밍|클라임|볼더|짐\b|센터|더플라스틱|장한
 const NAME = /[가-힣A-Za-z]{2,}\s?(?:클라이밍|클라임|볼더)|그랩잇|스포츠아일랜드|([가-힣]{2,4})점(?=[은는이도]\s)/g;
 const ROAM = /교차|원정|옮겨|지점을 돌|여러 지점/; // 지점을 옮겨 다니면 매주 새 문제라는 말은 그 지점의 주기가 아니다
 const EACH = /지점(?:마다|별로)/;
+// "더클라임과 더불어 양대 산맥"처럼 견주려고 부른 이름. 그 줄은 앞에서 말하던 암장의 이야기다.
+const BESIDE = /^(?:\s?[가-힣]{2,4}점)?\s?(?:[와과]\s(?:더불어|함께|나란히|쌍벽|비교)|에\s(?:이어|버금)|\s?(?:못지않|다음으로))/;
+// 표의 한 줄이 칸 이름(세팅 주기, 특징…)으로 시작하면 위에서 말하던 암장, 아니면 새 암장의 이야기다
+const CELL = /^\|?\s*(?:세팅|셋팅|주기|교체|특징|장점|추천|이유|위치|지점|시설|난이도|가격|요금|비용|이용|일일|운영|규모|강습|분위기|기타)/;
+// 지점 하나가 아니라 여럿을 늘어놓은 말. "성수점 등", "종로점, 건대점"
+const MORE = /^점?\s*(?:등(?![가-힣]*점)|[,·/]\s*[가-힣]{2,4}(?:점|\s*[,·/)]|\s*등))/;
 
 const branches = (g) => [g.name.match(/\s(\S+)점$/)?.[1], g.aka?.replace(/점$/, "")].filter(Boolean);
 export const clean = (s) => s
@@ -47,11 +53,15 @@ function cut(line, at, end = at, max = 96) {
 export function readAnswer(text, { gyms, closed }, cites = []) {
   const facts = [], shut = new Map(), found = new Map();
   let ctx = null; // { brand, gyms, other } 앞에서 말하던 암장
-  const add = (f) => { if (!facts.some((x) => x.kind === f.kind && x.brand === f.brand && x.gym === f.gym && x.v === f.v)) facts.push(f); };
+  // 같은 말이 또 나오면 처음 것을 쓰되, 지점을 콕 집은 말이 묶어 한 말보다 먼저다
+  const add = (f) => {
+    const i = facts.findIndex((x) => x.kind === f.kind && x.brand === f.brand && x.gym === f.gym && x.v === f.v);
+    if (i < 0) facts.push(f); else if (facts[i].group && !f.group) facts[i] = f;
+  };
   for (const raw of text.split(/\n+/)) {
     const line = clean(raw);
     if (!line) continue;
-    const hits = brandsIn(line);
+    const all = brandsIn(line), hits = all.filter((h) => !BESIDE.test(line.slice(h.end)));
     const spots = []; // 줄에 나온 지점들
     const near = (i) => hits.filter((h) => h.at <= i).at(-1)?.id ?? (hits.length ? null : ctx?.brand);
     for (const g of gyms) for (const b of branches(g)) for (const m of line.matchAll(new RegExp(`${b}(?=점|\\s*[,·/)|:]|\\s등|$)`, "g"))) {
@@ -59,17 +69,17 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
       if (/[가-힣]$/.test(before) && !/(클라임|클라이밍|파크|피커스|짐)$/.test(before)) continue;
       if (/점\s?\($/.test(before) && /^[^)]{0,8}\)/.test(line.slice(m.index))) continue; // "논현점 (강남/서초)"의 강남은 동네 이름
       if (!hits.length && /(?:클라이밍|클라임|볼더|짐|센터)[가-힣A-Za-z]*\s?\($/.test(before)) continue; // "- 클라임원(성수)"는 앞에서 말하던 암장의 지점이 아니다
-      if (near(m.index) === g.brand) spots.push({ at: m.index, gym: g.id, brand: g.brand });
+      if (near(m.index) === g.brand) spots.push({ at: m.index, gym: g.id, brand: g.brand, more: MORE.test(line.slice(m.index + b.length)) });
     }
     spots.sort((a, b) => a.at - b.at);
     const head = line.slice(0, 40);
     if (hits.length) {
       const h = hits.at(-1), own = spots.filter((s) => s.at > h.at && s.at < h.end + 60);
       const stranger = !own.length && /^\s*[(]?\s*([가-힣]{2,4})점/.exec(line.slice(h.end));
-      ctx = { brand: h.id, gyms: own.map((s) => s.gym), other: !!stranger };
-    } else if (/^(\d+\.|#+)\s/.test(line) || (OTHER.test(head) && !spots.length && /^[-*•|\[]/.test(line))) ctx = null;
+      ctx = { brand: h.id, gyms: own.map((s) => s.gym), group: own.length > 1 || own.some((s) => s.more), other: !!stranger };
+    } else if (/^(\d+\.|#+)\s/.test(line) || (!spots.length && /^\|?[^|]+\|[^|]+\|/.test(line) && !CELL.test(line)) || (OTHER.test(head) && !spots.length && /^[-*•|\[]/.test(line))) ctx = null;
 
-    for (const h of hits) if (!found.has(h.id)) found.set(h.id, new Set());
+    for (const h of all) if (!found.has(h.id)) found.set(h.id, new Set());
     for (const s of spots) (found.get(s.brand) ?? found.set(s.brand, new Set()).get(s.brand)).add(s.gym);
     if (!/^\[?.{0,3}\]?\s*\[.*\]\s*$/.test(line)) for (const c of closed) {
       const m = line.match(new RegExp(c.text));
@@ -88,10 +98,10 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
       const mine = spots.filter((s) => s.brand === brand && s.at >= (from?.at ?? 0) && s.at < to);
       const prior = mine.filter((s) => s.at < i), use = prior.length ? prior : mine.filter((s) => s.at - i < 60);
       // 문장 안에 바로 앞에 놓인 지점이 있으면 그 지점만, 나열이면 모두
-      if (use.length) { const last = use.at(-1), list = use.filter((s, k) => use.slice(k).every((x, j, a) => !j || x.at - a[j - 1].at < 12)); return (list.length ? list : [last]).map((s) => ({ brand, gym: s.gym })); }
+      if (use.length) { const last = use.at(-1), list = use.filter((s, k) => use.slice(k).every((x, j, a) => !j || x.at - a[j - 1].at < 12)); const who = list.length ? list : [last], group = who.length > 1 || who.some((s) => s.more); return who.map((s) => ({ brand, gym: s.gym, ...(group && { group }) })); }
       if (from && /^\s*\(?\s*[가-힣]{2,4}점/.test(line.slice(from.end))) return [];
       if (!from && ctx?.other) return [];
-      if (!from && ctx?.gyms.length) return ctx.gyms.map((gym) => ({ brand, gym }));
+      if (!from && ctx?.gyms.length) return ctx.gyms.map((gym) => ({ brand, gym, ...(ctx.group && { group: true }) }));
       return [{ brand, gym: null }];
     };
     const url = () => { const t = line.match(/^\W*(?:\[?\d*\]?\s*)?\[(.{6,}?)(?:\s?\.\.\.)?\]\s*(?:—|$)/)?.[1]; return t && cites.find(([c]) => c && clean(c).slice(0, 14) === t.slice(0, 14))?.[1]; };

@@ -99,23 +99,36 @@ export function decodeCrew(s) {
   } catch { return null; }
 }
 
-// AI 답변에서 이 지점의 세팅 요일을 고른다. 지점을 콕 집은 말이 브랜드 전체 이야기보다 먼저고,
-// 주마다 말이 다르면 가장 최근 주를 쓰되 예전 말도 older로 남긴다.
+// 브랜드 전체나 여러 지점을 묶어 한 말인지, 그 말이 이 지점까지 가리키는지
+const wide = (f) => !f.gym || !!f.group;
+const covers = (f, gym) => (f.gym ? f.gym === gym.id : f.brand === gym.brand);
+// AI 답변에서 이 지점의 세팅 요일을 고른다. 지점을 콕 집은 말이 묶어 한 말보다 먼저고,
+// 주마다 말이 다르면 가장 최근 주를 쓰되 예전 말도 older로 남긴다. whole: 묶어 한 말만 있음. answers: 같은 요일을 말한 답의 수(묶어 한 말도 센다)
 export function setDays(facts, gym) {
-  const day = facts.filter((f) => f.kind === "day");
-  let own = day.filter((f) => f.gym === gym.id);
-  if (!own.length) own = day.filter((f) => !f.gym && f.brand === gym.brand);
-  if (!own.length) return null;
-  const latest = own.map((f) => f.week).sort().at(-1), now = own.filter((f) => f.week === latest);
-  const days = [...new Set(now.map((f) => f.v))].sort();
-  const same = own.filter((f) => days.includes(f.v));
-  return { days, whole: !own[0].gym, answers: new Set(same.map((f) => f.week + f.q + f.ai)).size, said: same.find((f) => f.url) ?? now[0], older: own.filter((f) => !days.includes(f.v)) };
+  const all = facts.filter((f) => f.kind === "day" && covers(f, gym)), own = all.filter((f) => !wide(f)), use = own.length ? own : all;
+  if (!use.length) return null;
+  const latest = use.map((f) => f.week).sort().at(-1), now = use.filter((f) => f.week === latest);
+  const days = [...new Set(now.map((f) => f.v))].sort(), same = use.filter((f) => days.includes(f.v));
+  return { days, whole: !own.length, answers: weigh(all.filter((f) => days.includes(f.v))).n, said: same.find((f) => f.url) ?? now[0], older: use.filter((f) => !days.includes(f.v)) };
 }
+// 이번 주에 요일을 두고 한 말이 바로 앞에 요일을 말한 주와 달라졌거나(was) 처음 나온 것(was: null). 묶어 한 말은 브랜드마다 한 번만, 앞선 말은 묶어 한 말까지 견준다.
+export function dayNews(facts, gyms, week) {
+  const day = facts.filter((f) => f.kind === "day"), now = day.filter((f) => f.week === week);
+  return [...Map.groupBy(now, (f) => (wide(f) ? f.brand : f.gym))].flatMap(([id, cur]) => {
+    const gym = gyms.find((g) => g.id === id), old = day.filter((f) => f.week < week && (gym ? covers(f, gym) : f.brand === id && wide(f)));
+    if (!old.length) return [{ id, now: cur[0], was: null }];
+    const last = old.map((f) => f.week).sort().at(-1), before = old.filter((f) => f.week === last);
+    return before.some((f) => cur.some((c) => c.v === f.v)) ? [] : [{ id, now: cur[0], was: before[0] }];
+  });
+}
+// 이번 주에 처음 나온, 지점을 콕 집은 말. 앞선 주에 묶어서라도 같은 말을 했으면 처음이 아니다.
+export const firstSaid = (facts, gyms, week) => [...Map.groupBy(facts.filter((f) => f.week === week && !wide(f)), (f) => `${f.gym}|${f.kind}|${f.v}`).values()].map((l) => l[0])
+  .filter((f) => !facts.some((x) => x.week < week && x.kind === f.kind && x.v === f.v && covers(x, gyms.find((g) => g.id === f.gym))));
 // 가장 최근 세팅일부터 며칠 지났는지. 세팅한 날이 0이다.
 export const wallAge = (weekday, days) => (days?.length ? Math.min(...days.map((d) => (weekday - d + 7) % 7)) : null);
 // 이 지점의 문제가 몇 주마다 바뀐다고 했는지. 지점을 콕 집은 말이 먼저고, 말이 갈리면 가장 많이 나온 쪽(같으면 최근)을 쓴다.
 export function cycleOf(facts, gym) {
-  const all = facts.filter((f) => f.kind === "every"), own = all.filter((f) => f.gym === gym.id), use = own.length ? own : all.filter((f) => !f.gym && f.brand === gym.brand);
+  const all = facts.filter((f) => f.kind === "every" && covers(f, gym)), own = all.filter((f) => !wide(f)), use = own.length ? own : all;
   if (!use.length) return null;
   const answers = (v) => new Set(use.filter((f) => f.v === v).map((f) => f.week + f.q + f.ai)).size, latest = [...use].sort((a, b) => b.week.localeCompare(a.week));
   const v = [...new Set(latest.map((f) => f.v))].sort((a, b) => answers(b) - answers(a))[0];

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readGenrank, tellErrors } from "./io.mjs";
-import { convert, gradeKey, mid, setDays, cycleOf, weigh } from "../src/core.js";
+import { convert, gradeKey, mid, setDays, cycleOf, dayNews, firstSaid, weigh } from "../src/core.js";
 import { esc, link, btn, tape, josa, DAY, dayText, chips, tapes, gymRow, cite, fold, hold, facts as factList, gymFacts, convTable, meBar, mapUrl, heard, cycle } from "../src/parts.js";
 tellErrors();
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -52,7 +52,7 @@ const WANTS = [
 ];
 const won = (n) => `${n.toLocaleString("ko")}원`;
 const why = Object.fromEntries(G.gyms.map((g) => {
-  const own = facts.filter((f) => f.gym === g.id), short = g.name.match(/\s(\S+)점$/)?.[1] ?? g.name;
+  const own = facts.filter((f) => f.gym === g.id && !f.group), short = g.name.match(/\s(\S+)점$/)?.[1] ?? g.name;
   return [g.id, Object.fromEntries(WANTS.flatMap(({ key }) => {
     const l = own.filter((f) => f.kind === key);
     if (!l.length) return [];
@@ -65,7 +65,7 @@ const age = gen ? Math.floor((Date.now() - Date.parse(`${gen.week}T00:00+09:00`)
 
 // 모든 화면이 같이 쓰는 암장 자료. dist/data.js 하나로 나간다.
 const gyms = G.gyms.map((g) => {
-  const p = planOf(g), feel = facts.filter((f) => f.kind === "feel" && f.gym === g.id), pass = facts.filter((f) => f.kind === "pass" && f.gym === g.id);
+  const p = planOf(g), feel = facts.filter((f) => f.kind === "feel" && f.gym === g.id && !f.group), pass = facts.filter((f) => f.kind === "pass" && f.gym === g.id);
   const c = cycleOf(facts, g), seen = gen?.answers.filter((a) => a.brands.some((x) => x.gyms.includes(g.id) || (only[x.id] === g.id))).length ?? 0;
   return { id: g.id, name: g.name, brand: g.brand, key: gradeKey(g), station: g.station, addr: g.addr, aka: g.aka, days: p?.days ?? null, plan: p, why: why[g.id], pass: passOf(g), seen, every: c && { v: c.v, whole: c.whole, n: c.n, ...asCite(c.said) },
     feel: feel.length ? { v: feel[0].v, ...weigh(feel), ...asCite(feel[0]) } : null, paid: pass.length ? { ...weigh(pass), v: [...new Set(pass.map((f) => f.v))], ...asCite(pass[0]) } : null };
@@ -114,16 +114,14 @@ const links = (list) => `<ul class="links">${list.map(([href, text]) => `<li><a 
 // 오늘
 const dayPages = [1, 2, 3, 4, 5, 6, 0].map((d) => [d, plan.filter((g) => g.days.includes(d))]).filter(([, l]) => l.length);
 const dayLinks = (on) => `<div class="chips">${dayPages.map(([d, l]) => `<a class="chip" href="{up}day/${DAY[d]}/"${d === on ? ' aria-current="page"' : ""}>${DAY[d]}요일 ${l.length}곳</a>`).join("")}</div>`;
-// 같은 암장을 두고 주마다 요일이 달라졌거나, 이번 주에 처음 요일이 나온 곳
-const news = [...Map.groupBy(facts.filter((f) => f.kind === "day"), (f) => f.gym ?? f.brand)].flatMap(([id, l]) => {
-  const who = G.gyms.find((g) => g.id === id)?.name ?? grades.brands[id].name, cur = l.filter((f) => f.week === gen.week), old = l.filter((f) => f.week < gen.week);
-  if (!cur.length) return [];
-  const was = old.find((f) => !cur.some((c) => c.v === f.v));
-  return was ? [`<p><b>${who}</b>: ${DAY[was.v]}요일에서 ${DAY[cur[0].v]}요일로 말이 바뀌었어요.</p>${cite(asCite(was), "예전")}${cite(asCite(cur[0]), "이번 주")}`] : old.length ? [] : [`<p><b>${who}</b>: ${DAY[cur[0].v]}요일이라는 말이 처음 나왔어요.</p>${cite(asCite(cur[0]))}`];
+// 요일을 두고 한 말이 달라졌거나, 이번 주에 처음 요일이 나온 곳
+const news = dayNews(facts, G.gyms, gen?.week).map(({ id, now, was }) => {
+  const who = G.gyms.find((g) => g.id === id)?.name ?? `${grades.brands[id].name} 전체`;
+  return was ? `<p><b>${who}</b>: ${DAY[was.v]}요일에서 ${DAY[now.v]}요일로 말이 바뀌었어요.</p>${cite(asCite(was), "예전")}${cite(asCite(now), "이번 주")}` : `<p><b>${who}</b>: ${DAY[now.v]}요일이라는 말이 처음 나왔어요.</p>${cite(asCite(now))}`;
 });
 // 앞선 주에는 없다가 이번 주에 처음 나온 말
 const KIND = { every: (f) => `문제가 ${cycle(f.v)} 바뀜`, pass: (f) => `일일권 ${won(f.v)}`, feel: (f) => `${f.v < 0 ? "쉬운" : "어려운"} 난이도`, ...Object.fromEntries(WANTS.filter((w) => w.slug).map((w) => [w.key, () => w.label])) };
-const fresh = [...Map.groupBy(facts.filter((f) => f.gym && KIND[f.kind]), (f) => `${f.gym}|${f.kind}|${f.v}`)].filter(([, l]) => l.every((f) => f.week === gen.week)).map(([, [f]]) => [asCite(f), `${G.gyms.find((g) => g.id === f.gym).name}: ${KIND[f.kind](f)}`]);
+const fresh = firstSaid(facts, G.gyms, gen?.week).filter((f) => KIND[f.kind]).map((f) => [asCite(f), `${G.gyms.find((g) => g.id === f.gym).name}: ${KIND[f.kind](f)}`]);
 page("index.html", {
   title: "새벽: 오늘 새 문제가 나온 서울 클라이밍장", desc: "오늘 가면 어느 암장에 새 문제가 있을까요? AI 답변에서 새 문제 나오는 요일을 모아 오늘 갈 암장과 내가 처음 풀 색을 알려 드려요.",
   h1: "오늘 어느 암장에 갈까요?", lead: "새 문제가 나온 암장과 거기서 처음 풀 색을 알려 드려요.",

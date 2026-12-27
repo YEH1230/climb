@@ -80,3 +80,21 @@ test("지점을 옮겨 다니면 매주라는 말은 그 지점의 주기가 아
   assert.deepEqual(every("더클라임(양재, 마곡 등)은 전 지점 교차 이용이 가능해 매주 새 문제를 즐길 수 있습니다."), []);
   assert.deepEqual(every("더클라임(마곡점, 신림점)은 각 지점마다 매주 새 세팅이 올라옵니다."), [["theclimb", 1]]);
 });
+test("견주려고 부른 이름과 표의 다른 암장 줄은 그 암장 이야기가 아니다", () => {
+  const gyms = (t) => read(t).facts.map((f) => f.gym);
+  const t = "더클라임과 더불어 양대 산맥으로 꼽히는 대형 클라이밍장입니다 (성수점, 신논현점 등 운영).\n초보자들이 안전하게 떨어지는 낙법(발딩)부터 홀드 잡는 요령까지 세심하게 잘 가르쳐 준다는 평이 많습니다.";
+  assert.deepEqual(gyms(t), []); // 누구 이야기인지 모르면 버린다
+  assert.ok(gyms(`### 2. 클라이밍파크\n${t}`).length && gyms(`### 2. 클라이밍파크\n${t}`).every((g) => g.startsWith("park-")));
+  assert.deepEqual(gyms("| 볼더링장 | 세팅 교체 주기 | 눈에 띄는 특징 |\n|---|---:|---|\n| 서울숲 클라이밍 영등포점 | 매주 | 초보부터 상급자까지 폭넓은 문제 구성 |\n| 충북 오창 스포츠아일랜드 | 2주 | 12미터 리드존과 지구력 벽 |").filter((g) => g !== "seoulforest-yeongdeungpo"), []);
+  assert.deepEqual(why("| 서울숲 클라이밍 영등포점 | 매주 | 문제가 다양함 |\n| 충북 오창 스포츠아일랜드 | 2주 | 12미터 리드존과 지구력 벽 |"), []);
+  assert.deepEqual(days("### 피커스 클라이밍\n| 세팅 주기 | 매주 월요일 | 섹터별 |").map((f) => f.brand), ["peakers"]); // 칸 이름으로 시작하는 줄은 위의 암장
+  assert.deepEqual(why("피커스 종로점: 대형 쇼핑몰 안에 있습니다."), []);
+});
+test("여러 지점을 묶어 한 말에는 표시를 단다", () => {
+  const group = (t) => Object.fromEntries(read(t).facts.map((f) => [`${f.gym} ${f.kind}`, !!f.group]));
+  assert.deepEqual(group("클라이밍파크 (성수, 강남, 종로 등) | 매주 월요일 정규 세팅"), Object.fromEntries(["seongsu", "gangnam", "jongno"].flatMap((g) => [[`park-${g} day`, true], [`park-${g} every`, true]])));
+  assert.equal(group("서울숲클라이밍 (종로점, 건대점 등)\n- 매주 수요일 정규 세팅")["seoulforest-jongno day"], true); // 아는 지점이 하나뿐이어도 나열이다
+  assert.equal(group("더클라임 논현점 (강남/서초): 초보자 프로그램이 체계적입니다.")["theclimb-nonhyeon learn"], false);
+  const both = "클라이밍파크 (성수, 강남 등)은 매주 월요일 세팅합니다.\n클라이밍파크 성수점은 매주 월요일 세팅합니다.";
+  assert.deepEqual([group(both)["park-seongsu day"], group(both)["park-gangnam day"]], [false, true]); // 콕 집은 말이 먼저
+});
