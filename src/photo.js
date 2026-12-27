@@ -1,11 +1,12 @@
 // 한 문제만 켜는 카메라. 카메라, 사진, 연습용 벽이 같은 길을 지난다: 그림 한 장 → 누른 홀드의 색 → 그 색만 남기기. 그림은 기기 밖으로 보내지 않는다.
 import { colorNames, picker, lightUp, mainColors, relight } from "./core.js";
-import { $, onMe, store, toBrand } from "./ui.js";
+import { $, onMe, store, toBrand, iso } from "./ui.js";
 import { grades } from "./data.js";
 import { SHAPES, tape, tapes } from "./parts.js";
-const cv = $("#cv"), dot = $("#dot"), out = $("#verdict"), pal = $("#palette"), level = $("#level"), hereBox = $("#here"), all = $("#all"), cam = $("#cam"), wide = $("#wide"), more = $("#more"), cx = cv.getContext("2d", { willReadFrequently: true });
+const cv = $("#cv"), dot = $("#dot"), out = $("#verdict"), pal = $("#palette"), level = $("#level"), hereBox = $("#here"), all = $("#all"), cam = $("#cam"), wide = $("#wide"), more = $("#more"), send = $("#send"), cx = cv.getContext("2d", { willReadFrequently: true });
 const ok = (k) => !!grades.brands[k]?.colors.length, asked = location.hash.slice(1); // 암장 화면에서 /photo/#seoulforest로 온다
-let here = [asked, store.get("here")].find(ok) ?? "seoulforest", mode = "practice", base = null, taps = [], adding = false, area = 0, on = null, mark = null, video = null, starts = [], said = 0;
+let picked = [asked, store.get("here")].find(ok), here = picked ?? "seoulforest", // picked: 사람이 고른 암장. 고르기 전에는 보내는 그림에 암장 이름을 적지 않는다
+  mode = "practice", base = null, taps = [], adding = false, cut = [], seen = null, on = null, mark = null, video = null, starts = [], said = 0;
 const PAINT = { 흰색: "#f2f2ee", 노랑: "#f2ce28", 주황: "#ec7e22", 초록: "#288c48", 파랑: "#2c6ed4", 남색: "#1c3070", 빨강: "#ce2a2a", 핑크: "#e25496", 보라: "#7640b2", 회색: "#8c8f8f", 갈색: "#744a2a", 검정: "#1a1a1c" };
 const colors = () => colorNames(grades.brands[here]);
 const mine = () => { const r = toBrand(here); return r.beyond === "hard" ? null : r.match ?? r.start; };
@@ -34,11 +35,12 @@ function practice() {
 }
 const sticker = ({ x, y, m }) => { cx.save(); cx.translate(x + 26, y - 46); cx.rotate(-0.24); cx.fillStyle = "#fff"; cx.fillRect(-42, -16, 84, 32); cx.fillStyle = PAINT[m]; cx.fillRect(-38, -12, 76, 24); cx.restore(); };
 
-// 누른 홀드는 taps에 { rgb: 누른 색, back: 그때 가장 넓던 색, now: 지금 밝기로 옮긴 색 }으로 쌓는다. 보통은 하나이고, "빠진 홀드 더하기"로 넷까지 는다.
+// 누른 홀드는 taps에 { rgb: 누른 색, back: 그때 가장 넓던 색, now: 지금 밝기로 옮긴 색, at: 멈춘 그림에서 누른 자리 }으로 쌓는다. 보통은 하나이고, "빠진 홀드 더하기"로 넷까지 는다.
 const MOST = 4, WALL = 0.3; // 한 번 눌러 그림의 30%가 넘게 켜지면 홀드가 아니라 벽을 누른 것으로 본다
+// cut은 사람이 뺀 홀드의 자리다. 멈춘 그림에서만 쌓인다. seen은 마지막으로 켠 결과(lightUp이 돌려준 것).
 // 지금 그림에 색 고르기를 입힌다. base는 고치지 않은 원래 그림이다.
 function paint() {
-  const d = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height), r = on && lightUp(d.data, d.width, d.height, on);
+  const d = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height), r = on && (seen = lightUp(d.data, d.width, d.height, on, cut));
   cx.putImageData(d, 0, 0);
   if (mode === "practice") starts.forEach(sticker);
   return r;
@@ -46,8 +48,8 @@ function paint() {
 function press(x, y, title) {
   const s = 4, w = base.width, v = [[], [], []];
   for (let b = Math.max(0, y - s); b <= Math.min(base.height - 1, y + s); b++) for (let a = Math.max(0, x - s); a <= Math.min(w - 1, x + s); a++) { const i = ((b | 0) * w + (a | 0)) * 4; for (const j of [0, 1, 2]) v[j].push(base.data[i + j]); }
-  const rgb = v.map((l) => l.sort((a, b) => a - b)[l.length >> 1]), was = taps, plus = adding, before = plus ? area : 0;
-  taps = [...(plus ? was : []), { rgb, back: mainColors(base.data)[0], now: rgb }]; add(false);
+  const rgb = v.map((l) => l.sort((a, b) => a - b)[l.length >> 1]), was = taps, plus = adding, before = plus ? seen.area : 0;
+  taps = [...(plus ? was : []), { rgb, back: mainColors(base.data)[0], now: rgb, at: title || video ? null : { x, y } }]; if (!plus) cut = []; add(false);
   if (light(title) - before > WALL) { // 벽이다. 더하던 중이면 앞서 켠 것은 남긴다
     taps = plus ? was : []; if (taps.length) light(); else reset();
     return say("벽과 색이 비슷해요", plus ? "이 홀드는 색으로 가를 수 없어요. 켜 둔 홀드는 그대로예요." : "홀드 가운데를 다시 눌러 주세요. 벽과 같은 색 홀드는 가를 수 없어요.");
@@ -58,13 +60,25 @@ const pick = (list) => picker(taps.map((t) => t.now), list, Number(wide.value));
 function add(v) { adding = v; more.setAttribute("aria-pressed", v); }
 function light(title) {
   on = pick(mainColors(base.data));
-  const r = paint(); all.hidden = false; $("#width").hidden = more.hidden = mode === "practice"; more.disabled = taps.length >= MOST;
+  const r = paint(); all.hidden = send.hidden = false; $("#width").hidden = more.hidden = mode === "practice"; more.disabled = taps.length >= MOST;
   say(title ?? `${taps.length > 1 ? "비슷한" : "같은"} 색 홀드 ${r.count}개를 켰어요`, title ? "다른 홀드도 눌러 보세요. 누른 것과 같은 색만 남아요." : "색으로만 골랐어요. 옆 문제의 같은 색 홀드도 켜질 수 있으니 벽의 표시도 확인하세요.");
-  return (area = r.area);
+  return r.area;
 }
 function reset() {
-  on = null; taps = []; add(false); dot.hidden = all.hidden = more.hidden = true; $("#width").hidden = true; if (base) paint();
+  on = seen = null; taps = []; cut = []; add(false); dot.hidden = all.hidden = more.hidden = send.hidden = true; $("#width").hidden = true; if (base) paint();
   say(mode === "practice" ? "연습용 벽이에요. 홀드를 눌러 보세요" : "시작 홀드를 누르세요", "누른 홀드와 같은 색만 남기고 나머지는 회색으로 바꿔요.");
+}
+// 색만으로는 옆 문제의 같은 색 홀드를 못 가르니, 켜진 홀드를 누르면 사람이 뺀다. 뺀 자리를 다시 누르면 켜진다. 처리했으면 참.
+function toggle(x, y) {
+  const at = (y >> 2) * seen.cw + (x >> 2), now = seen.keep[at];
+  if (now === 2 && adding) { say("이미 켜진 홀드예요", "꺼져 있는 홀드를 누르세요."); return true; }
+  if (now !== 2 && now !== 3) return false;
+  const live = !!video; stop(); add(false); dot.hidden = true; // 움직이는 화면에서는 자리가 달라지니 그 장면에서 멈춘다
+  if (now === 2) cut.push({ x, y }); else { const cells = new Set(seen.cuts.find((b) => b.includes(at))); cut = cut.filter((p) => !cells.has((p.y >> 2) * seen.cw + (p.x >> 2))); }
+  const { count } = paint();
+  if (now === 3) say("홀드를 다시 켰어요", `모두 ${count}개가 켜져 있어요.`);
+  else say(live ? "장면을 멈추고 홀드를 뺐어요" : "홀드 하나를 뺐어요", "다시 누르면 켜져요.");
+  return true;
 }
 more.onclick = () => { add(!adding); if (adding) say("빠진 홀드를 누르세요", "그 홀드와 비슷한 색도 함께 켜요."); else light(); };
 
@@ -111,8 +125,38 @@ $("#file").onchange = async (e) => {
   } catch { say("이 사진은 열 수 없어요", "다른 사진을 골라 주세요."); }
   e.target.value = "";
 };
-cv.onclick = (e) => { if (!base) return; const r = cv.getBoundingClientRect(); press(Math.round(((e.clientX - r.left) * base.width) / r.width), Math.round(((e.clientY - r.top) * base.height) / r.height)); };
+cv.onclick = (e) => { if (!base) return; const r = cv.getBoundingClientRect(); const x = Math.min(base.width - 1, Math.max(0, Math.round(((e.clientX - r.left) * base.width) / r.width))), y = Math.min(base.height - 1, Math.max(0, Math.round(((e.clientY - r.top) * base.height) / r.height))); if (!on || !toggle(x, y)) press(x, y); };
 all.onclick = () => { reset(); out.querySelector("h2").tabIndex = -1; out.querySelector("h2").focus({ preventScroll: true }); };
+
+// 켠 그림 아래에 띠를 붙여 보낸다. 화면의 점만 새로 그리므로 사진에 있던 위치 정보는 따라가지 않는다. 아무 데도 올리지 않는다.
+async function poster() {
+  const W = 1080, k = W / cv.width, H = Math.round(cv.height * k), c = document.createElement("canvas"), g = c.getContext("2d"), v = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const d = new Date(), name = mode === "practice" ? "연습용 벽" : picked ? grades.brands[picked].name : "한 문제만 켠 벽", own = "새벽";
+  const line = `켜진 홀드만 잡고 오르는 문제 · ${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일에 만든 그림`, note = "색으로 골라서 다른 문제의 홀드가 섞일 수 있어요.";
+  const f = (n, size) => `${n} ${size}px Pretendard, Early, sans-serif`; await Promise.all([document.fonts.load(f(700, 52), name + mark + own), document.fonts.load(f(400, 32), line + note)]).catch(() => {});
+  const put = (font, t, x, y, color = "#fff") => { g.font = font; g.fillStyle = color; g.fillText(t, x, y); };
+  c.width = W; c.height = H + 236; g.drawImage(cv, 0, 0, W, H); g.fillStyle = v("--ink"); g.fillRect(0, H, W, 236); g.textBaseline = "middle";
+  const p = taps[0].at; // 처음 누른 홀드에 동그라미. 카메라가 움직이는 동안 눌렀으면 자리를 모르니 그리지 않는다
+  if (p && seen.keep[(p.y >> 2) * seen.cw + (p.x >> 2)] === 2) for (const [w, color] of [[14, v("--ink")], [7, "#fff"]]) { g.lineWidth = w; g.strokeStyle = color; g.beginPath(); g.arc(p.x * k, p.y * k, 40, 0, 7); g.stroke(); }
+  put(f(700, 52), name, 48, H + 64);
+  if (mark) { // 고른 난이도 표시의 색. 고르지 않았으면 적지 않는다
+    const x = 48 + g.measureText(name).width + 28, w = g.measureText(mark).width + 40; g.fillStyle = "#fff"; g.fillRect(x - 4, H + 24, w + 8, 80); g.fillStyle = PAINT[mark]; g.fillRect(x, H + 28, w, 72);
+    put(f(700, 52), mark, x + 20, H + 65, ["흰색", "노랑", "주황", "회색"].includes(mark) ? v("--ink") : "#fff"); put(f(400, 32), "표시", x + w + 20, H + 66);
+  }
+  put(f(400, 32), line, 48, H + 138); put(f(400, 26), note, 48, H + 192); g.textAlign = "right"; put(f(700, 32), own, W - 48, H + 138);
+  const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.9)); if (!blob) throw new Error("그림을 만들지 못함");
+  return new File([blob], `새벽-${name.replace(/\s/g, "")}-${iso(d)}.jpg`, { type: "image/jpeg" });
+}
+send.onclick = async () => {
+  stop(); send.disabled = true; // 카메라가 켜져 있으면 보이는 장면에서 멈춘다
+  try {
+    const file = await poster();
+    if (navigator.canShare?.({ files: [file] })) try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    say("그림을 저장했어요", mark ? "내려받은 파일에서 볼 수 있어요." : "아래에서 난이도 표시의 색을 고르면 그 색도 함께 적혀요.");
+  } catch { say("그림을 만들지 못했어요", "다시 눌러 주세요."); }
+  finally { send.disabled = false; }
+};
 wide.oninput = () => taps.length && light();
 
 // 난이도 표시의 색을 고르면 내 수준과 견준다. 홀드 색으로는 난이도를 말하지 않는다.
@@ -130,6 +174,6 @@ function gym() {
   $("#find").innerHTML = c ? `${tape(c)} 표시가 붙은 시작 홀드를 찾으세요.` : "이 암장에는 내 색보다 쉬운 색만 있어요. 가장 어려운 표시부터 찾아보세요.";
   verdict(); if (mode === "practice") practice();
 }
-hereBox.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; here = b.dataset.v; store.set("here", here); gym(); };
+hereBox.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; here = picked = b.dataset.v; store.set("here", here); gym(); };
 if (!navigator.mediaDevices?.getUserMedia) cam.hidden = true;
 gym(); onMe(gym);

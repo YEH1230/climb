@@ -264,17 +264,19 @@ export function relight(first, was, now) {
 }
 // 고른 색만 남기고 나머지는 회색으로 가라앉힌다(data를 바로 고친다). 켜진 홀드 덩어리의 수와 켜진 넓이(area, 0~1)를 돌려준다.
 // 잡음에 속지 않게 점이 아니라 4x4 칸의 평균색으로 가른다.
-export function lightUp(data, w, h, on) {
+// out은 사람이 뺀 자리 { x, y }들이다. 그 자리가 든 덩어리는 끄고 cuts에 칸 번호로 돌려준다. keep은 칸마다 0 꺼짐, 2 켜짐, 3 사람이 뺌.
+export function lightUp(data, w, h, on, out = []) {
   const S = 4, cw = Math.ceil(w / S), ch = Math.ceil(h / S), avg = new Float32Array(cw * ch * 4), keep = new Uint8Array(cw * ch);
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { const c = ((y >> 2) * cw + (x >> 2)) * 4; avg[c] += data[i]; avg[c + 1] += data[i + 1]; avg[c + 2] += data[i + 2]; avg[c + 3]++; }
   for (let c = 0, i = 0; c < keep.length; c++, i += 4) { const n = avg[i + 3]; keep[c] = on[cell(avg[i] / n, avg[i + 1] / n, avg[i + 2] / n)]; }
-  const least = Math.max(6, keep.length / 2500), stack = []; let count = 0;
+  const least = Math.max(6, keep.length / 2500), stack = [], cuts = [], gone = new Set(out.map((p) => (p.y >> 2) * cw + (p.x >> 2))); let count = 0;
   for (let s = 0; s < keep.length; s++) if (keep[s] === 1) { // 이어진 칸을 한 덩어리로 묶고, 홀드로 보기에 작은 것은 끈다
     const blob = [s]; keep[s] = 2; stack.push(s);
     while (stack.length) { const c = stack.pop(), x = c % cw; for (const q of [x ? c - 1 : -1, x < cw - 1 ? c + 1 : -1, c - cw, c + cw]) if (keep[q] === 1) { keep[q] = 2; blob.push(q); stack.push(q); } }
-    if (blob.length < least) for (const c of blob) keep[c] = 0; else count++;
+    if (blob.length < least) for (const c of blob) keep[c] = 0;
+    else if (gone.size && blob.some((c) => gone.has(c))) { for (const c of blob) keep[c] = 3; cuts.push(blob); } else count++;
   }
-  const lit = (x, y) => (keep[Math.min(ch - 1, Math.max(0, y)) * cw + Math.min(cw - 1, Math.max(0, x))] ? 1 : 0);
+  const lit = (x, y) => (keep[Math.min(ch - 1, Math.max(0, y)) * cw + Math.min(cw - 1, Math.max(0, x))] === 2 ? 1 : 0);
   for (let y = 0, i = 0; y < h; y++) {
     const v = (y + 0.5) / S - 0.5, y0 = Math.floor(v), fy = v - y0;
     for (let x = 0; x < w; x++, i += 4) { // 칸 모서리가 각지지 않게 가장자리를 섞는다
@@ -283,5 +285,5 @@ export function lightUp(data, w, h, on) {
       data[i] = data[i] * m + g; data[i + 1] = data[i + 1] * m + g; data[i + 2] = data[i + 2] * m + g;
     }
   }
-  return { count, area: keep.reduce((n, v) => n + !!v, 0) / keep.length, keep, cw };
+  return { count, area: keep.reduce((n, v) => n + !!v, 0) / keep.length, keep, cw, cuts };
 }

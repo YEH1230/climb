@@ -71,6 +71,14 @@ test("한 문제만 켜기: 벽을 누르면 넓이로 알아채고, 홀드를 �
   assert.deepEqual(c.relight([200, 80, 80], [200, 180, 150], [[100, 90, 75]]), [100, 40, 40]); // 벽이 반으로 어두워지면 기준색도 같이
   assert.equal(c.relight([200, 80, 80], [200, 180, 150], [[90, 110, 190]]), null); // 다른 색 벽
 });
+test("한 문제만 켜기: 뺀 자리의 홀드만 꺼지고, 자리를 지우면 돌아온다", () => {
+  const img = wall({ light: LIGHTS.보통, base: WALLS.나무, seed: 3 }), h = img.holds.find((x) => x.name === "빨강"), p = { x: Math.round(h.x), y: Math.round(h.y) }, i = (p.y * img.w + p.x) * 4;
+  const on = c.picker([[...img.data.slice(i, i + 3)]], c.mainColors(img.data)), run = (out) => { const d = img.data.slice(); return { ...c.lightUp(d, img.w, img.h, on, out), d }; }, at = (p.y >> 2) * run().cw + (p.x >> 2);
+  const all = run(), cut = run([p]);
+  assert.equal(cut.count, all.count - 1); assert.equal(all.keep[at], 2); assert.equal(cut.keep[at], 3); assert.ok(cut.cuts.length === 1 && cut.cuts[0].includes(at));
+  assert.ok(Math.max(...cut.d.slice(i, i + 3)) - Math.min(...cut.d.slice(i, i + 3)) <= 1, "뺀 홀드는 회색");
+  assert.deepEqual(run([]).d, all.d); assert.equal(run([{ x: 0, y: 0 }]).count, all.count); // 꺼진 곳을 가리켜도 그대로
+});
 test("체감 보정은 더 쉬운 색으로 옮긴다", () => {
   assert.equal(c.convert(grades, "theclimb", "빨강", "seoulforest", 4).split.table, "남색");
 });
