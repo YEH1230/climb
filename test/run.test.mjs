@@ -139,13 +139,14 @@ test("GenRank.com이 답하지 않아도 화면은 먼저 열리고, 멈춘 뒤�
 test("새 주를 오래 받지 못하면 모든 화면이 며칠 전 자료인지 알린다", async (t) => {
   const d = tmp(t), out = path.join(d, "genrank.json"), good = read(path.join(root, "data/genrank.json"));
   const made = async (ago) => { // 마지막 주가 ago일 전이 되도록 옮긴다
-    const move = Date.now() - ago * 864e5 - Date.parse(good.week), day = (w) => new Date(Date.parse(w) + move).toISOString().slice(0, 10);
+    const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); // 앱처럼 한국 날짜로 센다
+    const move = Date.parse(today) - ago * 864e5 - Date.parse(good.week), day = (w) => new Date(Date.parse(w) + move).toISOString().slice(0, 10);
     fs.writeFileSync(out, JSON.stringify({ ...good, week: day(good.week), answers: good.answers.map((a) => ({ ...a, week: day(a.week) })) }));
     const r = await run(["scripts/build.mjs"], { DIST: path.join(d, "out"), GENRANK_OUT: out });
     assert.equal(r.code, 0, r.out);
     return ["index.html", "find/index.html"].map((f) => fs.readFileSync(path.join(d, "out", f), "utf8"));
   };
-  for (const h of await made(30)) assert.match(h, /<p data-late>새 주를 아직 받지 못해 (29|30)일 전 자료예요/);
+  for (const h of await made(30)) assert.match(h, /<p data-late>새 주를 아직 받지 못해 30일 전 자료예요/);
   for (const h of await made(3)) assert.match(h, /<p data-late hidden><\/p>/);
 });
 test("공개 주소를 넣어 만든 화면도 링크 검사를 통과하고, 끊긴 링크는 잡는다", async (t) => {
