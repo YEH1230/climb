@@ -22,7 +22,7 @@ function blank() {
   pick = mine ? { brand: me.brand, color: me.color } : { brand: members.at(-1)?.brand ?? me.brand, color: null };
   picker($("#pick"), pick, (v) => { pick = v; err.textContent = ""; });
 }
-const fitText = (f) => (f.match ?? f.start ? `${f.match ?? f.start}부터` : "풀 색 부족");
+const fitText = (f) => (f.match ?? f.start ? `${f.match ?? f.start} 문제부터` : "풀 색 부족");
 function draw() {
   const real = demo ? [] : members;
   $("#many").textContent = real.length ? `${real.length}명` : "";
@@ -35,11 +35,11 @@ function draw() {
   // 새 문제 나오는 날을 아는 곳은 최근일수록 앞으로 당긴다(하루에 2분꼴).
   const fresh = (g) => { const w = wallOf(g, when); return w ? Math.max(0, 7 - w.n) * 2 : g.every ? 4 / g.every.v : 0; }; // 요일을 모르면 주기만큼만
   top = ranked.sort((a, b) => a.score - fresh(a.gym) - (b.score - fresh(b.gym))).slice(0, 3);
-  out.innerHTML = `<h2>${demo ? "예시: 세 명이 같이 가기 좋은 곳" : "같이 가기 좋은 곳"}</h2><ol class="picks">${top.map((r, i) => `${gymRow(r.gym, { up: "../", rank: i + 1, wall: wallOf(r.gym, when), day: "그날", on: date.value, tags: [`가장 먼 사람 ${r.max}분`, ...(!wallOf(r.gym, when) && r.gym.every ? [`요일은 모르지만 ${cycle(r.gym.every.v)} 바뀐대요`] : [])], more: people(r, i) })}`).join("")}</ol>
+  out.innerHTML = `<h2>${demo ? "예시: 세 명이 같이 가기 좋은 곳" : "같이 가기 좋은 곳"}</h2><ul class="picks">${top.map((r, i) => `${gymRow(r.gym, { up: "../", many: true, wall: wallOf(r.gym, when), day: "그날", on: date.value, tags: [`가장 먼 사람 ${r.max}분`, ...(!wallOf(r.gym, when) && r.gym.every ? [`요일 모름, AI 답변 ${r.gym.every.n}개가 ${cycle(r.gym.every.v)} 바뀐대요`] : [])], more: people(r, i) })}`).join("")}</ul>
 ${demo ? `<p class="note">내 정보를 넣으면 예시는 사라져요.</p>` : `<button type="button" class="btn wide" id="share">이 모임 링크 복사하기</button><p class="note">받은 사람이 자기 정보를 넣으면 링크가 바뀌어요. 바뀐 링크를 다시 보내 주세요. 이름과 역은 링크 안에만 있고 서버로 가지 않아요.</p>`}
 <p class="note">시간은 정거장 2분, 환승 5분으로 셈한 대략이에요. ${unknown.length ? `색 자료가 부족한 ${unknown.map((u) => u.gym.name).join(", ")}은 뺐어요.` : ""}</p>`;
 }
-const people = (r, i) => `<ul class="people">${members.map((m, j) => { const f = r.fits[j]; return `<li><b>${esc(m.name)}</b><span class="meta">${r.minutes[j] ? `${r.minutes[j]}분` : "바로 근처"}</span><span>${f.match || f.start ? `${tape(f.match ?? f.start)}부터` : "풀 색 부족"}</span></li>`; }).join("")}</ul>${r.short.length ? `<p class="note">${esc(r.short.join(", "))}님은 몸풀기나 도전할 색이 적어요.</p>` : ""}<div class="acts"><button type="button" class="btn sub" data-copy="${i}">단톡방 글 복사</button><button type="button" class="btn sub" data-cal="${i}">달력에 넣기</button></div>`;
+const people = (r, i) => `<ul class="people">${members.map((m, j) => { const f = r.fits[j]; return `<li><b>${esc(m.name)}</b><span class="meta">${r.minutes[j] ? `${r.minutes[j]}분` : "바로 근처"}</span><span>${f.match || f.start ? `${tape(f.match ?? f.start)} 문제부터` : "풀 색 부족"}</span></li>`; }).join("")}</ul>${r.short.length ? `<p class="note">${esc(r.short.join(", "))}님은 몸풀기나 도전할 색이 적어요.</p>` : ""}<div class="acts"><button type="button" class="btn sub" data-copy="${i}">단톡방 글 복사</button><button type="button" class="btn sub" data-cal="${i}">달력에 넣기</button></div>`;
 
 form.onsubmit = (e) => {
   e.preventDefault();

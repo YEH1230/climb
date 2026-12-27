@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readGenrank, tellErrors } from "./io.mjs";
 import { convert, gradeKey, mid, setDays, cycleOf, dayNews, firstSaid, weigh } from "../src/core.js";
-import { esc, link, btn, tape, josa, DAY, dayText, chips, tapes, gymRow, cite, fold, hold, facts as factList, gymFacts, convTable, meBar, mapUrl, heard, cycle } from "../src/parts.js";
+import { esc, link, btn, tape, josa, DAY, dayText, chips, tapes, gymRow, cite, fold, hold, facts as factList, gymFacts, convTable, scene, swapCard, meBar, mapUrl, heard, cycle } from "../src/parts.js";
 tellErrors();
 const root = fileURLToPath(new URL("..", import.meta.url));
 const J = (f) => JSON.parse(fs.readFileSync(path.join(root, "data", f)));
@@ -122,15 +122,16 @@ const news = dayNews(facts, G.gyms, gen?.week).map(({ id, now, was }) => {
 // 앞선 주에는 없다가 이번 주에 처음 나온 말
 const KIND = { every: (f) => `문제가 ${cycle(f.v)} 바뀜`, pass: (f) => `일일권 ${won(f.v)}`, feel: (f) => `${f.v < 0 ? "쉬운" : "어려운"} 난이도`, ...Object.fromEntries(WANTS.filter((w) => w.slug).map((w) => [w.key, () => w.label])) };
 const fresh = firstSaid(facts, G.gyms, gen?.week).filter((f) => KIND[f.kind]).map((f) => [asCite(f), `${G.gyms.find((g) => g.id === f.gym).name}: ${KIND[f.kind](f)}`]);
+const first = [...plan].sort((a, b) => b.plan.answers - a.plan.answers)[0];
 page("index.html", {
   title: "새벽: 오늘 새 문제가 나온 서울 클라이밍장", desc: "오늘 가면 어느 암장에 새 문제가 있을까요? AI 답변에서 새 문제 나오는 요일을 모아 오늘 갈 암장과 내가 처음 풀 색을 알려 드려요.",
-  h1: "오늘 어느 암장에 갈까요?", lead: "새 문제가 나온 암장과 거기서 처음 풀 색을 알려 드려요.",
-  body: cols(`${me}<section class="card"><div class="days" id="days" role="group" aria-label="가는 날"></div></section>`,
+  h1: "오늘 어느 암장에 갈까요?", lead: "암장은 벽의 홀드를 자주 갈아 새 문제를 내요. 벽이 새로워진 곳과 먼저 풀 색을 알려 드려요.",
+  body: `<section class="scene" id="scene">${first ? scene(first, { up: "{up}", color: start(first), colors: grades.brands[first.key].colors.map((c) => c[0]) }) : ""}</section>${cols(`${me}<section class="card"><div class="days" id="days" role="group" aria-label="가는 날"></div></section>${closedAnswers ? links([["{up}ai/#closed", `AI 답변 ${closedAnswers}개가 문 닫은 지점을 아직 있다고 했어요`]]) : ""}`,
     `<section id="board" aria-live="polite"><h2>새 문제가 나오는 암장</h2><ul class="list">${plan.map((g) => gymRow(g, { color: start(g), tags: [`${dayText(g.days)}마다`] })).join("")}</ul></section>
 <section id="log" hidden></section>
 <section><h2>원하는 조건이 있나요?</h2><div class="chips">${WANTS.filter((w) => w.slug).map((w) => `<a class="chip" href="{up}find/${w.slug}/">${w.label}</a>`).join("")}</div></section>
 <section><h2>다른 방법으로 찾기</h2>${links([["{up}find/리드/", "로프 타는 리드벽"], ["{up}vs/", "두세 곳 비교하기"], ["{up}ai/", "AI 추천 확인하기"]])}</section>
-<section><h2>이 순서가 궁금하다면</h2><div class="folds">${fold("요일은 어디서 알았나요?", gen ? `<p>${link(qHref(setAsked[0]), "GenRank.com")}이 매주 AI에게 묻는 “문제 세팅 자주 바꾸는 볼더링장 추천해 줘”의 답변에서 찾았어요. ${weeks}주 동안 나온 답변 ${setAsked.length}개 가운데 ${setAnswered.length}개만 요일까지 말했어요. 말한 곳은 ${speakers} 확인된 일정이 아니니 가기 전에 암장 공지를 보세요.</p><p class="note">${week(gen.week)}까지</p>` : `<p>GenRank.com 답변을 아직 받지 못해 지점 안내로 확인한 곳만 보여 드려요.</p>`)}${gen ? fold("이번 주에 AI의 말이 달라진 곳", (news.join("") || `<p>요일 이야기는 지난주와 같아요.</p>`) + (fresh.length ? `<p><b>이번 주에 처음 나온 말</b></p>${cites(fresh)}` : "") + `<p class="note">GenRank.com은 일요일마다 새로 물어봐요. 다음 주에 다시 확인해 보세요.</p>`) : ""}${fold("요일별로 모아 보기", dayLinks())}${fold("찾는 암장이 목록에 없어요", `<p>${gyms.length - plan.length}곳은 새 문제가 나오는 요일을 아직 몰라요. ${link("{up}find/", "암장 찾기")}에서 암장을 열고 새 문제가 나온 날을 적으면 이 목록에도 나와요.</p>`)}</div></section>`), script: "home.js" });
+<section><h2>이 순서가 궁금하다면</h2><div class="folds">${fold("요일은 어디서 알았나요?", gen ? `<p>${link(qHref(setAsked[0]), "GenRank.com")}이 매주 AI에게 묻는 “문제 세팅 자주 바꾸는 볼더링장 추천해 줘”의 답변에서 찾았어요. ${weeks}주 동안 나온 답변 ${setAsked.length}개 가운데 ${setAnswered.length}개만 요일까지 말했어요. 말한 곳은 ${speakers} 확인된 일정이 아니니 가기 전에 암장 공지를 보세요.</p><p class="note">${week(gen.week)}까지</p>` : `<p>GenRank.com 답변을 아직 받지 못해 지점 안내로 확인한 곳만 보여 드려요.</p>`)}${gen ? fold("이번 주에 AI의 말이 달라진 곳", (news.join("") || `<p>요일 이야기는 지난주와 같아요.</p>`) + (fresh.length ? `<p><b>이번 주에 처음 나온 말</b></p>${cites(fresh)}` : "") + `<p class="note">GenRank.com은 일요일마다 새로 물어봐요. 다음 주에 다시 확인해 보세요.</p>`) : ""}${fold("요일별로 모아 보기", dayLinks())}${fold("찾는 암장이 목록에 없어요", `<p>${gyms.length - plan.length}곳은 새 문제가 나오는 요일을 아직 몰라요. ${link("{up}find/", "암장 찾기")}에서 암장을 열고 새 문제가 나온 날을 적으면 이 목록에도 나와요.</p>`)}</div></section>`)}`, script: "home.js" });
 for (const [d, l] of dayPages) page(`day/${DAY[d]}/index.html`, { title: `${DAY[d]}요일에 새 문제가 나오는 서울 암장 ${l.length}곳 | 새벽`, desc: `${known(l)}. AI 답변이 말한 ${DAY[d]}요일 세팅과 그 근거를 모았어요.`,
   back: ["", "오늘"], h1: `${DAY[d]}요일에 새 문제가 나오는 암장`, lead: "AI 답변이 말한 요일이에요. 가기 전에 암장 공지를 확인하세요.",
   body: cols(`${me}<section class="card"><div class="field"><b>다른 요일 보기</b>${dayLinks(d)}</div>${btn("{up}", "오늘 갈 암장 보기", "btn sub wide")}</section>`, `<section><ul class="list">${l.map((g) => gymRow(g, { up: "{up}", color: start(g), more: fold("왜 이 요일인가요?", dayCite(g)) })).join("")}</ul></section>`), script: "list.js" });
@@ -172,7 +173,7 @@ page("vs/index.html", { title: "서울 클라이밍장 비교하기 | 새벽", d
 page("ai/index.html", { title: "AI가 추천한 암장, 가도 될까? | 새벽", desc: "AI가 추천한 암장 답변을 붙여 넣으면 문 닫은 지점을 걸러 내고 내가 풀 색을 알려 드려요.",
   h1: "AI가 추천한 암장, 가도 될까요?", lead: "챗봇 답변을 붙여 넣으면 문 닫은 지점을 걸러 내고, 갈 만한 곳에는 풀 색을 붙여 드려요.", tabs: "find",
   body: cols(`${me}<form id="chk" class="card"><label class="field"><b>챗봇 답변</b><textarea id="paste" rows="6" placeholder="예: 홍대 근처라면 더클라임 연남점과 더클라임 B 홍대점을 추천해요. 서울숲클라이밍 종로점은 매주 화요일에 새 문제를 세팅해요."></textarea></label><button class="btn wide">확인하기</button></form>`,
-    `<section id="found" class="wait" aria-live="polite"></section><section><h2>${closedAnswers ? `AI 답변 ${closedAnswers}개가 문 닫은 지점을 아직 있다고 했어요` : "문 닫은 지점"}</h2><p class="note">${gen ? `${weeks}주 동안 나온 답변 ${gen.answers.length}개에서, 문을 닫은 뒤에도 아직 있는 것처럼 말한 답변만 셌어요.` : "GenRank.com 답변을 아직 받지 못해 공식 안내만 보여 드려요."}</p><div class="folds">${closedHits.map((c) => fold(`${c.name}, ${c.date.replaceAll("-", ".")} 폐점`, `<p>${c.hits.length ? `그 뒤로 ${said(count(c.hits))}가 이 지점을 말했어요. ` : ""}${link(G.closedSource, "공식 안내 보기")}</p>${c.hits.length ? cite(asCite(c.hits[0]), "가장 최근 답변") : ""}`)).join("")}</div></section>`), script: "ai.js" });
+    `<section id="found" class="wait" aria-live="polite"></section><section id="closed"><h2>${closedAnswers ? `AI 답변 ${closedAnswers}개가 문 닫은 지점을 아직 있다고 했어요` : "문 닫은 지점"}</h2><p class="note">${gen ? `${weeks}주 동안 나온 답변 ${gen.answers.length}개에서, 문을 닫은 뒤에도 아직 있는 것처럼 말한 답변만 셌어요.` : "GenRank.com 답변을 아직 받지 못해 공식 안내만 보여 드려요."}</p><div class="folds">${closedHits.map((c) => fold(`${c.name}, ${c.date.replaceAll("-", ".")} 폐점`, `<p>${c.hits.length ? `그 뒤로 ${said(count(c.hits))}가 이 지점을 말했어요. ` : ""}${link(G.closedSource, "공식 안내 보기")}</p>${c.hits.length ? cite(asCite(c.hits[0]), "가장 최근 답변") : ""}`)).join("")}</div></section>`), script: "ai.js" });
 
 // 색 비교
 const ROWS = 32;
@@ -181,16 +182,17 @@ const wall = `<div class="wall card" style="--rows:${ROWS}"><div class="axis">${
   `<div class="col"><b>${{ seoulforest: "서울숲<br>클라이밍", park: "클라이밍<br>파크", parkjongno: "파크<br>종로점" }[k] ?? b.name}</b><div class="strip">${b.colors.map(([c, a, z]) =>
     `<a href="{up}color/${k}-${encodeURIComponent(c)}/" class="block${z === a ? " thin" : ""}" data-c="${c}" data-b="${k}" aria-label="${b.name} ${c}" style="--a:${a};--n:${z - a + 1}">${c}</a>`).join("")}</div></div>`).join("")}<div class="band" hidden></div>${climber}</div>`;
 const convRows = (k, c) => graded.filter(([t]) => t !== k).map(([t, b]) => [b.name, convert(grades, k, c, t)]);
+const swapOf = (k, c) => { const [t, b] = graded.find(([x]) => x !== k); return swapCard(grades.brands[k].name, c, b.name, convert(grades, k, c, t)); };
 const noData = Object.values(grades.brands).filter((b) => !b.colors.length).map((b) => `<p><b>${b.name}</b>: ${link(b.hintUrl, b.hint)}</p>`).join("");
 page("color/index.html", {
   title: "더클라임 파랑은 서울숲에서 무슨 색? 암장 색 비교표 | 새벽", desc: "서울 클라이밍장의 난이도 색을 같은 높이에 맞춰 보여 드려요. 평소 푸는 색을 누르면 다른 암장에서 처음 풀 색이 나와요.",
   h1: "처음 가는 암장, 무슨 색부터 풀까요?", lead: "평소 푸는 색을 누르세요. 같은 높이면 비슷한 난이도예요.", tabs: "color",
-  body: cols(wall, `<section aria-live="polite" id="result"><h2>더클라임 ${tape("파랑")}을 푼다면</h2>${convTable(convRows("theclimb", "파랑"))}</section><section><h2>표와 느낌이 달랐나요?</h2><div class="card"><div class="field"><b>다녀온 암장</b><div id="felt-gym">${chips(graded.map(([k, b]) => [k, b.name]), "seoulforest", "다녀온 암장")}</div></div><div id="felt" class="group"></div></div></section><div class="folds">${fold("손상원과 담장은 왜 없나요?", `<p>색 순서 자료가 아직 부족해요. 찾은 것은 후기 하나씩이에요.</p>${noData}`)}</div>`, "even"), script: "color.js" });
+  body: cols(wall, `<section><h2>친구에게 알려 줄 색</h2><div class="card" id="swap">${swapOf("theclimb", "파랑")}</div></section><section aria-live="polite" id="result"><h2>더클라임 ${tape("파랑")}을 푼다면</h2>${convTable(convRows("theclimb", "파랑"))}</section><section><h2>표와 느낌이 달랐나요?</h2><div class="card"><div class="field"><b>다녀온 암장</b><div id="felt-gym">${chips(graded.map(([k, b]) => [k, b.name]), "seoulforest", "다녀온 암장")}</div></div><div id="felt" class="group"></div></div></section><div class="folds">${fold("손상원과 담장은 왜 없나요?", `<p>색 순서 자료가 아직 부족해요. 찾은 것은 후기 하나씩이에요.</p>${noData}`)}</div>`, "even"), script: "color.js" });
 for (const [k, b] of graded) for (const col of b.colors) {
   const c = col[0], v = grades.axis.reduce((x, y) => Math.abs(y[1] - mid(col)) < Math.abs(x[1] - mid(col)) ? y : x)[0];
   page(`color/${k}-${c}/index.html`, { title: `${b.name} ${c}${josa(c, "은", "는")} 다른 암장에서 무슨 색?`, desc: `${b.name} ${c}(대략 ${v})을 푸는 사람이 서울숲, 피커스, 클라이밍파크 등에서 처음 풀어 볼 색이에요.`,
     back: ["color/", "색 비교표"], h1: `${b.name} ${tape(c)}`, lead: `비교표에서 대략 ${v} 근처예요.${b.caveat ? ` ${b.caveat}` : ""}`,
-    body: cols(`<section class="card"><div class="field"><b>${b.name}의 다른 색</b><div class="tapes">${[...b.colors].reverse().map(([x]) => `<a href="{up}color/${k}-${encodeURIComponent(x)}/"${x === c ? ' aria-current="page"' : ""}>${tape(x)}</a>`).join("")}</div></div>${btn("{up}color/", "색 비교표 보기", "btn sub wide")}</section>`, `<section><h2>다른 암장에서는 이 색부터</h2>${convTable(convRows(k, c))}</section>`) });
+    body: cols(`<section class="card" id="swap" data-b="${k}" data-c="${c}">${swapOf(k, c)}</section>`, `<section class="card"><div class="field"><b>${b.name}의 다른 색</b><div class="tapes">${[...b.colors].reverse().map(([x]) => `<a href="{up}color/${k}-${encodeURIComponent(x)}/"${x === c ? ' aria-current="page"' : ""}>${tape(x)}</a>`).join("")}</div></div>${btn("{up}color/", "색 비교표 보기", "btn sub wide")}</section><section><h2>다른 암장에서는 이 색부터</h2>${convTable(convRows(k, c))}</section>`), script: "shade.js" });
 }
 page("photo/index.html", { title: "벽 사진으로 보기: 이 색, 내가 풀 수 있을까? | 새벽", desc: "암장 벽 사진을 올리고 문제 색을 누르면 내 수준에서 몇 단계 위인지 알려 드려요.",
   h1: "이 색, 내가 풀 수 있을까요?", lead: "벽 사진을 올리고 홀드를 누르세요. 사진은 이 기기 밖으로 나가지 않아요.", tabs: "color",
@@ -229,7 +231,7 @@ for (const g of gyms) {
 }
 
 fs.writeFileSync(path.join(dist, "data.js"), `export const { grades, gyms, subway, closed, wants } = ${JSON.stringify({ grades: { brands: grades.brands }, gyms, subway, closed: G.closed, wants: WANTS.map(({ key, label }) => ({ key, label })) }).replace(/</g, "\\u003c")};\n`);
-for (const f of ["core.js", "answers.js", "parts.js", "ui.js", "home.js", "color.js", "find.js", "list.js", "photo.js", "ai.js", "crew.js", "gym.js", "vs.js", "lead.js", "style.css"]) fs.copyFileSync(path.join(root, "src", f), path.join(dist, f));
+for (const f of ["core.js", "answers.js", "parts.js", "ui.js", "home.js", "color.js", "swap.js", "shade.js", "find.js", "list.js", "photo.js", "ai.js", "crew.js", "gym.js", "vs.js", "lead.js", "style.css"]) fs.copyFileSync(path.join(root, "src", f), path.join(dist, f));
 fs.cpSync(path.join(root, "src/font"), path.join(dist, "font"), { recursive: true });
 if (fs.existsSync(path.join(root, "src/og.png"))) fs.copyFileSync(path.join(root, "src/og.png"), path.join(dist, "og.png"));
 if (fs.existsSync(path.join(root, "src/og"))) fs.cpSync(path.join(root, "src/og"), path.join(dist, "og"), { recursive: true });

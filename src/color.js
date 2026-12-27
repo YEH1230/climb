@@ -1,5 +1,6 @@
 import { $, me, onMe, setMe, graded, toBrand, feltOf, feltBox } from "./ui.js";
 import { grades } from "./data.js";
+import { swapBox } from "./swap.js";
 import { convTable, josa, tape } from "./parts.js";
 const wall = $(".wall"), band = $(".band"), man = $(".climber"), out = $("#result");
 let felt = "seoulforest";
@@ -15,6 +16,8 @@ function draw() {
   const w = wall.getBoundingClientRect(), r = wall.querySelector(".me-here").getBoundingClientRect();
   man.style.transform = `translate(${r.right - w.left - 30}px, ${r.top - w.top + r.height / 2 - 24}px)`;
   man.dataset.c = me.color;
+  const box = $("#swap"), before = box.querySelector("[aria-pressed=true]")?.dataset.v; // 고른 암장은 색을 바꿔도 그대로
+  swapBox(box, { brand: me.brand, color: me.color }, new URL("../", location.href), before);
   out.innerHTML = `<h2>${from.name} ${tape(me.color)}${josa(me.color, "을", "를")} 푼다면</h2>${convTable(graded.filter(([k]) => k !== me.brand).map(([k, b]) => [b.name, res[k], feltOf(k) || feltOf(me.brand)]))}`;
 }
 wall.onclick = (e) => { const h = e.target.closest(".block"); if (!h || e.metaKey || e.ctrlKey) return; e.preventDefault(); setMe({ brand: h.dataset.b, color: h.dataset.c }); };

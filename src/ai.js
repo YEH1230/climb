@@ -19,7 +19,7 @@ function check() {
   for (const b of r.brands) {
     const list = gyms.filter((g) => b.gyms.includes(g.id)), name = grades.brands[b.id].name, color = startColor(b.id);
     if (!list.length && r.closed.some((x) => closed.find((c) => c.id === x.id).brand === b.id)) continue;
-    if (!list.length) items.push(`<li class="gym plain"><p><b>${name}</b> 어느 지점인지 답변에 없어요.${color ? ` ${tape(color)}부터 풀면 돼요.` : ""}</p></li>`);
+    if (!list.length) items.push(`<li class="gym plain"><p><b>${name}</b> 어느 지점인지 답변에 없어요.${color ? ` ${tape(color)} 문제부터 풀면 돼요.` : ""}</p></li>`);
     open += list.length;
     items.push(...list.map((g) => gymRow(g, { up: "../", color: startColor(g.key), wall: wallOf(g), min: min(g), more: compare(g, r.facts) })));
   }

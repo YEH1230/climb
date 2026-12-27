@@ -114,8 +114,13 @@ export const goDay = () => { const s = location.hash.slice(1), d = /^\d{4}-\d\d-
 export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export function addCalendar(g, day, color) {
   const next = new Date(`${day}T12:00`), f = (s) => s.replaceAll("-", ""); next.setDate(next.getDate() + 1);
-  const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//saebyeok//KO", "BEGIN:VEVENT", `UID:${f(day)}-${g.id}@saebyeok`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`, `DTSTART;VALUE=DATE:${f(day)}`, `DTEND;VALUE=DATE:${f(iso(next))}`, `SUMMARY:${g.name}${color ? ` ${color}부터` : " 클라이밍"}`, `LOCATION:${(g.addr || g.name).replace(/,/g, "\\,")}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//saebyeok//KO", "BEGIN:VEVENT", `UID:${f(day)}-${g.id}@saebyeok`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`, `DTSTART;VALUE=DATE:${f(day)}`, `DTEND;VALUE=DATE:${f(iso(next))}`, `SUMMARY:${g.name}${color ? ` ${color} 문제부터` : " 클라이밍"}`, `LOCATION:${(g.addr || g.name).replace(/,/g, "\\,")}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([body], { type: "text/calendar" })); a.download = "climbing.ics"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+// 휴대폰의 공유 창을 열고, 없으면 복사한다. 창을 그냥 닫은 것은 실패가 아니다.
+export async function share(b, text, url) {
+  if (navigator.share) try { return await navigator.share({ text, url }); } catch (e) { if (e.name === "AbortError") return; }
+  return copy(b, `${text}\n${url}`);
 }
 export async function copy(b, text) { const was = b.textContent; try { await navigator.clipboard.writeText(text); b.textContent = "복사했어요"; setTimeout(() => (b.textContent = was), 2000); } catch { prompt("길게 눌러 복사하세요", text); } }
 
