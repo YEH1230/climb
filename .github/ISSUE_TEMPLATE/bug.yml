@@ -1,0 +1,15 @@
+name: 오류 알리기
+description: 화면이 안 열리거나 다르게 움직여요
+labels: [오류]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: "무엇을 했고, 무슨 일이 생겼나요?", description: "화면이나 터미널에 나온 글이 있으면 붙여 주세요. API 키는 빼 주세요." }
+    validations: { required: true }
+  - type: input
+    id: page
+    attributes: { label: 화면 주소, placeholder: /find/초보/ }
+  - type: input
+    id: device
+    attributes: { label: 기기와 브라우저, placeholder: "아이폰 15, 사파리" }
+    validations: { required: true }

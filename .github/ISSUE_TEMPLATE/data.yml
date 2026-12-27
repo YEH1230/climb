@@ -1,0 +1,20 @@
+name: 자료 고치기
+description: 세팅 요일, 폐점, 난이도 색, 요금이 실제와 달라요
+labels: [자료]
+body:
+  - type: input
+    id: gym
+    attributes: { label: "어느 암장인가요?", placeholder: 더클라임 마곡점 }
+    validations: { required: true }
+  - type: textarea
+    id: change
+    attributes: { label: "앱에는 어떻게 나오고, 실제로는 어떤가요?" }
+    validations: { required: true }
+  - type: input
+    id: source
+    attributes: { label: 출처, description: "암장 공지처럼 누구나 볼 수 있는 주소를 적어 주세요. 직접 보고 왔다면 그렇게 적어 주세요." }
+    validations: { required: true }
+  - type: input
+    id: checked
+    attributes: { label: 확인한 날짜, placeholder: "2027-01-02" }
+    validations: { required: true }
