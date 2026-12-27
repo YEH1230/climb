@@ -180,8 +180,21 @@ export function readLead(text, places) {
     if (!at.length) continue;
     const block = at.flatMap((i) => { let z = i + 1; while (z < lines.length && z < i + 5 && !lines[z][0]) z++; return lines.slice(i, z).map(([, l]) => l); });
     const say = block.find((l) => /리드/.test(l) && l.length > 24 && !/\|/.test(l)) ?? block.find((l) => /리드/.test(l) && l.length > 14);
-    const inside = block.filter((l) => !/실외|외벽|야외/.test(l)).join(" ");
-    out.push({ id: p.id, m: [...new Set([...inside.replace(/폭\s?\d+\s?m/g, "").replace(/(\d{1,2})\s?[~–-]\s?(?=\d{1,2}\s?m)/g, "$1m ").matchAll(/(\d{1,2})\s?m(?![a-z])/gi)].map((m) => Number(m[1])).filter((n) => n >= 8 && n <= 20))], alone: /오토\s?빌레이/.test(inside), h: block.join(" ").match(/[월화수목금토]\s?[~–-]\s?[금토일]\s?\d{1,2}:\d\d\s?[~–-]\s?\d{1,2}:\d\d/)?.[0].replace(/\s/g, "").replace(/[–-]/g, "~") ?? "", quote: say ? quote(say, say.search(/리드/)).replace(/^[^가-힣A-Za-z“"(]+/, "").replace(/^(?:특징|시설|장점|추천 이유)\s?:\s*/, "") : "" });
+    const inside = block.flatMap((l) => l.split(/(?<=[.!?])\s+/)).filter((l) => !/실외|외벽|야외/.test(l)).join(" ");
+    const high = inside.split(/(?<=[.!?])\s+/).filter((l) => places.filter((o) => new RegExp(o.text).test(l)).length < 2).join(" "); // 여러 시설을 한 문장에 묶어 말한 높이는 어느 시설 것인지 알 수 없어 읽지 않는다
+    const stop = p.stop && block.join(" ").match(/(?:^|[\s,(])([가-힣]{2,6})역(?=[\s),]|$)/)?.[1]; // 내리는 역을 확인해 둔 시설만
+    out.push({ id: p.id, m: [...new Set([...high.replace(/폭\s?\d+\s?m/g, "").replace(/(\d{1,2})\s?[~–-]\s?(?=\d{1,2}\s?m)/g, "$1m ").matchAll(/(\d{1,2})\s?m(?![a-z])/gi)].map((m) => Number(m[1])).filter((n) => n >= 8 && n <= 20))], alone: /오토\s?빌레이/.test(inside), h: block.join(" ").match(/[월화수목금토]\s?[~–-]\s?[금토일]\s?\d{1,2}:\d\d\s?[~–-]\s?\d{1,2}:\d\d/)?.[0].replace(/\s/g, "").replace(/[–-]/g, "~") ?? "", quote: say ? quote(say, say.search(/리드/)).replace(/^[^가-힣A-Za-z“"(]+/, "").replace(/^(?:특징|시설|장점|추천 이유)\s?:\s*/, "") : "", ...(stop && { stop }) });
   }
   return out;
+}
+
+// 리드 시설을 두고 AI가 한 말을 시설 안내의 값과 맞댄다. 잘 바뀌지 않는 실내벽 높이(meters)와 내리는 역(stop)만 보고, 안내에 그 값이 있는 시설만 센다.
+// said 값을 말한 답변(분모), right 안내와 같은 답변, wrong 다른 답변, mixed 맞는 값과 틀린 값을 함께 말해 뺀 답변, ais 다르게 말한 AI들, last 다르게 말한 답변 하나(그 값이 인용에 보이는 것 가운데 최근)
+export function leadNews(lead, places) {
+  const row = (p, kind, truth, of) => {
+    const l = lead.filter((x) => x.id === p.id).map((x) => ({ x, v: of(x) })).filter((y) => y.v.length), is = (y) => (!y.v.includes(truth) ? "wrong" : y.v.some((v) => v !== truth && (kind === "stop" || v > truth)) ? "mixed" : "right");
+    const wrong = l.filter((y) => is(y) === "wrong").sort((a, b) => b.x.week.localeCompare(a.x.week)), n = (k) => l.filter((y) => is(y) === k).length;
+    return l.length ? [{ id: p.id, kind, truth, said: l.length, right: n("right"), wrong: wrong.length, mixed: n("mixed"), values: [...new Set(wrong.flatMap((y) => y.v))], ais: [...new Set(wrong.map((y) => y.x.ai))], last: (wrong.find((y) => y.v.some((v) => y.x.quote.includes(kind === "stop" ? `${v}역` : `${v}m`))) ?? wrong[0])?.x ?? null }] : [];
+  };
+  return places.flatMap((p) => [...(p.meters ? row(p, "height", p.meters, (x) => x.m) : []), ...(p.stop ? row(p, "stop", p.stop, (x) => (x.stop ? [x.stop] : [])) : [])]);
 }

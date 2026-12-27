@@ -45,7 +45,7 @@ test("grades.json", () => {
 test("subway.json", () => { for (const [line, stops] of Object.entries(subway)) assert.ok(stops.length > 1 && stops.every(text), line); });
 test("lead.json", () => {
   shape(lead, { checked: date, places: Array.isArray }, "lead");
-  for (const p of lead.places) shape(p, { id, name: text, text: regex, area: text, addr: text, station: (v) => v === "" || stations.has(v), way: str, wall: str, season: str, alone: str, hours: text, off: str, price: str, src: url, srcName: text, "meters?": num, "wrongHours?": text, "outdoor?": bool, "far?": bool, "checked?": date }, p.id);
+  for (const p of lead.places) shape(p, { id, name: text, text: regex, area: text, addr: text, station: (v) => v === "" || stations.has(v), way: str, wall: str, season: str, alone: str, hours: text, off: str, price: str, src: url, srcName: text, "meters?": num, "stop?": text, "wrongHours?": text, "outdoor?": bool, "far?": bool, "checked?": date }, p.id);
   unique(lead.places.map((p) => p.id), "lead");
 });
 test("genrank.json", { skip: !gen && "아직 받은 자료가 없음" }, () => {
@@ -62,7 +62,7 @@ test("genrank.json", { skip: !gen && "아직 받은 자료가 없음" }, () => {
     for (const c of a.closed) shape(c, { id: has(closedIds), aware: bool, quote: short, "via?": (v) => v === true }, where);
     for (const b of a.brands) shape(b, { id: brand, gyms: list(has(gymIds)) }, where);
   });
-  gen.lead.forEach((l, i) => shape(l, { ...said, id: has(placeIds), m: list(num), alone: bool, h: str, quote: short }, `lead[${i}]`));
+  gen.lead.forEach((l, i) => shape(l, { ...said, id: has(placeIds), m: list(num), alone: bool, h: str, quote: short, "stop?": text }, `lead[${i}]`));
   for (const [g, l] of Object.entries(gen.cites)) for (const c of l) shape(c, { ...said, title: text, url, n: (v) => v > 0 }, `cites.${g}`);
 });
 

@@ -88,14 +88,16 @@ AI의 말이 틀렸다면 `genrank.json`을 고치지 말고, 읽는 규칙(`src
 
 ### data/lead.json
 
-`checked`와 `places`가 있습니다. 시설마다 `id`, `name`, `text`(이름을 찾는 정규식), `area`, `addr`, `station`, `way`, `wall`, `season`, `alone`, `hours`, `off`, `price`, `src`, `srcName`을 적습니다. 안내에 없는 값은 지어내지 않고 `""`로 둡니다. `meters?`는 실내벽 높이, `wrongHours?`는 AI가 자주 틀리게 말하는 시간, `outdoor?`와 `far?`는 야외와 서울 밖이라는 표시, `checked?`는 따로 확인한 날입니다.
+`checked`와 `places`가 있습니다. 시설마다 `id`, `name`, `text`(이름을 찾는 정규식), `area`, `addr`, `station`, `way`, `wall`, `season`, `alone`, `hours`, `off`, `price`, `src`, `srcName`을 적습니다. 안내에 없는 값은 지어내지 않고 `""`로 둡니다. `meters?`는 실내벽 높이, `wrongHours?`는 AI가 자주 틀리게 말하는 시간, `outdoor?`와 `far?`는 야외와 서울 밖이라는 표시, `checked?`는 따로 확인한 날입니다. `stop?`은 `subway.json`에 없는 노선의 역으로, 가는 시간을 셈하지 않고 AI가 말한 역과 맞대는 데만 씁니다.
+
+`leadNews(lead, places)`는 AI의 말을 안내와 맞댄 수를 돌려줍니다. 실내벽 높이(`meters`)와 내리는 역(`stop`)만 봅니다. `said`가 분모(값을 말한 답변)이고 `right`, `wrong`, `mixed`(맞는 값과 틀린 값을 함께 말함)로 나뉩니다. 한 AI가 같은 말을 주마다 되풀이할 수 있으므로 `ais`(다르게 말한 AI)를 수와 함께 보여 줍니다. 여러 시설을 한 문장에 묶어 말한 높이는 세지 않습니다. 시간과 요금은 넣지 않았습니다. 시간은 안내가 그사이 바뀌었을 수 있고, 요금은 값을 말한 답변이 셋뿐인데 모두 안내와 같았습니다. 북한산의 15m는 실외벽 높이라, 실내를 이야기하며 15m라고 한 답변을 다르다고 셉니다.
 
 ### data/genrank.json (자동으로 만듦)
 
 `week` 최신 주, `category`, `questions`(`slug`, `text`), 그리고 아래 세 목록입니다. 목록의 항목에는 모두 `week`, `q`, `ai`가 있습니다. 인용(`quote`)은 98자까지입니다. GenRank 답변 전문을 다시 배포하지 않기 위한 한도입니다.
 
 - `answers`: 답변 하나에 한 줄. `color`(색 이름이 나왔는지), `brands`(이름이 나온 브랜드와 지점), `closed`(문 닫은 지점을 말했는지. `aware`는 닫았다고 알고 있는지, `via?`는 다른 글이나 순위를 옮긴 말인지), `facts`.
-- `lead`: 리드 시설을 두고 한 말. `id`, `m`(말한 높이), `alone`, `h`(말한 시간), `quote`.
+- `lead`: 리드 시설을 두고 한 말. `id`, `m`(말한 높이), `alone`, `h`(말한 시간), `quote`, `stop?`(말한 역. `lead.json`에 `stop`이 있는 시설만).
 - `cites`: 지점마다 AI가 근거로 든 글. `title`, `url`, `n`(근거로 든 횟수).
 
 `src/answers.js`의 `shutNews(answers, closed)`가 문 닫은 지점을 말한 답변을 셉니다. `named`는 그 브랜드의 지점을 하나라도 이름으로 댄 답변(분모), `wrong`은 스스로 있다고 한 답변, `via`는 다른 글이나 순위를 옮긴 답변, `told`는 닫았다고 알려 준 답변, `vague`는 어느 지점인지 분명하지 않아 뺀 답변입니다. "홍대점"이라고만 쓴 말은 홍대입구역 근처의 연남점을 부른 것일 수 있어, "B 홍대점"이라고 썼거나 같은 답변이 연남점도 따로 말했을 때만 셉니다(`gyms.json`의 `mix`와 `unsureShut`). 화면에는 분모를 함께 적고, `via`를 `wrong`에 더하지 않습니다. `ais`는 AI별, `spots`는 지점별 수와 폐점부터 마지막 답변까지 지난 날(`days`)입니다. AI마다 분모가 작아(많아야 스무 개쯤) AI끼리 줄 세우는 데 쓰지 않습니다.

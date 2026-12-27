@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { readAnswer, spell, shutNews } from "../src/answers.js";
+import { readAnswer, spell, shutNews, readLead, leadNews } from "../src/answers.js";
 const G = JSON.parse(fs.readFileSync(new URL("../data/gyms.json", import.meta.url)));
 const read = (t) => readAnswer(t, G);
 const days = (t) => read(t).facts.filter((f) => f.kind === "day");
@@ -136,4 +136,17 @@ test("홍대점이라고만 쓴 답변은 세지 않고 뺀 수를 돌려준다"
   const n = shutNews(["더클라임 (양재점, 홍대점, 신림점 등)", "더클라임 (양재점, 홍대점, 연남점 등)", "더클라임 B 홍대점을 추천해요.", "더클라임 (홍대점, 신사점 등)"].map((t) => ({ ai: "가", week: "2026-12-20", q: "q", ...read(t) })), G.closed);
   assert.deepEqual([n.named, n.wrong, n.vague], [4, 3, 1]);
   assert.deepEqual(n.spots.map((s) => [s.id, s.n]), [["theclimb-hongdae-b", 2], ["theclimb-sinsa", 1], ["theclimb-snu", 0]]);
+});
+test("리드 시설의 실내벽 높이와 내리는 역을 안내와 맞댄다", () => {
+  const { places } = JSON.parse(fs.readFileSync(new URL("../data/lead.json", import.meta.url)));
+  const lead = [
+    ["가", "2026-12-20", "- 북한산 국제 클라이밍 센터: 실내에 15m 높이의 리드벽이 있습니다."],
+    ["가", "2026-12-13", "- 북한산 국제 클라이밍 센터: 실내에 높이 12m, 폭 18m의 리드벽이 있습니다. 외벽은 15m입니다."],
+    ["나", "2026-12-13", "- 북한산 국제 클라이밍 센터: 실내에서 약 12m~15m 높이의 리드를 탑니다."],
+    ["나", "2026-12-20", "- 북한산클라이밍센터와 디스커버리 클라임스퀘어 ICN은 높이 15m급 리드벽을 갖췄습니다."],
+    ["다", "2026-12-20", "- 디스커버리 클라임스퀘어 ICN (인천 서구, 마두역): 리드와 볼더링을 갖춘 대형 암장입니다."],
+    ["나", "2026-12-06", "- 디스커버리 클라임스퀘어 ICN\n  - 위치: 인천 서구 완정로 70 (인천지하철 2호선 마전역 1번 출구 앞)"],
+  ].flatMap(([ai, week, t]) => readLead(t, places).map((x) => ({ ai, week, q: "q", ...x })));
+  const n = leadNews(lead, places).map((r) => [r.id, r.kind, r.said, r.right, r.wrong, r.mixed, r.values, r.ais, r.last?.week]);
+  assert.deepEqual(n, [["bukhansan", "height", 3, 1, 1, 1, [15], ["가"], "2026-12-20"], ["icn", "stop", 2, 1, 1, 0, ["마두"], ["다"], "2026-12-20"]]);
 });
