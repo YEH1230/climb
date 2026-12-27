@@ -29,3 +29,11 @@ test("디자인 규칙: 글자 크기는 정한 이름으로만, 색은 정한 �
   assert.deepEqual([...new Set(sizes)].sort(), [".6875rem", ".75rem"], "비교표의 눈금과 얇은 칸만 예외");
   for (const f of fs.readdirSync(new URL("../src/", import.meta.url)).filter((x) => x.endsWith(".js") && x !== "photo.js")) assert.ok(!/style="[^"]*(color|font|margin|padding)/.test(read(f)), `${f}에 화면별 스타일이 있다`);
 });
+
+test("첫 화면의 답은 근거의 수를 밝히고, 한 번 나온 말과 브랜드 전체 이야기를 감추지 않는다", async () => {
+  const { scene, swapText } = await import("../src/parts.js"), g = { id: "a", name: "가", plan: { answers: 1, whole: true, days: [3] }, days: [3] };
+  const today = scene(g, { color: "파랑", colors: ["파랑"], wall: { n: 0 }, when: "오늘" }), past = scene(g, { color: "파랑", wall: { n: 3 }, when: "오늘" });
+  assert.match(past, /AI 답변 1개, 한 번만 나온 말, 브랜드 전체를 두고 한 말/); assert.match(past, /3일 전에 .*나왔을 거예요/); assert.match(past, /실제 모습이 아니에요/);
+  assert.match(today, /오늘 세팅하는 날이래요/); assert.match(scene({ id: "b", name: "나" }), /아직 몰라요/);
+  assert.equal(swapText("더클라임", "파랑", "서울숲", { match: "남색", also: [] }), "더클라임 파랑은 서울숲에서 남색");
+});
