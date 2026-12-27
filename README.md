@@ -66,7 +66,24 @@ npm test
 
 [API 키](https://www.genrank.com/api-key)는 저장소에 올리지 않습니다.
 - 내 컴퓨터: `.env.example`을 `.env`로 복사해 키를 적고 `npm start`를 실행합니다. 처음 받을 때는 몇 분 걸리고, 그동안 저장된 자료로 볼 수 있습니다. `.env`는 저장소에 올라가지 않습니다.
-- GitHub: 저장소 Settings > Secrets and variables > Actions에 `GENRANK_API_KEY`로 저장하고, Settings > Pages의 Source를 GitHub Actions로 바꿉니다.
+- GitHub: 아래 배포의 2번을 봅니다.
+
+## 배포
+
+지금은 꺼져 있습니다. 저장소 주인이 정한 뒤 이 순서로 켭니다.
+
+1. Settings > Pages의 Source를 GitHub Actions로 바꿉니다.
+2. 새 주를 자동으로 받으려면 Settings > Secrets and variables > Actions에 `GENRANK_API_KEY`를 저장합니다. 없으면 저장소에 든 자료로 배포합니다.
+3. Actions > 배포 > Run workflow를 누르고, 끝나면 나온 주소를 열어 봅니다. 테스트나 링크 검사가 실패하면 새 자료를 저장하지도 배포하지도 않습니다.
+4. 잘 열리면 `.github/workflows/deploy.yml`에서 `push`와 `schedule` 줄 앞의 `#`을 지웁니다. 그 뒤로는 `main`에 올릴 때와 월~토 오전 10시에 저절로 배포합니다.
+
+되돌리기:
+
+- 잘못 바꾼 것만: `git revert <커밋>`으로 되돌려 올리고 배포를 다시 돌립니다.
+- 자동 배포만 끄기: 4번의 두 줄 앞에 `#`을 다시 붙입니다.
+- 사이트를 내리기: Settings > Pages에서 Unpublish site를 누릅니다.
+
+## GenRank.com 자료
 
 사용하는 GenRank.com API v2 경로:
 - `GET /categories/services-fitness-climbing/rankings`

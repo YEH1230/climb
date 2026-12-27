@@ -10,17 +10,19 @@ const saved = () => readGenrank(OUT);
 export const known = () => new Set(saved()?.answers.filter((a) => a.facts).map((a) => `${a.q}|${a.week}`));
 export function digest(raw) {
   const G = JSON.parse(fs.readFileSync(file("gyms.json"))), places = JSON.parse(fs.readFileSync(file("lead.json"))).places;
-  const answers = Object.values(raw.results).filter(Boolean).flatMap((r) => r.responses.map((a) => ({ week: r.week, q: r.slug, ai: a.ai, ...readAnswer(a.text, G, a.cites) })));
-  const got = new Set(answers.map((a) => `${a.q}|${a.week}`)), from = new Date(Date.parse(raw.week) - 7 * 6048e5).toISOString().slice(0, 10);
+  const from = new Date(Date.parse(raw.week) - 7 * 6048e5).toISOString().slice(0, 10); // 최근 8주만 쓴다. 전문에는 더 오래된 주가 남아 있을 수 있다
+  const results = Object.values(raw.results).filter((r) => r && r.week >= from);
+  const answers = results.flatMap((r) => r.responses.map((a) => ({ week: r.week, q: r.slug, ai: a.ai, ...readAnswer(a.text, G, a.cites) })));
+  const got = new Set(answers.map((a) => `${a.q}|${a.week}`));
   answers.push(...(saved()?.answers.filter((a) => a.facts && a.week >= from && !got.has(`${a.q}|${a.week}`)) ?? []));
   // 리드벽을 물은 질문의 답에서 리드 시설을 두고 한 말
   const ropes = new Set(raw.questions.filter((q) => /리드/.test(q.text)).map((q) => q.slug));
-  const lead = Object.values(raw.results).filter((r) => r && ropes.has(r.slug)).flatMap((r) => r.responses.flatMap((a) => readLead(a.text, places).map((x) => ({ week: r.week, q: r.slug, ai: a.ai, ...x }))));
+  const lead = results.filter((r) => ropes.has(r.slug)).flatMap((r) => r.responses.flatMap((a) => readLead(a.text, places).map((x) => ({ week: r.week, q: r.slug, ai: a.ai, ...x }))));
   lead.push(...(saved()?.lead?.filter((a) => a.week >= from && !got.has(`${a.q}|${a.week}`)) ?? []));
   lead.sort((a, b) => b.week.localeCompare(a.week));
   // AI가 근거로 든 글 가운데 제목에 지점 이름이 있는 것
   const cites = {};
-  for (const r of Object.values(raw.results).filter(Boolean)) for (const a of r.responses) for (const [title, url] of a.cites ?? []) {
+  for (const r of results) for (const a of r.responses) for (const [title, url] of a.cites ?? []) {
     if (!title || !/^https?:/.test(url) || /genrank\.com|google\./.test(url)) continue;
     const t = clean(title).replace(/\s?\.\.\.$/, "").slice(0, 60);
     for (const g of G.gyms) if (names(g).test(t)) {
