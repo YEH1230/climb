@@ -66,6 +66,8 @@ test("다녀온 뒤로 새 문제가 나온 횟수", () => {
 test("추천 순서: 가까운 곳, 새 문제, 아직 그대로인 곳은 뒤", () => {
   const s = (o) => c.pickScore({ min: 10, wall: { n: 1 }, ...o });
   assert.ok(s({}) < s({ min: 40 }) && s({}) < s({ wall: { n: 5 } }) && s({}) < s({ since: { n: 0 } }) && s({ since: { n: 2 } }) === s({}));
+  assert.ok(c.settingDay({ n: 0 }) && !c.settingDay({ n: 1 }) && !c.settingDay(null));
+  assert.ok(s({}) < s({ wall: { n: 0 } }) && s({ wall: { n: 0 } }) < s({ wall: { n: 3 } })); // 세팅 다음 날이 당일보다 앞선다
   assert.ok(s({ wall: null, every: 1 }) < s({ wall: null, every: 2 }) && s({ wall: null, every: 2 }) <= s({ wall: null }));
 });
 test("주기: 지점을 집은 말이 먼저, 갈리면 많이 나온 쪽", () => {

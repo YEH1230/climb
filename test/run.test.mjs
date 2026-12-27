@@ -55,3 +55,32 @@ test("깨진 전문은 옆에 남기고, 분당 한도에 닿으면 기다렸다
   assert.equal(kept.length, 1); assert.equal(fs.readFileSync(path.join(d, kept[0]), "utf8"), '{"results":{"잘린');
   assert.equal(read(out).answers.length, before); assert.ok(read(raw).results);
 });
+test("새 주가 비어 오면 앞 주를 그대로 두고, 채워지면 다시 받는다", async (t) => {
+  const d = tmp(t), raw = path.join(d, "raw.json"), out = path.join(d, "genrank.json");
+  fs.copyFileSync(path.join(root, "data/genrank.json"), out);
+  const { week, questions, answers } = read(out), next = new Date(Date.parse(week) + 6048e5).toISOString().slice(0, 10); let full = false;
+  const port = await listen(t, (q, r) => {
+    const at = new URL(q.url, "http://x"), send = (o, code = 200) => r.writeHead(code).end(JSON.stringify(o));
+    if (at.pathname.endsWith("/rankings")) return send({ week_start: next });
+    if (at.pathname.endsWith("/questions")) return send({ questions: questions.map((x) => ({ ...x, status: "active" })) });
+    if (at.pathname.endsWith("/regions")) return send({ regions: [] });
+    if (at.searchParams.get("week") !== next) return send({ code: "WEEK_NOT_MEASURED" }, 404);
+    send({ week_start: next, models: [{ model_id: "m", name: "시험 AI" }], responses: [full ? { status: "ok", model_id: "m", response_text: "피커스 종로점은 매주 화요일에 세팅해요." } : { status: "error", model_id: "m" }] });
+  });
+  const go = () => run(["scripts/fetch-genrank.mjs"], { GENRANK_API_KEY: "test", GENRANK_BASE: `http://127.0.0.1:${port}`, GENRANK_GAP: "0", GENRANK_RAW: raw, GENRANK_OUT: out });
+  for (let i = 0; i < 2; i++) { // 두 번 켜도 그대로
+    const r = await go();
+    assert.equal(r.code, 0, r.out); assert.match(r.out, /아직 답변이 없어 앞 주/);
+    assert.equal(read(out).week, week); assert.equal(read(out).answers.length, answers.length);
+  }
+  full = true;
+  assert.equal((await go()).code, 0); assert.equal(read(out).week, next);
+});
+test("예전에 빈 주로 저장된 파일이 있어도 열린다", async (t) => {
+  const d = tmp(t), out = path.join(d, "genrank.json"), good = read(path.join(root, "data/genrank.json"));
+  for (const x of [{ ...good, week: "2099-01-04" }, { ...good, answers: [], lead: [], cites: {} }, {}]) {
+    fs.writeFileSync(out, JSON.stringify(x));
+    const r = await run(["scripts/build.mjs"], { DIST: path.join(d, "out"), GENRANK_OUT: out });
+    assert.equal(r.code, 0, r.out); assert.ok(fs.existsSync(path.join(d, "out/index.html")));
+  }
+});

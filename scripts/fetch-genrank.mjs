@@ -55,15 +55,17 @@ try {
   const save = () => write(RAW, JSON.stringify(raw));
   const load = async (slug, week) => {
     const key = `${slug}|${week}`;
-    if (key in raw.results || had.has(key)) return;
+    // 최근 두 주가 비어 있으면 늦게 채워질 수 있어 다시 부른다
+    if ((key in raw.results && (raw.results[key]?.responses.length || week < recent)) || had.has(key)) return;
     const r = await get(`/questions/${slug}/results`, { week });
     const same = r?.week_start === week;
     raw.results[key] = same ? { slug, week, responses: r.responses.filter((a) => a.status === "ok" && a.response_text).map((a) => ({ ai: r.models.find((m) => m.model_id === a.model_id)?.name ?? a.model_id, text: a.response_text, names: a.entities?.map((e) => [e.name, e.slug]) ?? [], cites: a.citations?.map((c) => [c.title, c.url]) ?? [] })) } : null;
     save();
   };
   const top = await get(`/categories/${CAT}/rankings`, { limit: 100 });
-  const { questions } = await get(`/categories/${CAT}/questions`);
+  const { questions } = await get(`/categories/${CAT}/questions`), recent = new Date(Date.parse(`${top.week_start}T00:00Z`) - 6048e5).toISOString().slice(0, 10);
   const qs = questions.filter((q) => q.status === "active").map(({ slug, text }) => ({ slug, text }));
+  if (!qs.length) throw new Error("질문 목록이 비어 있습니다");
   Object.assign(raw, { category: CAT, week: top.week_start, questions: qs });
   for (let w = 0; w < WEEKS; w++) {
     const week = new Date(Date.parse(`${top.week_start}T00:00Z`) - w * 6048e5).toISOString().slice(0, 10);
@@ -79,7 +81,9 @@ try {
     save();
     console.log(near.length ? `서울 지역 질문 ${near.length}개를 찾았습니다` : "이 카테고리에는 서울 지역 질문이 없습니다");
   } catch (e) { console.log(`지역 질문은 건너뜁니다: ${e.message}`); }
-  console.log(`답변 ${digest(raw)}편을 정리해 저장했습니다`);
+  const n = digest(raw);
+  if (readGenrank(OUT).week < top.week_start) console.log(`${top.week_start} 주는 아직 답변이 없어 앞 주 자료를 그대로 씁니다`);
+  console.log(`답변 ${n}편을 정리해 저장했습니다`);
 } catch (e) {
   const offline = e.name === "TimeoutError" || e.message === "fetch failed";
   stop(e instanceof Told ? e.message : offline ? `GenRank.com에 연결하지 못해 ${kept}. 인터넷을 확인하고 npm run data로 다시 받으세요.` : `GenRank.com 답변을 받다가 멈춰 ${kept}: ${e.message}`);
