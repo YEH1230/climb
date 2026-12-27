@@ -39,7 +39,7 @@ export const swapCard = (a, c, b, r) => `<div class="swap" role="img" aria-label
 // 고르기 단추 묶음. items: [값, 글자(HTML)]. 순서처럼 보기만 바꾸는 것은 sorts, 내용을 고르는 것은 chips를 쓴다.
 export const sorts = (items, on) => chips(items, on, "순서", "sorts");
 export const chips = (items, on, name, cls = "chips") => `<div class="${cls}" role="group" aria-label="${name}">${items.map(([v, t]) => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${[].concat(on).includes(v)}">${t}</button>`).join("")}</div>`;
-export const tapes = (colors, on, name) => `<div class="tapes" role="group" aria-label="${name}">${[...colors].reverse().map(([c]) => `<button type="button" data-v="${c}" aria-pressed="${c === on}">${tape(c)}</button>`).join("")}</div>`;
+export const tapes = (colors, on, name) => `<div class="tapes" role="group" aria-label="${name}">${[...colors].reverse().map((c) => `<button type="button" data-v="${c}" aria-pressed="${c === on}">${tape(c)}</button>`).join("")}</div>`;
 
 export const ago = (n) => (n === 0 ? "오늘" : n === 1 ? "하루 전" : `${n}일 전`);
 export const stop = (s) => (s.endsWith("역") ? s : `${s}역`); // "서울역"은 그대로

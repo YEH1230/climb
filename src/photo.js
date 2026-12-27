@@ -1,5 +1,5 @@
 // 한 문제만 켜는 카메라. 카메라, 사진, 연습용 벽이 같은 길을 지난다: 그림 한 장 → 누른 홀드의 색 → 그 색만 남기기. 그림은 기기 밖으로 보내지 않는다.
-import { picker, lightUp, wallColors, relight } from "./core.js";
+import { picker, lightUp, wallColors, relight, colorNames } from "./core.js";
 import { $, onMe, store, toBrand } from "./ui.js";
 import { grades } from "./data.js";
 import { josa, tape, tapes } from "./parts.js";
@@ -7,7 +7,7 @@ const cv = $("#cv"), dot = $("#dot"), out = $("#verdict"), pal = $("#palette"), 
 const ok = (k) => !!grades.brands[k]?.colors.length, asked = location.hash.slice(1); // 암장 화면에서 /photo/#seoulforest로 온다
 let here = [asked, store.get("here")].find(ok) ?? "seoulforest", mode = "practice", base = null, first = null, ref = null, back = null, on = null, mark = null, video = null, starts = [], said = 0;
 const PAINT = { 흰색: "#f2f2ee", 노랑: "#f2ce28", 주황: "#ec7e22", 초록: "#288c48", 파랑: "#2c6ed4", 남색: "#1c3070", 빨강: "#ce2a2a", 핑크: "#e25496", 보라: "#7640b2", 회색: "#8c8f8f", 갈색: "#744a2a", 검정: "#1a1a1c" };
-const colors = () => grades.brands[here].colors;
+const colors = () => colorNames(grades.brands[here]);
 const mine = () => { const r = toBrand(here); return r.beyond === "hard" ? null : r.match ?? r.start; };
 const say = (h, p = "") => { out.innerHTML = `<h2>${h}</h2>${p && `<p>${p}</p>`}`; };
 
@@ -17,7 +17,7 @@ function practice() {
   cx.fillStyle = "#cfc6b8"; cx.fillRect(0, 0, 1000, 620);
   cx.fillStyle = "#c2b8a8"; cx.beginPath(); cx.moveTo(0, 620); cx.lineTo(0, 330); cx.lineTo(430, 250); cx.lineTo(1000, 400); cx.lineTo(1000, 620); cx.fill();
   cx.fillStyle = "#8f8778"; for (let y = 40; y < 620; y += 90) for (let x = 45; x < 1000; x += 91) { cx.beginPath(); cx.arc(x, y, 5, 0, 7); cx.fill(); }
-  const names = colors().map((c) => c[0]), at = Math.max(0, names.indexOf(mine())), from = Math.min(Math.max(0, at - 2), names.length - 5), marks = names.slice(from, from + 5), left = ["초록", "핑크", "파랑", "노랑", "보라", "빨강"];
+  const names = colors(), at = Math.max(0, names.indexOf(mine())), from = Math.min(Math.max(0, at - 2), names.length - 5), marks = names.slice(from, from + 5), left = ["초록", "핑크", "파랑", "노랑", "보라", "빨강"];
   const holds = marks.map((m) => left.splice(left.findIndex((c) => c !== m), 1)[0]);
   starts = [];
   marks.forEach((m, i) => { for (let k = 0; k < 6; k++) {
@@ -111,14 +111,14 @@ wide.oninput = () => ref && light();
 function verdict() {
   pal.innerHTML = tapes(colors(), mark, "난이도 표시의 색");
   if (!mark) { level.innerHTML = ""; return; }
-  const list = colors(), r = toBrand(here), at = list.findIndex((x) => x[0] === mark), mineAt = r.match ? list.findIndex((x) => x[0] === r.match) : r.beyond === "hard" ? -1 : list.length, gap = mineAt - at; // 양수면 이 표시가 내 색보다 어렵다
+  const list = colors(), r = toBrand(here), at = list.indexOf(mark), mineAt = r.match ? list.indexOf(r.match) : r.beyond === "hard" ? -1 : list.length, gap = mineAt - at; // 양수면 이 표시가 내 색보다 어렵다
   const [head, tip] = gap === 0 ? ["딱 내 수준이에요", "바로 풀어 보세요."] : gap === 1 ? ["한 단계 위예요", "도전할 만해요."] : gap > 1 ? [`${gap}단계 위예요`, "오늘은 구경만 하세요."] : gap === -1 ? ["한 단계 아래예요", "몸풀기로 좋아요."] : [`${-gap}단계 아래예요`, "가볍게 풀 수 있어요."];
   level.innerHTML = `<p><b>${tape(mark)} 표시는 ${head}.</b> ${tip}</p>`;
 }
 pal.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; mark = b.dataset.v; verdict(); pal.querySelector("[aria-pressed=true]").focus(); };
 function gym() {
   for (const b of hereBox.querySelectorAll("[data-v]")) b.setAttribute("aria-pressed", b.dataset.v === here);
-  const c = mine(); if (mark && !colors().some((x) => x[0] === mark)) mark = null;
+  const c = mine(); if (mark && !colors().includes(mark)) mark = null;
   $("#find").innerHTML = c ? `${tape(c)} 난이도 표시가 붙은 시작 홀드를 찾으세요.` : "이 암장에는 내 색보다 쉬운 색만 있어요. 가장 어려운 표시부터 찾아보세요.";
   verdict(); if (mode === "practice") practice();
 }
