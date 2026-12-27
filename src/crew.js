@@ -1,5 +1,5 @@
 import { recommend, encodeCrew, decodeCrew, newsAge } from "./core.js";
-import { $, me, graph, picker, station, stationList, wallOf, iso, addCalendar, copy } from "./ui.js";
+import { $, me, hasColor, graph, picker, station, stationList, wallOf, iso, addCalendar, copy } from "./ui.js";
 import { gyms, grades } from "./data.js";
 import { cycle, esc, gymRow, stop, tape } from "./parts.js";
 const form = $("#add"), date = $("#date"), out = $("#out"), err = form.querySelector(".err"), more = $("#more");
@@ -7,7 +7,7 @@ const sat = new Date(); sat.setDate(sat.getDate() + ((6 - sat.getDay() + 7) % 7)
 let members = [], demo = false, open = true, pick = {}, top = [];
 const DEMO = [["지우", "신림", "theclimb", "파랑"], ["도윤", "잠실", "seoulforest", "노랑"], ["하린", "홍대입구", "peakers", "보라"]].map(([name, station, brand, color]) => ({ name, station, brand, color }));
 
-const valid = (m) => graph.stations.has(m.station) && grades.brands[m.brand]?.colors.some((c) => c[0] === m.color);
+const valid = (m) => graph.stations.has(m.station) && hasColor(m.brand, m.color);
 function read() {
   const o = decodeCrew(location.hash.slice(1));
   members = (o?.m ?? []).slice(0, 12).map(([name, station, brand, color]) => ({ name: String(name).slice(0, 12), station, brand, color })).filter(valid);

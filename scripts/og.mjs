@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { convert, gradeKey } from "../src/core.js";
+import { convert, colorNames, gradeKey } from "../src/core.js";
 import { swapCard, wallArt } from "../src/parts.js";
 const root = fileURLToPath(new URL("..", import.meta.url)), J = (f) => JSON.parse(fs.readFileSync(path.join(root, "data", f)));
 const grades = J("grades.json").brands, { gyms } = J("gyms.json"), out = path.join(root, "src/og"), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "og-"));
@@ -26,10 +26,11 @@ add("find-리드", "로프 타는 리드벽을<br>찾으세요?", "시간, 요�
 add("vs", "어디로 갈지<br>고민되나요?", "새 문제, 가는 시간, 요금을 나란히", ["파랑", "빨강"]);
 add("gyms", `서울 암장<br>${gyms.length}곳`, "난이도 색, 새 문제, 가까운 역", ["흰색", "노랑", "초록", "파랑", "빨강", "검정"]);
 for (const d of "일월화수목금토") add(`day-${d}`, `${d}요일에<br>새 문제가 나오는 암장`, "AI 답변이 말한 세팅 요일", ["파랑", "노랑", "빨강", "초록"]);
-for (const g of gyms) { const k = gradeKey(g), l = grades[k].colors.map((c) => c[0]), c = startOf(k); add(`gym-${g.id}`, g.name.replace(" ", "<br>"), `난이도 색과 새 문제 나오는 날<br>${g.station}역 근처`, [c, ...l.filter((x) => x !== c)]); }
-for (const [k, b] of Object.entries(grades)) for (const [c] of b.colors) {
+for (const g of gyms) { const k = gradeKey(g), l = colorNames(grades[k]), c = startOf(k); add(`gym-${g.id}`, g.name.replace(" ", "<br>"), `난이도 색과 새 문제 나오는 날<br>${g.station}역 근처`, [c, ...l.filter((x) => x !== c)]); }
+for (const [k, b] of Object.entries(grades)) for (const c of colorNames(b)) {
   const [, o] = Object.entries(grades).find(([x, y]) => x !== k && y.colors.length), to = Object.keys(grades).find((x) => grades[x] === o);
-  add(`color-${k}-${c}`, `${b.name}<br>${c}`, "다른 암장에서는 무슨 색?<br>비교표로 맞춘 대략이에요", null, swapCard(b.name, c, o.name, convert({ brands: grades }, k, c, to)));
+  const r = convert({ brands: grades }, k, c, to);
+  add(`color-${k}-${c}`, `${b.name}<br>${c}`, `다른 암장에서는 무슨 색?<br>${r.only ? "방문 후기로" : r.split ? "비교표와 후기로" : "비교표로"} 맞춘 대략이에요`, null, swapCard(b.name, c, o.name, r));
 }
 fs.mkdirSync(out, { recursive: true });
 const only = process.argv[2]; // 앞 글자가 같은 것만: node scripts/og.mjs find

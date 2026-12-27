@@ -1,11 +1,12 @@
 import { $, me, onMe, setMe, graded, toBrand, feltOf, feltBox } from "./ui.js";
+import { colorSpot } from "./core.js";
 import { grades } from "./data.js";
 import { swapBox } from "./swap.js";
 import { convTable, josa, tape } from "./parts.js";
 const wall = $(".wall"), band = $(".band"), man = $(".climber"), out = $("#result");
 let felt = "seoulforest";
 function draw() {
-  const from = grades.brands[me.brand], c = from.colors.find((x) => x[0] === me.color), res = Object.fromEntries(graded.map(([k]) => [k, toBrand(k)]));
+  const from = grades.brands[me.brand], c = colorSpot(from, me.color), res = Object.fromEntries(graded.map(([k]) => [k, toBrand(k)]));
   wall.classList.add("on"); band.hidden = false;
   band.style.setProperty("--a", c[1]); band.style.setProperty("--n", c[2] - c[1] + 1);
   for (const h of wall.querySelectorAll(".block")) {
@@ -13,8 +14,9 @@ function draw() {
     h.classList.toggle("hit", r?.match === h.dataset.c || !!r?.also?.includes(h.dataset.c));
     h.classList.toggle("me-here", h.dataset.b === me.brand && h.dataset.c === me.color);
   }
-  const w = wall.getBoundingClientRect(), r = wall.querySelector(".me-here").getBoundingClientRect();
-  man.style.transform = `translate(${r.right - w.left - 30}px, ${r.top - w.top + r.height / 2 - 24}px)`;
+  const w = wall.getBoundingClientRect(), r = wall.querySelector(".me-here")?.getBoundingClientRect(); // 후기에만 있는 색은 표에 칸이 없다
+  man.style.display = r ? "" : "none";
+  if (r) man.style.transform = `translate(${r.right - w.left - 30}px, ${r.top - w.top + r.height / 2 - 24}px)`;
   man.dataset.c = me.color;
   const box = $("#swap"), before = box.querySelector("[aria-pressed=true]")?.dataset.v; // 고른 암장은 색을 바꿔도 그대로
   swapBox(box, { brand: me.brand, color: me.color }, new URL("../", location.href), before);

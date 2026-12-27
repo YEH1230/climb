@@ -1,5 +1,5 @@
 // 브라우저에서 같이 쓰는 것: 이 기기에만 남는 기록, 내 정보, 달력, 복사
-import { convert, colorNames, buildGraph, minutesFrom, wallOn, setsSince } from "./core.js";
+import { convert, colorNames, colorSpot, buildGraph, minutesFrom, wallOn, setsSince } from "./core.js";
 import { grades, gyms, subway } from "./data.js";
 import { chips, tapes, meBar } from "./parts.js";
 export const $ = (s) => document.querySelector(s);
@@ -17,7 +17,7 @@ if (!store.get("moved")) try {
   store.set("sets", { ...Object.fromEntries(gyms.map((g) => [g.id, localStorage.getItem(`set:${g.id}`)]).filter(([, d]) => d)), ...store.get("sets", {}) });
   store.set("moved", 1);
 } catch {}
-export const hasColor = (b, c) => !!grades.brands[b]?.colors.some((x) => x[0] === c);
+export const hasColor = (b, c) => !!grades.brands[b] && !!colorSpot(grades.brands[b], c);
 export const station = (s) => { const v = s.trim().replace(/(?<!서울)역$/, ""); return v === "서울" ? "서울역" : v; };
 
 // 내 정보: 평소 푸는 색과 출발역. 모든 화면이 이 값을 같이 쓴다.
@@ -53,7 +53,7 @@ const daysOf = (g) => (checked(g) < 0 ? null : g.days);
 export const wallOf = (g, when = new Date()) => wallOn(when, daysOf(g), lastSet(g.id), g.every?.v);
 
 // 다녀온 기록: [{ g: 암장, d: "2026-12-20", c: 가장 어려웠던 푼 색 }], 최근 것부터
-export const visits = (id) => { const l = store.get("visits", []); return (Array.isArray(l) ? l : []).filter((v) => /^\d{4}-\d\d-\d\d$/.test(v?.d) && gyms.some((g) => g.id === v.g) && (!id || v.g === id)).map((v) => ({ g: v.g, d: v.d, c: colorNames(grades.brands[byId(v.g).key]).includes(v.c) ? v.c : null })).sort((a, b) => b.d.localeCompare(a.d)); };
+export const visits = (id) => { const l = store.get("visits", []); return (Array.isArray(l) ? l : []).filter((v) => /^\d{4}-\d\d-\d\d$/.test(v?.d) && gyms.some((g) => g.id === v.g) && (!id || v.g === id)).map((v) => ({ g: v.g, d: v.d, c: hasColor(byId(v.g).key, v.c) ? v.c : null })).sort((a, b) => b.d.localeCompare(a.d)); };
 export const saveVisit = (v) => store.set("visits", [v, ...visits().filter((x) => x.g !== v.g || x.d !== v.d)]);
 export const dropVisit = (v) => store.set("visits", visits().filter((x) => x.g !== v.g || x.d !== v.d));
 export const sinceOf = (g, now = new Date()) => { const v = visits(g.id)[0]; return v ? setsSince(v.d, now, daysOf(g), lastSet(g.id), g.every?.v) : null; };
@@ -64,7 +64,7 @@ export const minutes = () => { const t = me.station ? minutesFrom(graph, me.stat
 export function picker(host, value, change, first = false) {
   let { brand, color } = value;
   const draw = (focus) => {
-    host.innerHTML = `<div class="field"><b>자주 가는 암장</b>${chips([...graded.map(([k, b]) => [k, b.name]), ...(first ? [["first", "클라이밍이 처음이에요"]] : [])], brand, "자주 가는 암장")}</div>${brand === "first" ? `<p class="note">가장 쉬운 색부터 보여 드려요.</p>` : `<div class="field"><b>거기서 평소 푸는 색</b>${tapes(grades.brands[brand].colors.map((c) => c[0]), color, "평소 푸는 색")}</div>`}`;
+    host.innerHTML = `<div class="field"><b>자주 가는 암장</b>${chips([...graded.map(([k, b]) => [k, b.name]), ...(first ? [["first", "클라이밍이 처음이에요"]] : [])], brand, "자주 가는 암장")}</div>${brand === "first" ? `<p class="note">가장 쉬운 색부터 보여 드려요.</p>` : `<div class="field"><b>거기서 평소 푸는 색</b>${tapes(colorNames(grades.brands[brand]), color, "평소 푸는 색")}</div>`}`;
     if (focus) host.querySelector(focus)?.focus();
   };
   host.onclick = (e) => {

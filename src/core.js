@@ -17,6 +17,8 @@ export function convert(grades, fromKey, colorName, toKey, shift = 0) {
 }
 // 그 브랜드의 색 이름을 어려운 색부터. 비교표에 없고 후기에만 있는 색(서울숲 초록)도 든다.
 export const colorNames = ({ colors, alt }) => { const l = alt?.colors.map((c) => c[0]) ?? []; return [...colors.map((c) => c[0]).filter((c) => !l.includes(c)), ...l]; };
+// 색의 자리 [색, 시작, 끝]. 비교표에 없으면 후기의 자리.
+export const colorSpot = ({ colors, alt }, name) => [colors, alt?.colors ?? []].flat().find((c) => c[0] === name);
 function place(fromColors, colorName, to = [], shift) {
   const base = fromColors?.find((c) => c[0] === colorName);
   const from = base && [base[0], base[1] + shift, base[2] + shift];
