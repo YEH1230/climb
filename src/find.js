@@ -40,7 +40,7 @@ out.onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.id === "all") { all = !all; draw(); return $("#all").focus(); }
   if (b.id === "reset") { on.clear(); word.value = ""; note(); draw(); return word.focus(); }
-  if (b.dataset.v === "near" && !me.station) { wantNear = true; return openMe(); }
+  if (b.dataset.v === "near" && !me.station) { wantNear = true; return openMe("출발역을 넣으면 가까운 곳부터 보여 드려요. 색은 나중에 골라도 돼요."); }
   sort = b.dataset.v; store.set("find-sort", sort === "near" ? "near" : "new"); draw(); out.querySelector(".sorts [aria-pressed=true]").focus();
 };
 onMe(() => { if (wantNear && me.station) store.set("find-sort", (sort = "near")); wantNear = false; draw(); });

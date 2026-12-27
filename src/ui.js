@@ -8,6 +8,7 @@ export const graded = Object.entries(grades.brands).filter(([, b]) => b.colors.l
 export const store = {
   get(k, d = null) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  get ok() { try { localStorage.setItem("ok", "1"); localStorage.removeItem("ok"); return true; } catch { return false; } }, // 저장을 막은 브라우저인지
 };
 const hasColor = (b, c) => !!grades.brands[b]?.colors.some((x) => x[0] === c);
 export const station = (s) => { const v = s.trim().replace(/(?<!서울)역$/, ""); return v === "서울" ? "서울역" : v; };
@@ -67,26 +68,31 @@ export function picker(host, value, change, first = false) {
   draw();
 }
 
+// ask: 출발역이 있어야 하는 일을 눌러서 열렸을 때 그 까닭. 이때는 색을 고르지 않아도 역만 저장한다.
 let sheet;
-export function openMe() {
+export function openMe(ask = "") {
   if (!sheet) {
     sheet = document.createElement("dialog"); sheet.className = "sheet"; sheet.setAttribute("aria-labelledby", "me-title");
-    sheet.innerHTML = `<form method="dialog"><div class="head"><h2 id="me-title" tabindex="-1" autofocus>내 정보</h2><button type="button" class="btn sub" data-close>닫기</button></div><div class="pick"></div><label class="field"><b>출발역 <small>비워도 돼요</small></b><input list="me-st" autocomplete="off" placeholder="예: 강남"></label><p class="err" role="alert"></p><button class="btn wide" value="save">저장하기</button><p class="note">이 기기에만 저장돼요.</p></form>`;
+    sheet.innerHTML = `<form method="dialog"><div class="head"><h2 id="me-title" tabindex="-1" autofocus>내 정보</h2><button type="button" class="btn sub" data-close>닫기</button></div><p class="why"></p><div class="pick"></div><label class="field from"><b>출발역 <small></small></b><input list="me-st" autocomplete="off" placeholder="예: 강남"></label><p class="err" role="alert"></p><button class="btn wide" value="save">저장하기</button><p class="note">${store.ok ? "이 기기에만 저장돼요." : "이 브라우저가 저장을 막고 있어요. 화면을 옮기면 다시 넣어야 해요."}</p></form>`;
     sheet.append(stationList("me-st")); document.body.append(sheet);
     sheet.addEventListener("click", (e) => { if (e.target === sheet || e.target.closest("[data-close]")) sheet.close(); }); // 바깥을 눌러도 닫힌다
   }
   let pick = { brand: me.first ? "first" : me.brand, color: me.known ? me.color : null };
-  const input = sheet.querySelector("input"), err = sheet.querySelector(".err");
+  const input = sheet.querySelector("input"), err = sheet.querySelector(".err"), why = sheet.querySelector(".why");
+  why.textContent = ask; why.hidden = !ask;
+  const from = sheet.querySelector(".from"), colors = sheet.querySelector(".pick"); // 역이 필요해서 열렸으면 역을 먼저 묻는다
+  ask ? colors.before(from) : colors.after(from); from.querySelector("small").textContent = ask ? "" : "비워도 돼요";
   input.value = me.station; err.textContent = "";
   picker(sheet.querySelector(".pick"), pick, (v) => { pick = v; err.textContent = ""; }, true);
   sheet.querySelector("form").onsubmit = (e) => {
     const s = station(input.value);
-    err.textContent = !pick.color ? "평소 푸는 색을 골라 주세요." : s && !graph.stations.has(s) ? "노선도에 없는 역이에요. 목록에서 골라 주세요." : "";
+    err.textContent = ask && !s ? "출발역을 넣어 주세요." : !pick.color && (!s || pick.brand !== me.brand) ? "평소 푸는 색을 골라 주세요." : s && !graph.stations.has(s) ? "수도권 노선도에 없는 역이에요. 목록에서 골라 주세요." : "";
     if (err.textContent) return e.preventDefault();
+    if (!pick.color) return setMe({ station: s }); // 역만 넣었으면 색은 기본값 그대로 둔다
     const first = pick.brand === "first";
     setMe({ brand: first ? "theclimb" : pick.brand, color: pick.color, first, station: s });
   };
-  sheet.showModal();
+  sheet.showModal(); if (ask) input.focus();
 }
 export function stationList(id) {
   const l = document.createElement("datalist"); l.id = id;

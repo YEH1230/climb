@@ -14,6 +14,7 @@ function draw() {
 }
 set.value = lastSet(g.id); set.max = iso(new Date());
 set.onchange = () => { try { set.value ? localStorage.setItem(`set:${g.id}`, set.value) : localStorage.removeItem(`set:${g.id}`); } catch {} draw(); };
+$("#facts").onclick = (e) => { if (!e.target.closest('[href="#set"]')) return; e.preventDefault(); set.scrollIntoView({ block: "center" }); set.focus({ preventScroll: true }); };
 $("#cal").onclick = (e) => { // 앞에서 고른 날, 없으면 새 문제가 나오는 날, 그것도 모르면 오늘
   const d = go ?? dates[Math.max(dates.findIndex((x) => wallOf(g, x)?.n === 0), 0)];
   addCalendar(g, iso(d), startColor(g.key)); e.target.textContent = `${kor(d)}로 넣었어요`;

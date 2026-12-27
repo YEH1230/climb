@@ -124,7 +124,7 @@ const KIND = { every: (f) => `문제가 ${cycle(f.v)} 바뀜`, pass: (f) => `일
 const fresh = [...Map.groupBy(facts.filter((f) => f.gym && KIND[f.kind]), (f) => `${f.gym}|${f.kind}|${f.v}`)].filter(([, l]) => l.every((f) => f.week === gen.week)).map(([, [f]]) => [asCite(f), `${G.gyms.find((g) => g.id === f.gym).name}: ${KIND[f.kind](f)}`]);
 page("index.html", {
   title: "새벽: 오늘 새 문제가 나온 서울 클라이밍장", desc: "오늘 가면 어느 암장에 새 문제가 있을까요? AI 답변에서 새 문제 나오는 요일을 모아 오늘 갈 암장과 내가 처음 풀 색을 알려 드려요.",
-  h1: "오늘 어느 암장에 갈까요?", lead: "새 문제와 가는 시간을 따져 골라 드려요.",
+  h1: "오늘 어느 암장에 갈까요?", lead: "새 문제가 나온 암장과 거기서 처음 풀 색을 알려 드려요.",
   body: cols(`${me}<section class="card"><div class="days" id="days" role="group" aria-label="가는 날"></div></section>`,
     `<section id="board" aria-live="polite"><h2>새 문제가 나오는 암장</h2><ul class="list">${plan.map((g) => gymRow(g, { color: start(g), tags: [`${dayText(g.days)}마다`] })).join("")}</ul></section>
 <section id="log" hidden></section>

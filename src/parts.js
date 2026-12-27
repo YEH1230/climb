@@ -43,11 +43,11 @@ export const convTable = (rows) => `<table class="conv"><thead><tr><th scope="co
     : `<td colspan="3">${r.beyond === "hard" ? "가장 어려운 색보다 위예요" : `가장 쉬운 ${tape(r.start)}부터`}</td>`}</tr>`).join("")}</tbody></table>`;
 
 // 내 정보 막대. 색과 출발역은 여기 한 곳에서만 바꾼다.
-export const meBar = ({ name, color, station, known, first }) => `<div class="me-now">${known ? `<p><span>${first ? "클라이밍이 처음" : `${name} ${tape(color)}`}</span>${station ? `<span>${stop(station)} 출발</span>` : ""}</p>` : `<p class="ask">평소 무슨 색을 푸세요?</p><small>지금은 ${name} ${color} 기준이에요</small>`}</div><button type="button" class="btn sub">${known ? "바꾸기" : "내 색 고르기"}</button>`;
+export const meBar = ({ name, color, station, known, first }) => `<div class="me-now">${known ? `<p><span>${first ? "클라이밍이 처음" : `${name} ${tape(color)}`}</span>${station ? `<span>${stop(station)} 출발</span>` : ""}</p>` : `<p class="ask">평소 무슨 색을 푸세요?</p><small>지금은 ${station ? `${stop(station)}, ` : ""}${name} ${color} 기준이에요</small>`}</div><button type="button" class="btn sub">${known ? "바꾸기" : "내 색 고르기"}</button>`;
 // 암장 화면의 정보표. 빌드가 그린 것과 브라우저가 고쳐 그린 것의 줄 수가 같아야 화면이 흔들리지 않는다.
 export const gymFacts = (g, { color, news, by, way, last }) => facts([
   ["처음 풀 색", color ? `${tape(color)}부터` : "색 자료가 부족해요"],
-  ["새 문제", news ? `<b>${news}</b><br><small>${by ?? `${g.plan.answers ? `AI 답변 ${g.plan.answers}개가 ${g.plan.whole ? "브랜드 전체를 두고 " : ""}매주 ${dayText(g.plan.days)}이라고 했어요.` : `지점 안내에 매주 ${dayText(g.plan.days)}이라고 나와요.`}`}</small>` : g.every ? `요일은 몰라요<br><small>AI 답변 ${g.every.n}개가 ${g.every.whole ? "브랜드 전체를 두고 " : ""}${cycle(g.every.v)} 바뀐다고 했어요. 새 문제가 나온 날을 한 번 적으면 그 뒤도 계산해 드려요.</small>` : "나오는 요일을 아직 몰라요"],
+  ["새 문제", news ? `<b>${news}</b><br><small>${by ?? `${g.plan.answers ? `AI 답변 ${g.plan.answers}개가 ${g.plan.whole ? "브랜드 전체를 두고 " : ""}매주 ${dayText(g.plan.days)}이라고 했어요.` : `지점 안내에 매주 ${dayText(g.plan.days)}이라고 나와요.`}`}</small>` : g.every ? `요일은 몰라요<br><small>AI 답변 ${g.every.n}개가 ${g.every.whole ? "브랜드 전체를 두고 " : ""}${cycle(g.every.v)} 바뀐다고 했어요. 새 문제가 <a href="#set">나온 날을 한 번 적으면</a> 그 뒤도 계산해 드려요.</small>` : `나오는 요일을 아직 몰라요<br><small>아래 공지를 보거나, 다녀왔다면 <a href="#set">나온 날을 적어 주세요</a></small>`],
   ["지난번", last ?? ""],
   ["난이도", g.feel ? `${g.feel.v < 0 ? "쉬운 편" : "어려운 편"}<br><small>AI 답변 ${g.feel.n}개 기준. ${g.feel.v < 0 ? "한 단계 위도 노려 보세요." : "한 단계 아래로 몸을 풀고 시작하세요."}</small>` : ""],
   ["가는 시간", way ?? ""],

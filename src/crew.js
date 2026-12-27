@@ -44,7 +44,7 @@ const people = (r, i) => `<ul class="people">${members.map((m, j) => { const f =
 form.onsubmit = (e) => {
   e.preventDefault();
   const m = { name: form.who.value.trim(), station: station(form.station.value), brand: pick.brand, color: pick.color };
-  err.textContent = !m.name ? "이름을 넣어 주세요." : !m.station ? "출발역을 넣어 주세요." : !graph.stations.has(m.station) ? "노선도에 없는 역이에요. 목록에서 골라 주세요." : !m.color ? "평소 푸는 색을 골라 주세요." : members.length >= 12 && !demo ? "한 번에 12명까지 넣을 수 있어요." : "";
+  err.textContent = !m.name ? "이름을 넣어 주세요." : !m.station ? "출발역을 넣어 주세요." : !graph.stations.has(m.station) ? "수도권 노선도에 없는 역이에요. 목록에서 골라 주세요." : !m.color ? "평소 푸는 색을 골라 주세요." : members.length >= 12 && !demo ? "한 번에 12명까지 넣을 수 있어요." : "";
   if (err.textContent) return;
   if (demo) { members = []; demo = false; }
   members.push(m); open = members.length < 2; save(); blank();

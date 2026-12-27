@@ -13,9 +13,9 @@ function draw() {
     .sort((a, b) => (by === "pick" ? a.score - b.score : by === "near" ? far(a) - far(b) || old(a) - old(b) : old(a) - old(b) || far(a) - far(b)) || (b.g.plan?.answers ?? 0) - (a.g.plan?.answers ?? 0));
   const why = by === "pick" && reason(list);
   board.innerHTML = `<div class="head"><h2>${name(at)} 가기 좋은 암장</h2>${sorts([["pick", "추천 순"], ["new", "새 문제 순"], ["near", "가까운 순"]], by)}</div>
-${why ? `<p class="note">${why}</p>` : ""}<ul class="list">${(all ? list : list.slice(0, FEW)).map((r) => gymRow(r.g, { color: startColor(r.g.key), wall: r.wall, min: r.min, day: at ? "그날" : "오늘", on: at ? iso(dates[at]) : "", tags: tags(r) })).join("")}</ul>
+<p class="note">${why ? `${why} ` : ""}${by === "near" ? "날짜는" : "날짜와 순서는"} 새벽이 AI 답변 속 요일로 셈했어요.</p><ul class="list">${(all ? list : list.slice(0, FEW)).map((r) => gymRow(r.g, { color: startColor(r.g.key), wall: r.wall, min: r.min, day: at ? "그날" : "오늘", on: at ? iso(dates[at]) : "", tags: tags(r) })).join("")}</ul>
 ${list.length > FEW ? `<button type="button" class="btn sub wide" id="all">${all ? "접기" : `${list.length - FEW}곳 더 보기`}</button>` : ""}
-<p class="note">새 문제가 나오는 요일은 대부분 AI 답변이 한 말이에요. 암장을 눌러 근거와 공지를 확인하세요.${list.some((r) => !r.wall) ? " 속이 빈 홀드는 나온 날을 모르는 곳이에요." : ""}</p>`;
+<p class="note">확인된 일정이 아니니 암장을 눌러 근거와 공지를 보세요.${list.some((r) => !r.wall) ? " 속이 빈 홀드는 새 문제가 나온 날을 모르는 곳이에요." : ""}</p>`;
 }
 const tags = ({ g, wall, since }) => [
   ...(wall ? [] : [g.every ? `${cycle(g.every.v)} 바뀐대요` : "새 문제 나오는 날 모름"]),
@@ -38,7 +38,7 @@ daysBox.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) retur
 board.onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.id === "all") { all = !all; draw(); return $("#all").focus(); }
-  if (b.dataset.v !== "new" && !me.station) { want = b.dataset.v; return openMe(); } // 출발역을 먼저 묻는다
+  if (b.dataset.v !== "new" && !me.station) { want = b.dataset.v; return openMe("출발역을 넣으면 가는 시간까지 따져 드려요. 색은 나중에 골라도 돼요."); } // 출발역을 먼저 묻는다
   sort = b.dataset.v; store.set("sort", sort); draw(); board.querySelector(".sorts [aria-pressed=true]").focus();
 };
 onMe(() => { if (want && me.station) store.set("sort", (sort = want)); want = ""; draw(); drawLog(); });
