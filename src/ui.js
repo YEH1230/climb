@@ -42,6 +42,7 @@ export const feltOf = (key) => Number(store.get("felt", {})?.[key]) || 0;
 export const shift = (to, from = me.brand) => (feltOf(to) - feltOf(from)) * 2;
 export const toBrand = (key, from = me) => (key === from.brand ? { match: from.color, also: [] } : convert(grades, from.brand, from.color, key, shift(key, from.brand)));
 // 이 암장에서 처음 풀 색. 색 자료가 없으면 null
+export const splitOf = (key) => (grades.brands[key].colors.length ? toBrand(key).split : undefined);
 export const startColor = (key) => { const l = grades.brands[key].colors; if (!l.length) return null; const r = toBrand(key); return r.match ?? r.start ?? l[0][0]; };
 
 export const lastSet = (id) => (store.get("sets", {}) ?? {})[id] || ""; // 날짜 글자 그대로

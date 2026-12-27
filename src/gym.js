@@ -1,4 +1,4 @@
-import { $, me, onMe, byId, minutes, startColor, wallOf, lastSet, saveSet, addCalendar, feltBox, checked, check, visits, saveVisit, dropVisit, sinceOf, sinceText, setMe, iso, week as dates, goDay } from "./ui.js";
+import { $, me, onMe, byId, minutes, startColor, splitOf, wallOf, lastSet, saveSet, addCalendar, feltBox, checked, check, visits, saveVisit, dropVisit, sinceOf, sinceText, setMe, iso, week as dates, goDay } from "./ui.js";
 import { colorNames } from "./core.js";
 import { grades } from "./data.js";
 import { DAY, ago, chips, dayText, gymFacts, hold, stop, tape, tapes, trip } from "./parts.js";
@@ -7,7 +7,7 @@ const go = goDay(), kor = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일`; // 
 function draw() {
   const color = startColor(g.key), wall = wallOf(g, go ?? undefined), min = minutes()(g), last = visits(g.id)[0], since = sinceText(sinceOf(g, go ?? undefined));
   const news = !wall ? "" : go ? `${kor(go)} ${DAY[go.getDay()]}요일에 가면 ${wall.n ? ago(wall.n) : "그날"} 나온 문제` : ago(wall.n);
-  $("#facts").innerHTML = gymFacts(g, { color, news, last: last && `${kor(new Date(`${last.d}T12:00`))}${last.c ? `, ${tape(last.c)}까지` : ""}${since && `<br><small>${since}</small>`}`, by: wall?.mine ? "내가 적은 날짜로 셌어요." : undefined, way: min === null ? "" : min ? `${stop(me.station)}에서 ${trip(min)}쯤` : `${stop(me.station)} 바로 근처` });
+  $("#facts").innerHTML = gymFacts(g, { color, news, split: splitOf(g.key), src: grades.brands[g.key].alt?.url, last: last && `${kor(new Date(`${last.d}T12:00`))}${last.c ? `, ${tape(last.c)}까지` : ""}${since && `<br><small>${since}</small>`}`, by: wall?.mine ? "내가 적은 날짜로 셌어요." : undefined, way: min === null ? "" : min ? `${stop(me.station)}에서 ${trip(min)}쯤` : `${stop(me.station)} 바로 근처` });
   for (const a of document.querySelectorAll("#order a")) a.toggleAttribute("aria-current", a.textContent === color);
   $("#week").innerHTML = dates.map((d, i) => { const w = wallOf(g, d); return `<li class="${w?.n === 0 ? "hot" : ""}"><small>${i ? DAY[d.getDay()] : "오늘"}</small>${hold(color, w?.n ?? 0)}</li>`; }).join("");
   $("#week").closest(".card").hidden = !wall;

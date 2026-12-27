@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { convert, colorNames, gradeKey } from "../src/core.js";
+import { convert, colorNames, foil, gradeKey } from "../src/core.js";
 import { swapCard, wallArt } from "../src/parts.js";
 const root = fileURLToPath(new URL("..", import.meta.url)), J = (f) => JSON.parse(fs.readFileSync(path.join(root, "data", f)));
 const grades = J("grades.json").brands, { gyms } = J("gyms.json"), out = path.join(root, "src/og"), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "og-"));
@@ -17,7 +17,7 @@ const jobs = [];
 const add = (name, title, sub, list, card) => jobs.push([name, title, sub, list, card]);
 add("home", "오늘 어느 암장에<br>갈까요?", "새 문제가 나온 지 얼마 안 된 서울 암장", ["파랑", "노랑", "빨강", "초록"]);
 add("color", "처음 가는 암장,<br>무슨 색부터 풀까요?", "서울 암장 색 비교표", ["노랑", "초록", "파랑", "남색", "빨강", "보라", "갈색"]);
-add("photo", "이 색,<br>내가 풀 수 있을까요?", "벽 사진을 올리고 홀드를 누르세요", ["빨강", "주황", "노랑", "파랑", "남색", "보라"]);
+add("photo", "벽에서<br>한 문제만 켜기", "시작 홀드를 누르면 같은 색 홀드만 남아요", ["빨강", "주황", "노랑", "파랑", "남색", "보라"]);
 add("crew", "다 같이 어느<br>암장에 갈까요?", "출발역과 푸는 색이 달라도 함께 갈 곳", ["파랑", "노랑", "보라"]);
 add("ai", "AI가 추천한 암장,<br>가도 될까요?", "문 닫은 지점을 걸러 내요", ["빨강", "회색", "초록"]);
 add("find", "어떤 암장을<br>찾으세요?", "초보에게 추천, 넓은 곳, 지구력벽, 샤워실", ["초록", "파랑", "노랑", "빨강", "보라"]);
@@ -28,8 +28,7 @@ add("gyms", `서울 암장<br>${gyms.length}곳`, "난이도 색, 새 문제, �
 for (const d of "일월화수목금토") add(`day-${d}`, `${d}요일에<br>새 문제가 나오는 암장`, "AI 답변이 말한 세팅 요일", ["파랑", "노랑", "빨강", "초록"]);
 for (const g of gyms) { const k = gradeKey(g), l = colorNames(grades[k]), c = startOf(k); add(`gym-${g.id}`, g.name.replace(" ", "<br>"), `난이도 색과 새 문제 나오는 날<br>${g.station}역 근처`, [c, ...l.filter((x) => x !== c)]); }
 for (const [k, b] of Object.entries(grades)) for (const c of colorNames(b)) {
-  const [, o] = Object.entries(grades).find(([x, y]) => x !== k && y.colors.length), to = Object.keys(grades).find((x) => grades[x] === o);
-  const r = convert({ brands: grades }, k, c, to);
+  const to = foil({ brands: grades }, k, c), o = grades[to], r = convert({ brands: grades }, k, c, to);
   add(`color-${k}-${c}`, `${b.name}<br>${c}`, `다른 암장에서는 무슨 색?<br>${r.only ? "방문 후기로" : r.split ? "비교표와 후기로" : "비교표로"} 맞춘 대략이에요`, null, swapCard(b.name, c, o.name, r));
 }
 fs.mkdirSync(out, { recursive: true });

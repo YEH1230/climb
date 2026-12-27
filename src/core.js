@@ -16,6 +16,8 @@ export function convert(grades, fromKey, colorName, toKey, shift = 0) {
   return { ...(order.indexOf(review.match) > order.indexOf(table.match) ? review : table), split: { table: table.match, review: review.match } };
 }
 // 그 브랜드의 색 이름을 어려운 색부터. 비교표에 없고 후기에만 있는 색(서울숲 초록)도 든다.
+// 색 카드에 먼저 보여 줄 상대: 자료가 갈리지 않고 색 이름이 달라지는 첫 브랜드. 없으면 첫 브랜드.
+export const foil = (grades, from, color) => { const l = Object.keys(grades.brands).filter((k) => k !== from && grades.brands[k].colors.length); return l.find((k) => { const r = convert(grades, from, color, k); return r.match && r.match !== color && !r.split; }) ?? l[0]; };
 export const colorNames = ({ colors, alt }) => { const l = alt?.colors.map((c) => c[0]) ?? []; return [...colors.map((c) => c[0]).filter((c) => !l.includes(c)), ...l]; };
 // 색의 자리 [색, 시작, 끝]. 비교표에 없으면 후기의 자리.
 export const colorSpot = ({ colors, alt }, name) => [colors, alt?.colors ?? []].flat().find((c) => c[0] === name);

@@ -1,4 +1,4 @@
-import { $, me, onMe, openMe, minutes, startColor, wallOf, visits, sinceOf, sinceText, checked, store, week as dates, goDay, iso } from "./ui.js";
+import { $, me, onMe, openMe, minutes, startColor, splitOf, wallOf, visits, sinceOf, sinceText, checked, store, week as dates, goDay, iso } from "./ui.js";
 import { gyms, grades } from "./data.js";
 import { colorNames, pickScore, daysBetween, settingDay, newsAge } from "./core.js";
 import { DAY, sorts, gymRow, cycle, basis, scene } from "./parts.js";
@@ -12,7 +12,7 @@ function draw() {
   const list = gyms.map((g) => { const r = { g, wall: wallOf(g, dates[at]), min: min(g), every: g.every?.v, since: sinceOf(g, dates[at]) }; return { ...r, score: pickScore(r) }; }).filter((r) => r.wall || by !== "new")
     .sort((a, b) => (by === "pick" ? a.score - b.score : by === "near" ? far(a) - far(b) || old(a) - old(b) : old(a) - old(b) || far(a) - far(b)) || (b.g.plan?.answers ?? 0) - (a.g.plan?.answers ?? 0));
   const top = list[0];
-  $("#scene").innerHTML = scene(top.g, { color: startColor(top.g.key), colors: colorNames(grades.brands[top.g.key]), wall: top.wall, when: name(at), on: at ? iso(dates[at]) : "" });
+  $("#scene").innerHTML = scene(top.g, { color: startColor(top.g.key), split: splitOf(top.g.key), colors: colorNames(grades.brands[top.g.key]), wall: top.wall, when: name(at), on: at ? iso(dates[at]) : "" });
   const why = by === "pick" && reason(list);
   board.innerHTML = `<div class="head"><h2>${name(at)} 가기 좋은 암장</h2>${sorts([["pick", "추천 순"], ["new", "새 문제 순"], ["near", "가까운 순"]], by)}</div>
 <p class="note">${why ? `${why} ` : ""}${by === "near" ? "날짜는" : "날짜와 순서는"} 새벽이 AI 답변 속 요일로 셈했어요. 줄마다 그렇게 말한 답변 수를 적었어요.</p><ul class="list">${(all ? list : list.slice(0, FEW)).map((r) => gymRow(r.g, { color: startColor(r.g.key), wall: r.wall, min: r.min, day: at ? "그날" : "오늘", on: at ? iso(dates[at]) : "", tags: tags(r) })).join("")}</ul>

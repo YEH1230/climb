@@ -2,7 +2,7 @@ import { $, me, onMe, setMe, graded, toBrand, feltOf, feltBox } from "./ui.js";
 import { colorSpot } from "./core.js";
 import { grades } from "./data.js";
 import { swapBox } from "./swap.js";
-import { convTable, josa, tape } from "./parts.js";
+import { convTable, josa, splitText, tape } from "./parts.js";
 const wall = $(".wall"), band = $(".band"), man = $(".climber"), out = $("#result");
 let felt = "seoulforest";
 function draw() {
@@ -18,6 +18,7 @@ function draw() {
   man.style.display = r ? "" : "none";
   if (r) man.style.transform = `translate(${r.right - w.left - 30}px, ${r.top - w.top + r.height / 2 - 24}px)`;
   man.dataset.c = me.color;
+  $("#split").innerHTML = graded.filter(([k]) => k !== me.brand && res[k].split).map(([k, b]) => `${b.name}: ${splitText(res[k].split, (b.alt ?? from.alt)?.url)}${b.colors.some((c) => c[0] === res[k].match) ? "" : ` 비교표에 ${res[k].match} 칸이 없어 그림에는 켜지 않았어요.`}`).join("<br>");
   const box = $("#swap"), before = box.querySelector("[aria-pressed=true]")?.dataset.v; // 고른 암장은 색을 바꿔도 그대로
   swapBox(box, { brand: me.brand, color: me.color }, new URL("../", location.href), before);
   out.innerHTML = `<h2>${from.name} ${tape(me.color)}${josa(me.color, "을", "를")} 푼다면</h2>${convTable(graded.filter(([k]) => k !== me.brand).map(([k, b]) => [b.name, res[k], feltOf(k) || feltOf(me.brand)]))}`;
