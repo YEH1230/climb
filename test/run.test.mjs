@@ -148,3 +148,10 @@ test("새 주를 오래 받지 못하면 모든 화면이 며칠 전 자료인�
   for (const h of await made(30)) assert.match(h, /<p data-late>새 주를 아직 받지 못해 (29|30)일 전 자료예요/);
   for (const h of await made(3)) assert.match(h, /<p data-late hidden><\/p>/);
 });
+test("공개 주소를 넣어 만든 화면도 링크 검사를 통과하고, 끊긴 링크는 잡는다", async (t) => {
+  const d = tmp(t), at = { DIST: d, SITE_URL: "https://example.org/climb" };
+  assert.equal((await run(["scripts/build.mjs"], at)).code, 0);
+  assert.equal((await run(["scripts/check.mjs"], { DIST: d })).code, 0);
+  fs.rmSync(path.join(d, "gyms"), { recursive: true });
+  assert.equal((await run(["scripts/check.mjs"], { DIST: d })).code, 1);
+});

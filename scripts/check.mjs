@@ -4,12 +4,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 const dist = process.env.DIST || fileURLToPath(new URL("../dist", import.meta.url)), files = fs.readdirSync(dist, { recursive: true }).map(String), bad = [];
 const text = files.filter((f) => /\.(html|js|css|json|txt|xml)$/.test(f)).map((f) => [f, fs.readFileSync(path.join(dist, f), "utf8")]);
+// 주소를 넣어 만들면 404 화면은 /climb/처럼 사이트 주소에서 시작하는 링크를 쓴다. 그 앞부분은 dist의 맨 위와 같다
+const home = text.find(([f]) => f === "index.html")?.[1].match(/<link rel="canonical" href="([^"]+)"/)?.[1], base = home ? new URL(home).pathname : "/";
 let links = 0;
 for (const [f, t] of text.filter(([f]) => f.endsWith(".html"))) {
   if (!t.includes("GenRank.com")) bad.push(`${f}: 출처 표시가 없습니다`);
   for (const [, to] of t.matchAll(/(?:href|src)="([^"#:?]+)(?:[#?][^"]*)?"/g)) {
     links++;
-    const at = path.join(dist, to.startsWith("/") ? "" : path.dirname(f), decodeURIComponent(to));
+    const at = to.startsWith(base) ? path.join(dist, decodeURIComponent(to.slice(base.length))) : path.join(dist, to.startsWith("/") ? "" : path.dirname(f), decodeURIComponent(to));
     if (!fs.existsSync(to.endsWith("/") ? path.join(at, "index.html") : at)) bad.push(`${f}: ${to} 가 없습니다`);
   }
 }
