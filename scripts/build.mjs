@@ -125,8 +125,8 @@ const fresh = firstSaid(facts, G.gyms, gen?.week).filter((f) => KIND[f.kind]).ma
 const first = [...plan].sort((a, b) => b.plan.answers - a.plan.answers)[0];
 page("index.html", {
   title: "새벽: 오늘 새 문제가 나온 서울 클라이밍장", desc: "오늘 가면 어느 암장에 새 문제가 있을까요? AI 답변에서 새 문제 나오는 요일을 모아 오늘 갈 암장과 내가 처음 풀 색을 알려 드려요.",
-  h1: "오늘 어느 암장에 갈까요?", lead: "암장은 벽의 홀드를 자주 갈아 새 문제를 내요. 벽이 새로워진 곳과 먼저 풀 색을 알려 드려요.",
-  body: `<section class="scene" id="scene">${first ? scene(first, { up: "{up}", color: start(first), colors: grades.brands[first.key].colors.map((c) => c[0]) }) : ""}</section>${cols(`${me}<section class="card"><div class="days" id="days" role="group" aria-label="가는 날"></div></section>${closedAnswers ? links([["{up}ai/#closed", `AI 답변 ${closedAnswers}개가 문 닫은 지점을 아직 있다고 했어요`]]) : ""}`,
+  h1: "오늘 어느 암장에 갈까요?", lead: "벽의 홀드를 갈아 새 문제가 나온 암장을 알려 드려요.",
+  body: `<section class="card slim"><div class="days" id="days" role="group" aria-label="가는 날"></div></section><section class="scene" id="scene">${first ? scene(first, { up: "{up}", color: start(first), colors: grades.brands[first.key].colors.map((c) => c[0]) }) : ""}</section>${cols(`${me}${closedAnswers ? links([["{up}ai/#closed", `AI 답변 ${closedAnswers}개가 문 닫은 지점을 아직 있다고 했어요`]]) : ""}`,
     `<section id="board" aria-live="polite"><h2>새 문제가 나오는 암장</h2><ul class="list">${plan.map((g) => gymRow(g, { color: start(g), tags: [`${dayText(g.days)}마다`] })).join("")}</ul></section>
 <section id="log" hidden></section>
 <section><h2>원하는 조건이 있나요?</h2><div class="chips">${WANTS.filter((w) => w.slug).map((w) => `<a class="chip" href="{up}find/${w.slug}/">${w.label}</a>`).join("")}</div></section>
