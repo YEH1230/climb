@@ -51,6 +51,7 @@ nav.menu{position:fixed;inset:auto 0 0;z-index:10;display:grid;grid-template-col
 .chips,.tapes{display:flex;flex-wrap:wrap;gap:var(--s2)}
 .chip{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:var(--s1) var(--s4);border:1.5px solid var(--edge);border-radius:99px;background:var(--card);line-height:1.3;text-decoration:none}
 .chip:is([aria-pressed=true],[aria-current]){background:var(--ink);border-color:var(--ink);color:#fff;font-weight:700}
+.btn.sub[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 .sorts{display:flex;margin-left:auto;padding:3px;border-radius:99px;background:var(--line)}.sorts .chip{min-height:38px;padding:0 var(--s3);border:0;background:none;font-size:var(--t1);position:relative}.sorts .chip::after{content:"";position:absolute;inset:-6px 0}.sorts .chip[aria-pressed=true]{background:var(--card);color:var(--ink)}
 .tapes button{border:0;background:none;padding:0;border-radius:2px}.tapes .tape,.tapes a .tape{display:grid;place-items:center;min-width:60px;min-height:44px}.tapes :is([aria-pressed=true],[aria-current]) .tape{box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--ink)}.tapes a{text-decoration:none}
 .days{min-height:60px;display:grid;grid-template-columns:repeat(7,1fr);gap:var(--s1)}.days button{display:grid;justify-items:center;align-content:center;min-height:60px;padding:0;border:0;border-radius:var(--r1);background:none;line-height:1.3}.days button[aria-pressed=true]{background:var(--ink);color:#fff;font-weight:700}.days [aria-pressed=true] small{color:#fff}

@@ -228,32 +228,41 @@ function table() {
   if (!tones) { tones = new Float32Array(3 << 18); for (let i = 0; i < 1 << 18; i++) tones.set(tone([((i >> 12) << 2) + 2, (((i >> 6) & 63) << 2) + 2, ((i & 63) << 2) + 2]), i * 3); }
   return tones;
 }
-// 가장 넓게 깔린 색들. 홀드보다 벽이 넓으므로 벽의 색으로 본다.
-export function wallColors(data) {
-  const bins = new Map(); let n = 0;
+// 그림에 넓게 깔린 색들 [r, g, b, 넓이(0~1)], 넓은 것부터. 벽은 조명과 초크 때문에 한 색이 아니라, 비슷한 색끼리 묶어 여러 개로 둔다. 큰 홀드의 색도 든다.
+export function mainColors(data) {
+  const t = table(), bins = new Map(), out = []; let n = 0;
   for (let i = 0; i < data.length; i += 52) {
-    const k = ((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4), b = bins.get(k) ?? [0, 0, 0, 0];
+    const c = cell(data[i], data[i + 1], data[i + 2]) * 3, k = (Math.round(t[c] / 6) + 32) * 16384 + (Math.round(t[c + 1] / 6) + 64) * 128 + Math.round(t[c + 2] / 6) + 64, b = bins.get(k) ?? [0, 0, 0, 0];
     b[0]++; b[1] += data[i]; b[2] += data[i + 1]; b[3] += data[i + 2]; bins.set(k, b); n++;
   }
-  return [...bins.values()].filter((b) => b[0] > n * 0.05).sort((a, b) => b[0] - a[0]).slice(0, 6).map((b) => [b[1] / b[0], b[2] / b[0], b[3] / b[0]]);
+  for (const [m, r, g, b] of [...bins.values()].sort((a, b) => b[0] - a[0])) {
+    const rgb = [r / m, g / m, b / m], p = tone(rgb), near = out.find((o) => gap(o.p, p) < 9);
+    if (near) near.m += m; else out.push({ rgb, p, m });
+  }
+  return out.filter((o) => o.m > n * 0.006).slice(0, 40).map((o) => [...o.rgb, o.m / n]);
 }
-// 켤 색의 표를 만든다. ref는 누른 홀드의 색, wide는 비슷한 색을 받아들이는 폭(1이 보통). 벽의 색에 더 가까우면 끈다. 벽을 눌렀으면 null.
-export function picker(ref, wall, wide = 1) {
-  const t = table(), p = tone(ref), w = wall.map(tone), on = new Uint8Array(1 << 18);
-  if (w.some((q) => gap(p, q) < 6)) return null;
-  for (let i = 0, j = 0; i < on.length; i++, j += 3) {
-    const d = Math.hypot(t[j] - p[0], t[j + 1] - p[1], t[j + 2] - p[2]);
-    if (d < 17 * wide && w.every((x) => Math.hypot(t[j] - x[0], t[j + 1] - x[1], t[j + 2] - x[2]) > d)) on[i] = 1;
+// 누른 홀드의 색 p에서 얼마나 먼가. 뚜렷한 색은 색상만 엄하게 보고, 그늘(밝기)과 초크(옅어짐)로 생긴 차이는 줄여 본다. 흰색, 회색, 검정은 밝기로 가른다. 영상에서 수십만 번 부르므로 제곱으로 돌려준다.
+function ruler(p) {
+  const s = Math.hypot(p[1], p[2]), k = Math.min(1, Math.max(0, (s - 12) / 16)), light = 0.8 - 0.45 * k, pale = 1 - 0.6 * k, x = s ? p[1] / s : 0, y = s ? p[2] / s : 0;
+  return (l, a, b, q) => { const u = a - q[1], v = b - q[2]; const e = (l - q[0]) * light, f = (u * x + v * y) * pale, g = u * y - v * x; return e * e + f * f + g * g; };
+}
+// 켤 색의 표를 만든다. refs는 누른 홀드들의 색, others는 mainColors(이 중 누른 색과 아주 가까운 것은 같은 홀드의 그늘로 본다. 벽만큼 넓으면 더 엄하게), wide는 비슷한 색을 받아들이는 폭(1이 보통). 벽이나 다른 홀드의 색에 훨씬 가까우면 끈다.
+// 폭들은 네 브랜드의 풀이 영상 화면 네 장에서 정하고 다른 네 장으로 확인했다.
+export function picker(refs, others, wide = 1) {
+  const t = table(), on = new Uint8Array(1 << 18), marks = refs.map((r) => { const p = tone(r); return { p, far: ruler(p) }; });
+  const rest = others.map((o) => [...tone(o), o[3]]).filter((q) => marks.every(({ p, far }) => far(q[0], q[1], q[2], p) > (q[3] > 0.1 ? 9 : 16) ** 2));
+  for (let i = 0, j = 0; i < on.length; i++, j += 3) for (const { p, far } of marks) {
+    const d = far(t[j], t[j + 1], t[j + 2], p);
+    if (d < (24 * wide) ** 2 && rest.every((q) => far(t[j], t[j + 1], t[j + 2], q) > d * 0.49)) { on[i] = 1; break; }
   }
   return on;
 }
-// 카메라는 비추는 곳마다 노출을 바꾼다. 누를 때와 지금의 벽 색을 견줘 그만큼 기준색도 옮긴다. 벽의 색 자체가 다른 곳이면 옮기지 않는다(null).
+// 카메라는 비추는 곳마다 노출을 바꾼다. 누를 때 가장 넓던 색(was)이 지금 얼마나 밝은지 보고 기준색도 그만큼 옮긴다. 그 색이 안 보이면 옮기지 않는다(null).
 export function relight(first, was, now) {
-  if (!was || !now) return null;
-  const a = tone(was), b = tone(now);
-  return Math.hypot(a[1] - b[1], a[2] - b[2]) < 9 ? first.map((v, i) => Math.min(255, (v * now[i]) / Math.max(1, was[i]))) : null;
+  const a = was && tone(was), hit = a && now.find((c) => { const b = tone(c); return Math.hypot(a[1] - b[1], a[2] - b[2]) < 9; });
+  return hit ? first.map((v, i) => Math.min(255, (v * hit[i]) / Math.max(1, was[i]))) : null;
 }
-// 고른 색만 남기고 나머지는 회색으로 가라앉힌다(data를 바로 고친다). 켜진 홀드 덩어리의 수를 돌려준다.
+// 고른 색만 남기고 나머지는 회색으로 가라앉힌다(data를 바로 고친다). 켜진 홀드 덩어리의 수와 켜진 넓이(area, 0~1)를 돌려준다.
 // 잡음에 속지 않게 점이 아니라 4x4 칸의 평균색으로 가른다.
 export function lightUp(data, w, h, on) {
   const S = 4, cw = Math.ceil(w / S), ch = Math.ceil(h / S), avg = new Float32Array(cw * ch * 4), keep = new Uint8Array(cw * ch);
@@ -274,5 +283,5 @@ export function lightUp(data, w, h, on) {
       data[i] = data[i] * m + g; data[i + 1] = data[i + 1] * m + g; data[i + 2] = data[i + 2] * m + g;
     }
   }
-  return { count, keep, cw };
+  return { count, area: keep.reduce((n, v) => n + !!v, 0) / keep.length, keep, cw };
 }

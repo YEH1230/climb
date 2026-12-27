@@ -50,23 +50,26 @@ test("추천은 자료 없는 암장을 따로 둔다", () => {
   assert.ok(r.unknown.every((x) => ["son", "damjang"].includes(x.gym.brand)));
 });
 test("크루 링크 왕복", () => assert.deepEqual(c.decodeCrew(c.encodeCrew({ m: [["은한", "강남"]] })), { m: [["은한", "강남"]] }));
-// 그린 벽으로 잰 값이다. 실제 벽 사진으로는 아직 재지 못했다.
+// 그린 벽으로 잰 값이다. 실제 벽에서는 훨씬 낮다(README의 "알아 둘 한계"). 실제 벽에 맞추느라 색을 넓게 받아들여, 여기서 잘못 켜는 비율의 한도는 2%에서 5%로 늘었다.
 for (const [name, light] of Object.entries(LIGHTS)) test(`한 문제만 켜기: ${name}`, () => {
-  const img = wall({ light, base: WALLS.나무, seed: 3 }), back = c.wallColors(img.data), size = img.holds.map((_, i) => img.id.reduce((n, v) => n + (v === i), 0));
+  const img = wall({ light, base: WALLS.나무, seed: 3 }), back = c.mainColors(img.data), size = img.holds.map((_, i) => img.id.reduce((n, v) => n + (v === i), 0));
   let hit = 0, mine = 0, wrong = 0, others = 0;
   for (const color of Object.keys(HOLDS)) {
     const h = img.holds.find((x) => x.name === color), at = [...Array(25).keys()].map((i) => ((Math.round(h.y) + (i % 5) - 2) * img.w + Math.round(h.x) + Math.floor(i / 5) - 2) * 4);
     const near = [0, 1, 2].map((k) => at.map((p) => img.data[p + k]).sort((x, y) => x - y)[12]);
-    const on = c.picker(near, back), r = on && c.lightUp(img.data.slice(), img.w, img.h, on), lit = size.map(() => 0);
-    if (r) img.id.forEach((v, i) => { if (v >= 0 && r.keep[((i / img.w) >> 2) * r.cw + ((i % img.w) >> 2)]) lit[v]++; });
+    const on = c.picker([near], back), r = c.lightUp(img.data.slice(), img.w, img.h, on), lit = size.map(() => 0);
+    img.id.forEach((v, i) => { if (v >= 0 && r.keep[((i / img.w) >> 2) * r.cw + ((i % img.w) >> 2)]) lit[v]++; });
     img.holds.forEach((x, i) => { const full = lit[i] > size[i] / 2; if (x.name === color) { mine++; hit += full; } else { others++; wrong += full; } });
   }
-  assert.ok(hit / mine >= 0.9 && wrong / others <= 0.02, `켠 비율 ${hit}/${mine}, 잘못 켠 비율 ${wrong}/${others}`);
+  assert.ok(hit / mine >= 0.9 && wrong / others <= 0.05, `켠 비율 ${hit}/${mine}, 잘못 켠 비율 ${wrong}/${others}`);
 });
-test("한 문제만 켜기: 벽을 누르면 고르지 않고, 노출이 바뀌면 기준색도 옮긴다", () => {
-  assert.equal(c.picker([200, 180, 150], [[203, 182, 151]]), null);
-  assert.deepEqual(c.relight([200, 80, 80], [200, 180, 150], [100, 90, 75]), [100, 40, 40]); // 벽이 반으로 어두워지면 기준색도 같이
-  assert.equal(c.relight([200, 80, 80], [200, 180, 150], [90, 110, 190]), null); // 다른 색 벽
+test("한 문제만 켜기: 벽을 누르면 넓이로 알아채고, 홀드를 더하면 줄지 않고, 노출이 바뀌면 기준색도 옮긴다", () => {
+  const img = wall({ light: LIGHTS.보통, base: WALLS.나무, seed: 3 }), list = c.mainColors(img.data), lit = (...refs) => c.lightUp(img.data.slice(), img.w, img.h, c.picker(refs, list));
+  assert.ok(lit(list[0]).area > 0.3, "벽을 누름");
+  const [a, b] = ["빨강", "파랑"].map((n) => { const h = img.holds.find((x) => x.name === n), i = (Math.round(h.y) * img.w + Math.round(h.x)) * 4; return [...img.data.slice(i, i + 3)]; });
+  const one = lit(a), two = lit(a, b); assert.ok(one.area > 0 && one.area < 0.3 && two.area > one.area && two.area < 0.3);
+  assert.deepEqual(c.relight([200, 80, 80], [200, 180, 150], [[100, 90, 75]]), [100, 40, 40]); // 벽이 반으로 어두워지면 기준색도 같이
+  assert.equal(c.relight([200, 80, 80], [200, 180, 150], [[90, 110, 190]]), null); // 다른 색 벽
 });
 test("체감 보정은 더 쉬운 색으로 옮긴다", () => {
   assert.equal(c.convert(grades, "theclimb", "빨강", "seoulforest", 4).split.table, "남색");

@@ -1,11 +1,11 @@
 // 한 문제만 켜는 카메라. 카메라, 사진, 연습용 벽이 같은 길을 지난다: 그림 한 장 → 누른 홀드의 색 → 그 색만 남기기. 그림은 기기 밖으로 보내지 않는다.
-import { colorNames, picker, lightUp, wallColors, relight } from "./core.js";
+import { colorNames, picker, lightUp, mainColors, relight } from "./core.js";
 import { $, onMe, store, toBrand } from "./ui.js";
 import { grades } from "./data.js";
 import { SHAPES, tape, tapes } from "./parts.js";
-const cv = $("#cv"), dot = $("#dot"), out = $("#verdict"), pal = $("#palette"), level = $("#level"), hereBox = $("#here"), all = $("#all"), cam = $("#cam"), wide = $("#wide"), cx = cv.getContext("2d", { willReadFrequently: true });
+const cv = $("#cv"), dot = $("#dot"), out = $("#verdict"), pal = $("#palette"), level = $("#level"), hereBox = $("#here"), all = $("#all"), cam = $("#cam"), wide = $("#wide"), more = $("#more"), cx = cv.getContext("2d", { willReadFrequently: true });
 const ok = (k) => !!grades.brands[k]?.colors.length, asked = location.hash.slice(1); // 암장 화면에서 /photo/#seoulforest로 온다
-let here = [asked, store.get("here")].find(ok) ?? "seoulforest", mode = "practice", base = null, first = null, ref = null, back = null, on = null, mark = null, video = null, starts = [], said = 0;
+let here = [asked, store.get("here")].find(ok) ?? "seoulforest", mode = "practice", base = null, taps = [], adding = false, area = 0, on = null, mark = null, video = null, starts = [], said = 0;
 const PAINT = { 흰색: "#f2f2ee", 노랑: "#f2ce28", 주황: "#ec7e22", 초록: "#288c48", 파랑: "#2c6ed4", 남색: "#1c3070", 빨강: "#ce2a2a", 핑크: "#e25496", 보라: "#7640b2", 회색: "#8c8f8f", 갈색: "#744a2a", 검정: "#1a1a1c" };
 const colors = () => colorNames(grades.brands[here]);
 const mine = () => { const r = toBrand(here); return r.beyond === "hard" ? null : r.match ?? r.start; };
@@ -34,6 +34,8 @@ function practice() {
 }
 const sticker = ({ x, y, m }) => { cx.save(); cx.translate(x + 26, y - 46); cx.rotate(-0.24); cx.fillStyle = "#fff"; cx.fillRect(-42, -16, 84, 32); cx.fillStyle = PAINT[m]; cx.fillRect(-38, -12, 76, 24); cx.restore(); };
 
+// 누른 홀드는 taps에 { rgb: 누른 색, back: 그때 가장 넓던 색, now: 지금 밝기로 옮긴 색 }으로 쌓는다. 보통은 하나이고, "빠진 홀드 더하기"로 넷까지 는다.
+const MOST = 4, WALL = 0.3; // 한 번 눌러 그림의 30%가 넘게 켜지면 홀드가 아니라 벽을 누른 것으로 본다
 // 지금 그림에 색 고르기를 입힌다. base는 고치지 않은 원래 그림이다.
 function paint() {
   const d = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height), r = on && lightUp(d.data, d.width, d.height, on);
@@ -44,20 +46,27 @@ function paint() {
 function press(x, y, title) {
   const s = 4, w = base.width, v = [[], [], []];
   for (let b = Math.max(0, y - s); b <= Math.min(base.height - 1, y + s); b++) for (let a = Math.max(0, x - s); a <= Math.min(w - 1, x + s); a++) { const i = ((b | 0) * w + (a | 0)) * 4; for (const j of [0, 1, 2]) v[j].push(base.data[i + j]); }
-  back = wallColors(base.data)[0]; first = ref = v.map((l) => l.sort((a, b) => a - b)[l.length >> 1]);
-  light(title);
-  dot.hidden = !!title; dot.style.left = `${(x / w) * 100}%`; dot.style.top = `${(y / base.height) * 100}%`; dot.style.background = `rgb(${first})`;
+  const rgb = v.map((l) => l.sort((a, b) => a - b)[l.length >> 1]), was = taps, plus = adding, before = plus ? area : 0;
+  taps = [...(plus ? was : []), { rgb, back: mainColors(base.data)[0], now: rgb }]; add(false);
+  if (light(title) - before > WALL) { // 벽이다. 더하던 중이면 앞서 켠 것은 남긴다
+    taps = plus ? was : []; if (taps.length) light(); else reset();
+    return say("벽과 색이 비슷해요", plus ? "이 홀드는 색으로 가를 수 없어요. 켜 둔 홀드는 그대로예요." : "홀드 가운데를 다시 눌러 주세요. 벽과 같은 색 홀드는 가를 수 없어요.");
+  }
+  dot.hidden = !!title; dot.style.left = `${(x / w) * 100}%`; dot.style.top = `${(y / base.height) * 100}%`; dot.style.background = `rgb(${rgb})`;
 }
+const pick = (list) => picker(taps.map((t) => t.now), list, Number(wide.value));
+function add(v) { adding = v; more.setAttribute("aria-pressed", v); }
 function light(title) {
-  on = picker(ref, wallColors(base.data), Number(wide.value));
-  const r = paint(); all.hidden = !on; $("#width").hidden = !on || mode === "practice";
-  if (!on) return say("벽과 색이 같아요", "홀드 가운데를 다시 눌러 주세요.");
-  say(title ?? `같은 색 홀드 ${r.count}개를 켰어요`, title ? "다른 홀드도 눌러 보세요. 누른 것과 같은 색만 남아요." : "색으로만 골랐어요. 옆 문제의 같은 색 홀드도 켜질 수 있으니 벽의 표시도 확인하세요.");
+  on = pick(mainColors(base.data));
+  const r = paint(); all.hidden = false; $("#width").hidden = more.hidden = mode === "practice"; more.disabled = taps.length >= MOST;
+  say(title ?? `${taps.length > 1 ? "비슷한" : "같은"} 색 홀드 ${r.count}개를 켰어요`, title ? "다른 홀드도 눌러 보세요. 누른 것과 같은 색만 남아요." : "색으로만 골랐어요. 옆 문제의 같은 색 홀드도 켜질 수 있으니 벽의 표시도 확인하세요.");
+  return (area = r.area);
 }
 function reset() {
-  on = first = ref = null; dot.hidden = all.hidden = true; $("#width").hidden = true; if (base) paint();
+  on = null; taps = []; add(false); dot.hidden = all.hidden = more.hidden = true; $("#width").hidden = true; if (base) paint();
   say(mode === "practice" ? "연습용 벽이에요. 홀드를 눌러 보세요" : "시작 홀드를 누르세요", "누른 홀드와 같은 색만 남기고 나머지는 회색으로 바꿔요.");
 }
+more.onclick = () => { add(!adding); if (adding) say("빠진 홀드를 누르세요", "그 홀드와 비슷한 색도 함께 켜요."); else light(); };
 
 function stop() { // 카메라를 끄고 마지막 장면을 사진처럼 남긴다
   if (!video) return;
@@ -72,7 +81,7 @@ function frame() {
     cx.drawImage(video, 0, 0, w, h); base = cx.getImageData(0, 0, w, h);
     if (on) {
       const now = performance.now();
-      if (now - said > 300) { said = now; const wall = wallColors(base.data); ref = relight(first, back, wall[0]) ?? ref; on = picker(ref, wall, Number(wide.value)) ?? on; }
+      if (now - said > 300) { said = now; const list = mainColors(base.data); for (const t of taps) t.now = relight(t.rgb, t.back, list) ?? t.now; on = pick(list); }
       paint();
     }
   }
@@ -104,7 +113,7 @@ $("#file").onchange = async (e) => {
 };
 cv.onclick = (e) => { if (!base) return; const r = cv.getBoundingClientRect(); press(Math.round(((e.clientX - r.left) * base.width) / r.width), Math.round(((e.clientY - r.top) * base.height) / r.height)); };
 all.onclick = () => { reset(); out.querySelector("h2").tabIndex = -1; out.querySelector("h2").focus({ preventScroll: true }); };
-wide.oninput = () => ref && light();
+wide.oninput = () => taps.length && light();
 
 // 난이도 표시의 색을 고르면 내 수준과 견준다. 홀드 색으로는 난이도를 말하지 않는다.
 function verdict() {
