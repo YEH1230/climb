@@ -179,6 +179,35 @@ export function setsSince(visit, now, days, last, every) {
 // 추천 순서. 가는 시간 1분과 문제가 하루 묵은 것을 1:3으로 견준다. 요일을 모르면 확실한 곳이 앞서도록 주기의 뒤쪽으로 본다.
 // 다녀온 뒤로 바뀐 것이 없으면 뒤로 보낸다. 작을수록 좋다.
 // 세팅하는 날은 문제를 아직 붙이는 중이라, 순서에서는 하루 된 문제와 이틀 된 문제 사이로 본다. 요일을 모르면 99.
+
+// AI가 말한 요일이 맞았는지 남긴 답: [{ g: 암장, d: 새 문제가 나왔다고 한 날, v: 1 맞음 | -1 다름, days: 그때 AI가 말한 요일 }]
+// 예전에는 암장마다 하나씩 날짜 없이 { 암장: { v, days } }로 남겼다. 그것은 d가 null인 답 하나로 읽는다.
+export function readSaid(kept) {
+  const l = Array.isArray(kept) ? kept : Object.entries(kept && typeof kept === "object" ? kept : {}).map(([g, c]) => ({ ...c, g, d: null }));
+  return l.filter((c) => c && typeof c.g === "string" && (c.v === 1 || c.v === -1) && Array.isArray(c.days) && (c.d === null || /^\d{4}-\d\d-\d\d$/.test(c.d)));
+}
+const sameDays = (c, g) => c.g === g.id && !!g.days && String(c.days) === String(g.days);
+// 그 요일을 두고 가장 나중 날에 남긴 답. AI의 말이 바뀌면 예전 답은 새 요일에 쓰지 않는다. d를 주면 그 날의 답만 본다.
+export const saidOf = (list, g, d) => (d ? list.find((c) => c.g === g.id && c.d === d) : list.filter((c) => sameDays(c, g)).sort((a, b) => (b.d ?? "").localeCompare(a.d ?? ""))[0]) ?? null;
+// 한 암장의 같은 날은 한 번만 남고, v가 0이면 지운다. 날짜 없는 예전 답은 언제 것인지 몰라, 같은 요일에 새로 답하면 그 답으로 바꾼다.
+export function answerSaid(list, g, d, v) {
+  const rest = list.filter((c) => !(c.g === g.id && c.d === d) && !(c.d === null && sameDays(c, g)));
+  return v ? [...rest, { g: g.id, d, v, days: g.days }] : rest;
+}
+export const dayOf = (when) => { const d = noon(when); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+// when이나 그 앞에서 가장 가까운 세팅 날(step -1), 그 뒤로 가장 가까운 세팅 날(step 1)
+export function turnDay(days, when, step = -1) {
+  const d = noon(when); if (step > 0) d.setDate(d.getDate() + 1);
+  while (!days.includes(d.getDay())) d.setDate(d.getDate() + step);
+  return dayOf(d);
+}
+// 확인한 횟수 n, 맞은 횟수 ok, 다음에 확인할 곳 next { g, day }. 다르다고 한 요일은 다시 묻지 않는다. 다녀온 곳, 이른 날, 가까운 곳, 말한 답변이 많은 곳 순서.
+export function scoreSaid(list, gyms, now, { been = () => false, far = () => 0 } = {}) {
+  const mine = list.filter((c) => gyms.some((g) => g.id === c.g));
+  const next = gyms.filter((g) => g.days?.length && g.plan?.answers && !(saidOf(list, g)?.v < 0)).map((g) => ({ g, day: turnDay(g.days, now, 1) }))
+    .sort((a, b) => been(b.g) - been(a.g) || a.day.localeCompare(b.day) || far(a.g) - far(b.g) || b.g.plan.answers - a.g.plan.answers)[0] ?? null;
+  return { n: mine.length, ok: mine.filter((c) => c.v > 0).length, next };
+}
 export const settingDay = (wall) => wall?.n === 0;
 export const newsAge = (wall) => (!wall ? 99 : settingDay(wall) ? 1.5 : wall.n);
 export const pickScore = ({ min, wall, every, since }) => (min ?? 30) + (wall ? Math.min(newsAge(wall), 10) * 3 : every ? every * 14 : 28) + (since && !since.n ? (since.about ? 10 : 20) : 0);

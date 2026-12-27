@@ -1,5 +1,5 @@
 // 브라우저에서 같이 쓰는 것: 이 기기에만 남는 기록, 내 정보, 달력, 복사
-import { convert, dataAge, colorNames, colorSpot, buildGraph, minutesFrom, wallOn, setsSince } from "./core.js";
+import { convert, dataAge, readSaid, saidOf, answerSaid, turnDay, scoreSaid, colorNames, colorSpot, buildGraph, minutesFrom, wallOn, setsSince } from "./core.js";
 import { grades, gyms, subway, measured } from "./data.js";
 import { chips, tapes, meBar, lateText } from "./parts.js";
 export const $ = (s) => document.querySelector(s);
@@ -50,9 +50,13 @@ export const startColor = (key) => { const l = grades.brands[key].colors; if (!l
 
 export const lastSet = (id) => (store.get("sets", {}) ?? {})[id] || ""; // 날짜 글자 그대로
 export const saveSet = (id, d) => { const all = store.get("sets", {}) ?? {}; if (d) all[id] = d; else delete all[id]; store.set("sets", all); };
-// 직접 가 보니 AI가 말한 요일이 맞았는지(1) 달랐는지(-1). AI의 말이 바뀌면 예전 확인은 쓰지 않는다.
-export const checked = (g) => { const c = (store.get("said", {}) ?? {})[g.id]; return c && g.days && String(c.days) === String(g.days) ? c.v : 0; };
-export const check = (g, v) => { const all = store.get("said", {}) ?? {}; if (v) all[g.id] = { v, days: g.days }; else delete all[g.id]; store.set("said", all); };
+// 직접 가 보니 AI가 말한 요일이 맞았는지(1) 달랐는지(-1), 답이 없으면 0. day("2026-12-24")를 주면 그 날의 답, 없으면 지금 요일을 쓸지 정하는 답.
+const saids = () => readSaid(store.get("said"));
+export const checked = (g, day) => saidOf(saids(), g, day)?.v ?? 0;
+// v가 0이면 되돌린다. day가 없으면 이미 남긴 답의 날, 그것도 없으면 오늘까지 가장 가까운 세팅 날.
+export const check = (g, v, day) => { const l = saids(); store.set("said", answerSaid(l, g, day ?? saidOf(l, g)?.d ?? turnDay(g.days, new Date()), v)); };
+// { n: 확인한 횟수, ok: 맞은 횟수, next: { g, day } | null }
+export const score = (now = new Date()) => { const min = minutes(); return scoreSaid(saids(), gyms, now, { been: (g) => visits(g.id).length > 0, far: (g) => min(g) ?? 999 }); };
 const daysOf = (g) => (checked(g) < 0 ? null : g.days);
 export const wallOf = (g, when = new Date()) => wallOn(when, daysOf(g), lastSet(g.id), g.every?.v);
 

@@ -145,3 +145,31 @@ test("자료가 열흘째 그대로면 묵은 것으로 본다", () => {
   assert.deepEqual(at("2027-01-06"), { days: 10, late: true });
   assert.equal(c.dataAge(null).late, false);
 });
+
+test("AI의 말을 확인한 답: 세고, 되돌리고, 말이 바뀌면 예전 답을 쓰지 않는다", () => {
+  const a = { id: "a", days: [2], plan: { answers: 3 } }, b = { id: "b", days: [3, 4], plan: { answers: 1 } }, site = { id: "site", days: [1], plan: { answers: 0 } }, none = { id: "none", days: null, plan: null }, all = [a, b, site, none];
+  const now = new Date("2026-12-27T19:00"); // 일요일
+  assert.deepEqual(c.scoreSaid([], all, now), { n: 0, ok: 0, next: { g: a, day: "2026-12-29" } }); // 처음 온 사람에게도 다음에 확인할 곳이 있다. 지점 안내로 안 곳은 묻지 않는다
+  let l = c.answerSaid([], a, "2026-12-22", 1);
+  l = c.answerSaid(l, a, "2026-12-22", 1); assert.equal(l.length, 1); // 같은 날을 두 번 눌러도 한 번
+  l = c.answerSaid(l, a, "2026-12-22", -1);
+  assert.deepEqual(c.scoreSaid(l, all, now), { n: 1, ok: 0, next: { g: b, day: "2026-12-30" } }); // 다르다고 한 곳은 빠지고 다음 곳
+  assert.deepEqual(c.answerSaid(l, a, "2026-12-22", 0), []); // 되돌리면 처음으로
+  l = c.answerSaid(c.answerSaid(l, a, "2026-12-29", 1), b, "2026-12-24", 1);
+  const s = c.scoreSaid(l, all, now); assert.deepEqual([s.n, s.ok], [3, 2]);
+  assert.equal(c.saidOf(l, a).v, 1); assert.equal(c.saidOf(l, a, "2026-12-22").v, -1); assert.equal(c.saidOf(l, a, "2026-12-15"), null); // 나중 날의 답을 쓰되 날마다 답이 남는다
+  const no = c.answerSaid([], a, "2026-12-22", -1), moved = { ...a, days: [5] };
+  assert.equal(c.saidOf(no, moved), null); assert.deepEqual(c.scoreSaid(no, [moved], now), { n: 1, ok: 0, next: { g: moved, day: "2027-01-01" } });
+  assert.equal(c.scoreSaid([], [a, b], now, { been: (g) => g.id === "b" }).next.g, b); // 다녀온 곳 먼저
+  assert.equal(c.scoreSaid([], [none, site], now).next, null);
+  assert.equal(c.turnDay([2], new Date("2026-12-29T23:30")), "2026-12-29"); assert.equal(c.turnDay([2], new Date("2026-12-29T00:10"), 1), "2027-01-05");
+});
+test("날짜 없이 남긴 예전 답도 읽는다", () => {
+  const a = { id: "a", days: [2], plan: { answers: 3 } }, old = c.readSaid({ a: { v: -1, days: [2] }, gone: { v: 1, days: [1] } });
+  assert.equal(c.saidOf(old, a).v, -1);
+  assert.deepEqual([c.scoreSaid(old, [a], new Date()).n, c.scoreSaid(old, [a], new Date()).next], [1, null]);
+  assert.deepEqual(c.answerSaid(old, a, "2026-12-22", 0).map((x) => x.g), ["gone"]); // 되돌리면 예전 답도 풀린다
+  assert.equal(c.answerSaid(old, a, "2026-12-22", 1).filter((x) => x.g === "a").length, 1); // 두 번으로 세지 않는다
+  const l = c.answerSaid(old, a, "2026-12-22", 1); assert.deepEqual(c.readSaid(JSON.parse(JSON.stringify(l))), l);
+  for (const bad of [null, "x", 3, [null, { g: "a", v: 2, days: [1], d: null }, { g: "a", v: 1, days: [1], d: "어제" }], { a: null }]) assert.deepEqual(c.readSaid(bad), []);
+});
