@@ -44,7 +44,7 @@ const byAi = [...Map.groupBy(setAnswered, (a) => a.ai)].map(([ai, l]) => `${ai} 
 const speakers = `${byAi.join(", ")}예요.${mute.length ? ` ${mute.join(", ")}의 답변에는 요일이 없었어요.` : ""}`;
 // 암장을 고르는 이유: 지점마다 그렇게 말한 답의 수와 대표 인용. 그 지점 이름이 든 인용을 먼저 고른다.
 const WANTS = [
-  { key: "learn", slug: "초보", label: "초보 강습", title: "초보가 배우기 좋다고 한 서울 암장" },
+  { key: "learn", slug: "초보", label: "초보에게 추천", title: "초보에게 추천한 서울 암장" },
   { key: "fresh", label: "새 문제" },
   { key: "room", slug: "넓은곳", label: "넓은 곳", title: "넓고 쾌적하다고 한 서울 암장" },
   { key: "endure", slug: "지구력", label: "지구력벽·보드", title: "지구력벽, 리드, 보드가 있다고 한 서울 암장" },
@@ -140,7 +140,7 @@ for (const [d, l] of dayPages) page(`day/${DAY[d]}/index.html`, { title: `${DAY[
 const findBody = (l, on, after = "") => cols(`${me}<section class="card"><label class="field"><b>이름이나 역</b><input id="word" type="search" autocomplete="off" placeholder="예: 합정역, 피커스"></label><div class="field"><b>조건 <small>여러 개 골라도 돼요</small></b><div class="chips" id="wants">${WANTS.map((w) => `<a class="chip" role="button" data-v="${w.key}" aria-pressed="${w.key === on}" href="{up}${w.slug ? `find/${w.slug}/` : ""}">${w.label}</a>`).join("")}</div></div></section>`,
   `<section id="found" aria-live="polite"><h2>암장 ${l.length}곳</h2><ul class="list">${l.map((g) => gymRow(g, { up: "{up}", color: start(g), more: (on ? [on] : wants(g).map((w) => w.key)).length ? fold("AI가 한 말 보기", reasons(g, on ? [on] : wants(g).map((w) => w.key))) : "" })).join("")}</ul></section>${after}`);
 const alsoFind = `<section><h2>다른 방법으로 찾기</h2>${links([["{up}find/리드/", "로프 타는 리드벽"], ["{up}vs/", "두세 곳 비교하기"]])}</section>`;
-page("find/index.html", { title: "나한테 맞는 서울 클라이밍장 찾기 | 새벽", desc: "초보 강습, 넓은 곳, 지구력벽, 샤워실. 원하는 조건을 고르면 AI 답변이 그렇게 말한 서울 암장을 근거와 함께 보여 드려요.",
+page("find/index.html", { title: "나한테 맞는 서울 클라이밍장 찾기 | 새벽", desc: "초보에게 추천, 넓은 곳, 지구력벽, 샤워실. 원하는 조건을 고르면 AI 답변이 그렇게 말한 서울 암장을 근거와 함께 보여 드려요.",
   h1: "어떤 암장을 찾으세요?", lead: "조건을 고르면 맞는 암장을 보여 드려요.", tabs: "find", body: findBody(gyms, null, alsoFind), script: "find.js" });
 for (const w of WANTS.filter((x) => x.slug)) {
   const l = gyms.filter((g) => g.why[w.key]).sort((a, b) => b.why[w.key].n - a.why[w.key].n);
