@@ -6,6 +6,7 @@ import { readGenrank, write, Told } from "./io.mjs";
 const KEY = process.env.GENRANK_API_KEY?.trim();
 const BASE = process.env.GENRANK_BASE || "https://www.genrank.com/api/v2";
 let gap = Number(process.env.GENRANK_GAP ?? 2100); // 대회 키는 분당 30건. 한도를 넘기면 기본 키(분당 10건)에 맞춰 늦춘다
+const WAIT = Number(process.env.GENRANK_TIMEOUT) || 20000; // 답을 이만큼 기다려 보고 저장된 자료를 쓴다
 const CAT = "services-fitness-climbing", WEEKS = 8;
 const soft = process.argv.includes("--soft"); // npm start: 실패해도 저장해 둔 자료로 계속한다
 const stop = (msg) => { console.error(msg); process.exit(soft ? 0 : 1); };
@@ -22,7 +23,7 @@ async function get(path, params = {}) {
   for (let i = 0; i < 4; i++) {
     await new Promise((f) => setTimeout(f, Math.max(0, last + gap - Date.now())));
     last = Date.now();
-    const r = await fetch(url, { headers: { Authorization: `Bearer ${KEY}` }, signal: AbortSignal.timeout(20000) });
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${KEY}` }, signal: AbortSignal.timeout(WAIT) });
     if (r.ok) return r.json();
     const { code = "" } = await r.json().catch(() => ({}));
     if (code === "WEEK_NOT_MEASURED") return null;
@@ -85,6 +86,6 @@ try {
   if (readGenrank(OUT).week < top.week_start) console.log(`${top.week_start} 주는 아직 답변이 없어 앞 주 자료를 그대로 씁니다`);
   console.log(`답변 ${n}편을 정리해 저장했습니다`);
 } catch (e) {
-  const offline = e.name === "TimeoutError" || e.message === "fetch failed";
-  stop(e instanceof Told ? e.message : offline ? `GenRank.com에 연결하지 못해 ${kept}. 인터넷을 확인하고 npm run data로 다시 받으세요.` : `GenRank.com 답변을 받다가 멈춰 ${kept}: ${e.message}`);
+  const late = e.name === "TimeoutError", offline = e instanceof TypeError && ["fetch failed", "terminated"].includes(e.message); // terminated: 받는 도중에 끊김
+  stop(e instanceof Told ? e.message : late ? `GenRank.com의 답이 ${WAIT / 1000}초 안에 오지 않아 ${kept}. 잠시 뒤 npm run data로 다시 받으세요.` : offline ? `GenRank.com에 연결하지 못해 ${kept}. 인터넷을 확인하고 npm run data로 다시 받으세요.` : `GenRank.com 답변을 받다가 멈춰 ${kept}: ${e.message}`);
 }

@@ -137,3 +137,11 @@ test("묶어 한 말: 콕 집은 말이 먼저고, 처음 나온 말인지는 �
   assert.deepEqual(first([f({ kind: "room" }), ...many({ kind: "wash" })]), ["p1"]);
   assert.deepEqual(first([f({ kind: "room" }), ...many({ kind: "room", week: "2026-12-20" })]), []);
 });
+
+test("자료가 열흘째 그대로면 묵은 것으로 본다", () => {
+  const at = (d) => c.dataAge("2026-12-27", new Date(`${d}T12:00+09:00`));
+  assert.deepEqual(at("2026-12-27"), { days: 0, late: false });
+  assert.deepEqual(at("2027-01-05"), { days: 9, late: false });
+  assert.deepEqual(at("2027-01-06"), { days: 10, late: true });
+  assert.equal(c.dataAge(null).late, false);
+});

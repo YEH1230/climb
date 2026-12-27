@@ -143,7 +143,7 @@ AI의 말이 틀렸다면 `genrank.json`을 고치지 말고, 읽는 규칙(`src
 | `GENRANK_API_KEY` | 새 자료를 받지 않음 | GenRank.com API 키 |
 | `PORT` | 8000 | 내 컴퓨터에서 열 포트 |
 
-아래는 자동 배포와 테스트에서만 씁니다: `SITE_URL`(배포 주소), `DIST`, `GENRANK_RAW`, `GENRANK_OUT`(파일 위치), `GENRANK_BASE`, `GENRANK_GAP`(API 주소와 호출 간격), `CHROME`(공유 그림을 만들 브라우저).
+아래는 자동 배포와 테스트에서만 씁니다: `SITE_URL`(배포 주소), `DIST`, `GENRANK_RAW`, `GENRANK_OUT`(파일 위치), `GENRANK_BASE`, `GENRANK_GAP`, `GENRANK_TIMEOUT`(API 주소, 호출 간격과 답을 기다리는 시간. 밀리초), `CHROME`(공유 그림을 만들 브라우저).
 
 ## Windows, macOS, Linux에서 똑같이 돌게 하기
 

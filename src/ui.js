@@ -1,8 +1,11 @@
 // 브라우저에서 같이 쓰는 것: 이 기기에만 남는 기록, 내 정보, 달력, 복사
-import { convert, colorNames, colorSpot, buildGraph, minutesFrom, wallOn, setsSince } from "./core.js";
-import { grades, gyms, subway } from "./data.js";
-import { chips, tapes, meBar } from "./parts.js";
+import { convert, dataAge, colorNames, colorSpot, buildGraph, minutesFrom, wallOn, setsSince } from "./core.js";
+import { grades, gyms, subway, measured } from "./data.js";
+import { chips, tapes, meBar, lateText } from "./parts.js";
 export const $ = (s) => document.querySelector(s);
+// 자료가 얼마나 묵었는지는 여는 날에 따라 다르므로 볼 때마다 다시 센다
+const age = dataAge(measured);
+for (const e of document.querySelectorAll("[data-late]")) { e.hidden = !age.late; e.textContent = age.late ? lateText(age) : ""; }
 export const graph = buildGraph(subway);
 export const graded = Object.entries(grades.brands).filter(([, b]) => b.colors.length);
 const KEY = "saebyeok:"; // localhost와 github.io는 다른 앱과 저장 공간을 같이 쓴다

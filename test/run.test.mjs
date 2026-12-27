@@ -84,3 +84,67 @@ test("예전에 빈 주로 저장된 파일이 있어도 열린다", async (t) =
     assert.equal(r.code, 0, r.out); assert.ok(fs.existsSync(path.join(d, "out/index.html")));
   }
 });
+// 답이 오지 않는 서버. 아래 시험은 기다리는 시간을 20초에서 0.3초로 줄인다.
+const HOLD = { GENRANK_API_KEY: "test", GENRANK_GAP: "0", GENRANK_TIMEOUT: "300" };
+test("늦거나 끊기거나 막히면 까닭을 알리고 저장된 자료를 그대로 둔다", async (t) => {
+  const good = fs.readFileSync(path.join(root, "data/genrank.json"), "utf8"), no = (code, status) => (q, r) => r.writeHead(status).end(JSON.stringify({ code }));
+  await Promise.all(Object.entries({
+    "아무 답이 없음": [() => {}, /0\.3초 안에 오지 않아 저장된 자료로/],
+    "받다가 느려짐": [(q, r) => r.writeHead(200).write('{"week_start":'), /0\.3초 안에 오지 않아 저장된 자료로/],
+    "받다가 끊김": [(q, r) => { r.writeHead(200, { "content-length": "999" }).write('{"week_start":'); setTimeout(() => r.destroy(), 50); }, /연결하지 못해 저장된 자료로/],
+    "바로 끊김": [(q) => q.socket.destroy(), /연결하지 못해 저장된 자료로/],
+    "한도를 다 씀": [no("QUOTA_EXCEEDED", 429), /호출 한도를 다 써서 저장된 자료로/],
+    "틀린 키": [no("UNAUTHORIZED", 401), /키가 맞지 않아 저장된 자료로/],
+  }).map(async ([name, [answer, says]]) => {
+    const d = tmp(t), out = path.join(d, "genrank.json"), port = await listen(t, answer);
+    fs.writeFileSync(out, good);
+    const r = await run(["scripts/fetch-genrank.mjs", "--soft"], { ...HOLD, GENRANK_BASE: `http://127.0.0.1:${port}`, GENRANK_RAW: path.join(d, "raw.json"), GENRANK_OUT: out });
+    assert.equal(r.code, 0, `${name}: ${r.out}`); assert.match(r.out, says, name); assert.doesNotMatch(r.out, /\n\s+at /, name);
+    assert.equal(fs.readFileSync(out, "utf8"), good, name);
+  }));
+});
+test("받다가 멈추면 받은 데까지 남기고, 다음에는 나머지만 받는다", async (t) => {
+  const d = tmp(t), raw = path.join(d, "raw.json"), out = path.join(d, "genrank.json"), good = fs.readFileSync(path.join(root, "data/genrank.json"), "utf8");
+  fs.writeFileSync(out, good);
+  const { week, questions } = JSON.parse(good), next = new Date(Date.parse(week) + 6048e5).toISOString().slice(0, 10); let asked = [], stuck = true;
+  const port = await listen(t, (q, r) => {
+    const at = new URL(q.url, "http://x"), send = (o, code = 200) => r.writeHead(code).end(JSON.stringify(o));
+    if (at.pathname.endsWith("/rankings")) return send({ week_start: next });
+    if (at.pathname.endsWith("/questions")) return send({ questions: questions.map((x) => ({ ...x, status: "active" })) });
+    if (at.pathname.endsWith("/regions")) return send({ regions: [] });
+    if (at.searchParams.get("week") !== next) return send({ code: "WEEK_NOT_MEASURED" }, 404);
+    asked.push(at.pathname);
+    if (stuck && asked.length === 3) return;
+    send({ week_start: next, models: [{ model_id: "m", name: "시험 AI" }], responses: [{ status: "ok", model_id: "m", response_text: "피커스 종로점은 매주 화요일에 세팅해요." }] });
+  });
+  const go = () => run(["scripts/fetch-genrank.mjs"], { ...HOLD, GENRANK_TIMEOUT: "1500", GENRANK_BASE: `http://127.0.0.1:${port}`, GENRANK_RAW: raw, GENRANK_OUT: out });
+  const a = await go();
+  assert.equal(a.code, 1); assert.match(a.out, /새 자료를 받지 못했습니다/); assert.equal(fs.readFileSync(out, "utf8"), good);
+  const first = asked.slice(0, 2); asked = []; stuck = false;
+  const b = await go();
+  assert.equal(b.code, 0, b.out); assert.equal(read(out).week, next);
+  assert.equal(asked.length, questions.length - 2); assert.ok(!asked.some((p) => first.includes(p)));
+});
+test("GenRank.com이 답하지 않아도 화면은 먼저 열리고, 멈춘 뒤에도 그대로 열려 있다", async (t) => {
+  const d = tmp(t), port = await listen(t, () => {}), out = path.join(d, "genrank.json");
+  fs.copyFileSync(path.join(root, "data/genrank.json"), out);
+  const p = spawn(process.execPath, ["scripts/start.mjs", "--no-open"], { cwd: root, env: env({ ...HOLD, GENRANK_TIMEOUT: "3000", GENRANK_BASE: `http://127.0.0.1:${port}`, DIST: path.join(d, "dist"), GENRANK_RAW: path.join(d, "raw.json"), GENRANK_OUT: out, PORT: "18700" }) });
+  let said = ""; const closed = new Promise((ok) => p.on("close", ok)); t.after(async () => { p.kill(); await closed; });
+  const until = (re) => new Promise((ok, no) => { const see = () => re.test(said) && ok(said.match(re)); p.on("close", () => no(new Error(said))); for (const s of [p.stdout, p.stderr]) s.on("data", (b) => { said += b; see(); }); see(); });
+  const [, url] = await until(/열었습니다: (http:\S+)/), home = async () => { const r = await fetch(url.replace("localhost", "127.0.0.1")); return r.status === 200 && (await r.text()).includes("GenRank.com"); };
+  assert.ok(await home()); assert.doesNotMatch(said, /저장된 자료로 엽니다/); // 아직 기다리는 중
+  await until(/3초 안에 오지 않아 저장된 자료로 엽니다/);
+  assert.ok(await home());
+});
+test("새 주를 오래 받지 못하면 모든 화면이 며칠 전 자료인지 알린다", async (t) => {
+  const d = tmp(t), out = path.join(d, "genrank.json"), good = read(path.join(root, "data/genrank.json"));
+  const made = async (ago) => { // 마지막 주가 ago일 전이 되도록 옮긴다
+    const move = Date.now() - ago * 864e5 - Date.parse(good.week), day = (w) => new Date(Date.parse(w) + move).toISOString().slice(0, 10);
+    fs.writeFileSync(out, JSON.stringify({ ...good, week: day(good.week), answers: good.answers.map((a) => ({ ...a, week: day(a.week) })) }));
+    const r = await run(["scripts/build.mjs"], { DIST: path.join(d, "out"), GENRANK_OUT: out });
+    assert.equal(r.code, 0, r.out);
+    return ["index.html", "find/index.html"].map((f) => fs.readFileSync(path.join(d, "out", f), "utf8"));
+  };
+  for (const h of await made(30)) assert.match(h, /<p data-late>새 주를 아직 받지 못해 (29|30)일 전 자료예요/);
+  for (const h of await made(3)) assert.match(h, /<p data-late hidden><\/p>/);
+});

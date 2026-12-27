@@ -19,6 +19,11 @@ export function convert(grades, fromKey, colorName, toKey, shift = 0) {
 // 색 카드에 먼저 보여 줄 상대: 자료가 갈리지 않고 색 이름이 달라지는 첫 브랜드. 없으면 첫 브랜드.
 export const foil = (grades, from, color) => { const l = Object.keys(grades.brands).filter((k) => k !== from && grades.brands[k].colors.length); return l.find((k) => { const r = convert(grades, from, color, k); return r.match && r.match !== color && !r.split; }) ?? l[0]; };
 export const colorNames = ({ colors, alt }) => { const l = alt?.colors.map((c) => c[0]) ?? []; return [...colors.map((c) => c[0]).filter((c) => !l.includes(c)), ...l]; };
+// 측정한 주에서 며칠 지났는지. 새 주는 이레마다 나오므로 열흘째부터는 새 주를 받지 못한 것으로 본다.
+export function dataAge(week, now = new Date()) {
+  const days = week ? Math.max(0, Math.floor((now - Date.parse(`${week}T00:00+09:00`)) / 864e5)) : 0;
+  return { days, late: days > 9 };
+}
 // 색의 자리 [색, 시작, 끝]. 비교표에 없으면 후기의 자리.
 export const colorSpot = ({ colors, alt }, name) => [colors, alt?.colors ?? []].flat().find((c) => c[0] === name);
 function place(fromColors, colorName, to = [], shift) {

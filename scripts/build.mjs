@@ -3,8 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readGenrank, tellErrors } from "./io.mjs";
-import { convert, colorNames, colorSpot, foil, gradeKey, mid, setDays, cycleOf, dayNews, firstSaid, weigh } from "../src/core.js";
-import { esc, link, btn, tape, josa, DAY, dayText, chips, tapes, gymRow, cite, fold, hold, facts as factList, gymFacts, convTable, scene, swapCard, meBar, mapUrl, heard, cycle } from "../src/parts.js";
+import { convert, dataAge, colorNames, colorSpot, foil, gradeKey, mid, setDays, cycleOf, dayNews, firstSaid, weigh } from "../src/core.js";
+import { esc, lateText, link, btn, tape, josa, DAY, dayText, chips, tapes, gymRow, cite, fold, hold, facts as factList, gymFacts, convTable, scene, swapCard, meBar, mapUrl, heard, cycle } from "../src/parts.js";
 import { shutNews } from "../src/answers.js";
 tellErrors();
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -62,7 +62,7 @@ const why = Object.fromEntries(G.gyms.map((g) => {
   }))];
 }));
 const passOf = (g) => { const v = [...new Set(facts.filter((f) => f.kind === "pass" && f.gym === g.id).map((f) => f.v))].sort((a, b) => a - b); return v.length ? v.map(won).join(", ") : ""; };
-const age = gen ? Math.floor((Date.now() - Date.parse(`${gen.week}T00:00+09:00`)) / 864e5) : 0;
+const age = dataAge(gen?.week);
 
 // 모든 화면이 같이 쓰는 암장 자료. dist/data.js 하나로 나간다.
 const gyms = G.gyms.map((g) => {
@@ -93,7 +93,7 @@ function page(file, { title, desc, h1, lead, tabs, back, body, script, root: at 
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23cf2e2b' d='M0 0h16v5H0z'/%3E%3Cpath fill='%232c6fd6' d='M0 5h16v6H0z'/%3E%3Cpath fill='%2323803f' d='M0 11h16v5H0z'/%3E%3C/svg%3E">${["regular", "bold"].map((f) => `<link rel="preload" href="${up}font/${f}.woff2" as="font" type="font/woff2" crossorigin>`).join("")}<link rel="stylesheet" href="${up}style.css"></head><body>
 <header><a class="logo" href="${up}">새벽</a><nav class="menu" aria-label="메뉴">${NAV.map(([to, text, icon, hit]) => `<a href="${up}${to}"${hit.test(file) ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${text}</a>`).join("")}</nav></header>
 <main>${tabs ? `<nav class="tabs" aria-label="보는 방법">${TABS[tabs].map(([to, text]) => `<a href="${up}${to}"${file.startsWith(to) ? ' aria-current="page"' : ""}>${text}</a>`).join("")}</nav>` : back ? `<p class="back"><a href="${up}${back[0]}">${back[1]}</a></p>` : ""}<div class="top"><h1>${h1}</h1><p class="lead">${lead}</p></div>${put(body)}</main>
-<footer><p>${link(`${up}gyms/`, `서울 암장 ${gyms.length}곳 모두 보기`)}</p><p>출처: ${link(`${GR}/c/services-fitness-climbing`, "GenRank.com")}${gen ? ` 실내 클라이밍, ${week(gen.week)}${age > 9 ? `. 새 주를 아직 받지 못해 ${age}일 전 자료예요` : ""}` : ""}</p><p>난이도 색: ${link(grades.source.url, "클라이머들이 함께 채운 비교표")}, ${grades.source.checked} 확인. 암장이 정한 공식 환산이 아니라 대략이에요.</p></footer>
+<footer><p>${link(`${up}gyms/`, `서울 암장 ${gyms.length}곳 모두 보기`)}</p><p>출처: ${link(`${GR}/c/services-fitness-climbing`, "GenRank.com")}${gen ? ` 실내 클라이밍, ${week(gen.week)}` : ""}</p><p data-late${age.late ? "" : " hidden"}>${age.late ? lateText(age) : ""}</p><p>난이도 색: ${link(grades.source.url, "클라이머들이 함께 채운 비교표")}, ${grades.source.checked} 확인. 암장이 정한 공식 환산이 아니라 대략이에요.</p></footer>
 ${script ? `<script type="module" src="${up}${script}"></script>` : ""}</body></html>`;
   const out = path.join(dist, file);
   fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -231,7 +231,7 @@ for (const g of gyms) {
 <section><h2>다녀왔다면 알려 주세요</h2><div class="card parts"><div id="visit" class="group"></div><div class="group"><label class="field"><b>새 문제가 나온 날</b><input type="date" id="set"></label><p class="note">${p ? "벽에 붙은 날짜를 적으면 위에 있는 요일 대신 이 날짜로 계산해요." : "벽에 붙은 날짜를 적어 두면 “오늘” 목록에도 나와요."}</p></div>${b.colors.length ? `<div id="felt" class="group"></div>` : ""}</div></section>`, "even"), script: "gym.js" });
 }
 
-fs.writeFileSync(path.join(dist, "data.js"), `export const { grades, gyms, subway, closed, wants } = ${JSON.stringify({ grades: { brands: grades.brands }, gyms, subway, closed: G.closed, wants: WANTS.map(({ key, label }) => ({ key, label })) }).replace(/</g, "\\u003c")};\n`);
+fs.writeFileSync(path.join(dist, "data.js"), `export const { measured, grades, gyms, subway, closed, wants } = ${JSON.stringify({ measured: gen?.week ?? null, grades: { brands: grades.brands }, gyms, subway, closed: G.closed, wants: WANTS.map(({ key, label }) => ({ key, label })) }).replace(/</g, "\\u003c")};\n`);
 for (const f of ["core.js", "answers.js", "parts.js", "ui.js", "home.js", "color.js", "swap.js", "shade.js", "find.js", "list.js", "photo.js", "ai.js", "crew.js", "gym.js", "vs.js", "lead.js", "style.css"]) fs.copyFileSync(path.join(root, "src", f), path.join(dist, f));
 fs.cpSync(path.join(root, "src/font"), path.join(dist, "font"), { recursive: true });
 if (fs.existsSync(path.join(root, "src/og.png"))) fs.copyFileSync(path.join(root, "src/og.png"), path.join(dist, "og.png"));

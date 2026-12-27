@@ -36,6 +36,8 @@ export function scene(g, { up = "./", color, colors = [], wall, when = "", on = 
 
 // 색 통역 카드. r: convert 결과. 받은 사람도 같은 답을 보도록 내 체감은 넣지 않는다.
 export const swapText = (a, c, b, r) => (r.match ? `${a} ${c}${josa(c, "은", "는")} ${b}에서 ${[r.match, ...r.also].join("이나 ")}` : r.beyond === "hard" ? `${a} ${c}${josa(c, "은", "는")} ${b}의 가장 어려운 색보다 위` : `${a} ${c}${josa(c, "은", "는")} ${b}의 가장 쉬운 ${r.start}보다 아래`);
+// 오래된 자료를 보여 줄 때 알리는 말. 아무 화면에나 <p data-late hidden></p>를 두면 ui.js가 채우고 보여 준다.
+export const lateText = ({ days }) => `새 주를 아직 받지 못해 ${days}일 전 자료예요.`;
 // 무엇을 보고 맞춘 색인지
 export const matchBy = (r) => (r.only ? "비교표에 없는 색이라 방문 후기만 보고 맞췄어요." : r.split ? "비교표와 방문 후기가 달라서 더 쉬운 색을 골랐어요." : "클라이머들이 함께 채운 비교표로 맞춘 대략이에요.");
 export const swapCard = (a, c, b, r) => `<div class="swap" role="img" aria-label="${esc(swapText(a, c, b, r))}"><p data-c="${c}"><small>${a}</small><b>${c}</b></p>${(r.match ? [r.match, ...r.also] : [r.start]).map((x) => (x ? `<p data-c="${x}"><small>${b}</small><b>${x}</b>${r.match ? "" : "<small>가장 쉬운 색보다 아래</small>"}</p>` : `<p><small>${b}</small><b>없음</b><small>가장 어려운 색보다 위</small></p>`)).join("")}</div>`;
