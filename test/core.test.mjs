@@ -19,6 +19,11 @@ test("비교표와 후기가 갈리면 더 쉬운 색을 권하고 양쪽 답을
   assert.deepEqual(go("seoulforest", "남색", "theclimb"), ["파랑", { table: "파랑", review: "빨강" }]); // 거꾸로 볼 때도 쉬운 쪽
   assert.deepEqual(go("theclimb", "노랑", "seoulforest"), ["주황", undefined]);
   assert.deepEqual(go("theclimb", "파랑", "peakers"), ["남색", undefined]);
+  const green = c.convert(grades, "seoulforest", "초록", "theclimb"); // 비교표에 없는 색에서 출발
+  assert.deepEqual([green.match, green.warmup, green.project, green.only, green.split], ["초록", "주황", "파랑", "review", undefined]);
+  assert.ok(c.convert(grades, "seoulforest", "초록", "peakers").match && c.convert(grades, "seoulforest", "초록", "park").match);
+  assert.equal(c.convert(grades, "seoulforest", "초록", "son"), null);
+  assert.equal(c.convert(grades, "seoulforest", "없는색", "theclimb"), null);
   // 어느 색에서 보든 비교표만 볼 때보다 어려운 색을 권하지 않는다
   const plain = { brands: Object.fromEntries(Object.entries(grades.brands).map(([k, { alt, ...b }]) => [k, b])) };
   for (const [k, b] of Object.entries(grades.brands)) for (const [x] of b.colors) for (const to of Object.keys(grades.brands)) if (to !== k && grades.brands[to].colors.length) {

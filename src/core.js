@@ -7,6 +7,8 @@ export const gradeKey = (gym) => gym.grade || gym.brand;
 // 비교표와 후기(alt)의 말이 갈리는 브랜드는 둘 다 셈해 더 쉬운 색을 match로 주고, split에 양쪽의 답을 남긴다. 어려운 색부터 권하는 실수가 더 해롭다.
 export function convert(grades, fromKey, colorName, toKey, shift = 0) {
   const from = grades.brands[fromKey], to = grades.brands[toKey], table = place(from?.colors, colorName, to?.colors, shift);
+  // 비교표에 없고 후기에만 있는 색은 후기의 자리에서 출발한다
+  if (!table && from?.alt && !from.colors.some((c) => c[0] === colorName)) { const r = place(from.alt.colors, colorName, to?.colors, shift); return r && { ...r, only: "review" }; }
   if (!table?.match || (!from.alt && !to.alt)) return table;
   const review = place((from.alt ?? from).colors, colorName, (to.alt ?? to).colors, shift);
   if (!review?.match || review.match === table.match) return table;
