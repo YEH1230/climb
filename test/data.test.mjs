@@ -36,7 +36,7 @@ test("gyms.json", () => {
 test("grades.json", () => {
   shape(grades, { source: (v) => text(v.name) && url(v.url) && date(v.checked) && text(v.note), axis: list(([v, r]) => /^V\d+$/.test(v) && num(r)), brands: (v) => Object.keys(v).every(id) }, "grades");
   for (const [k, b] of Object.entries(grades.brands)) {
-    shape(b, { name: text, colors: list(([c, a, z]) => text(c) && a >= 0 && a <= z && z <= 31), "caveat?": text, "hint?": text, "hintUrl?": url }, k);
+    shape(b, { name: text, colors: list(([c, a, z]) => text(c) && a >= 0 && a <= z && z <= 31), "caveat?": text, "mark?": (v) => ["tape", "hold"].includes(v.by) && text(v.where) && text(v.quote) && v.quote.length <= 98 && url(v.url) && date(v.checked), "hint?": text, "hintUrl?": url }, k);
     assert.doesNotThrow(() => nearestColors([0, 0, 0], b.colors.map((c) => c[0])), `${k}: src/core.js가 모르는 색 이름`);
     assert.ok(b.colors.length || (b.hint && b.hintUrl), `${k}: 색 자료가 없으면 hint와 hintUrl이 있어야 함`);
   }
@@ -58,7 +58,7 @@ test("genrank.json", { skip: !gen && "아직 받은 자료가 없음" }, () => {
       shape(f, { brand, gym: (v) => v === null || gymIds.has(v), kind: (v) => v === "pass" || v in value, v: num, quote: short, "url?": url, "group?": (v) => v === true && f.gym !== null }, where);
       assert.ok(f.kind === "pass" ? f.v > 0 : value[f.kind].includes(f.v), `${where}: ${f.kind} ${f.v}`);
     }
-    for (const c of a.closed) shape(c, { id: has(closedIds), aware: bool, quote: short }, where);
+    for (const c of a.closed) shape(c, { id: has(closedIds), aware: bool, quote: short, "via?": (v) => v === true }, where);
     for (const b of a.brands) shape(b, { id: brand, gyms: list(has(gymIds)) }, where);
   });
   gen.lead.forEach((l, i) => shape(l, { ...said, id: has(placeIds), m: list(num), alone: bool, h: str, quote: short }, `lead[${i}]`));

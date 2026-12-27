@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { readAnswer, spell } from "../src/answers.js";
+import { readAnswer, spell, shutNews } from "../src/answers.js";
 const G = JSON.parse(fs.readFileSync(new URL("../data/gyms.json", import.meta.url)));
 const read = (t) => readAnswer(t, G);
 const days = (t) => read(t).facts.filter((f) => f.kind === "day");
@@ -106,4 +106,29 @@ test("주기가 갈리는 말은 매주로도 격주로도 세지 않는다", ()
   assert.deepEqual(every("더클라임은 벽을 섹터로 나누어, 매주 혹은 2주에 한 번씩 새로운 문제로 바꿉니다."), []);
   assert.deepEqual(every("더클라임은 매주 또는 격주로 세팅합니다."), []);
   assert.deepEqual(every("더클라임은 매주 혹은 2주마다, 피커스는 매주 문제를 바꿉니다."), [["peakers", 1]]);
+});
+test("문 닫은 홍대점은 이름이 분명할 때만 세고, 남의 글을 옮긴 말은 따로 둔다", () => {
+  const shut = (t) => read(t).closed.map((c) => [c.id.replace("theclimb-", ""), c.aware ? "told" : c.via ? "via" : "wrong"]);
+  assert.deepEqual(shut("더클라임 (강남점, 양재점, 홍대점, 신림점 등)"), [["hongdae-b", "wrong"]]);
+  assert.deepEqual(shut("더클라임은 연남, 홍대, 마곡, 신림 등에 지점이 있습니다."), [["hongdae-b", "wrong"]]);
+  assert.deepEqual(shut("더클라임은 강남, 홍대, 마곡, 신림 등에 지점이 있습니다."), []); // 홍대입구역 앞 연남점일 수 있다
+  assert.deepEqual(shut("한 블로그는 더클라임 연남점, 신사점, 강남점을 열거했습니다."), [["sinsa", "via"]]);
+  assert.deepEqual(shut("한 블로그는 더클라임 신사점을 꼽았습니다.\n더클라임 신사점을 추천해요."), [["sinsa", "wrong"]]);
+  assert.deepEqual(shut("### 더클라임\n- 국내 최대 클라이밍짐입니다.\n- 홍대점은 2026년 5월 17일 폐점했습니다."), [["hongdae-b", "told"]]);
+  assert.deepEqual(shut("### 더클라임\n* 볼더링 전문 클라이밍장입니다.\n* 주요 지점: 강남점, 양재점, 신림점, 연남점, 신사점 등"), [["sinsa", "wrong"]]); // 앞줄에 이름이 없어도 지점을 늘어놓은 줄
+});
+test("문 닫은 지점을 말한 답변 세기", () => {
+  const say = (ai, week, t) => ({ ai, week, q: "q", ...read(t) });
+  const n = shutNews([
+    say("가", "2026-12-20", "더클라임 신사점과 서울대점을 추천해요."),
+    say("가", "2026-12-13", "더클라임 신사점을 추천해요."),
+    say("나", "2026-12-20", "한 블로그는 더클라임 신사점을 꼽았어요."),
+    say("나", "2026-12-20", "더클라임 신사점은 폐점했습니다."),
+    say("나", "2026-12-20", "더클라임 양재점을 추천해요."),
+    say("나", "2026-12-20", "피커스 종로점을 추천해요."),
+    say("다", "2026-06-21", "더클라임 신사점을 추천해요."), // 문 닫기 전
+  ], G.closed);
+  assert.deepEqual([n.named, n.wrong, n.via, n.told], [5, 2, 1, 1]);
+  assert.deepEqual(n.ais.map((a) => [a.ai, a.wrong, a.named]), [["가", 2, 2], ["나", 0, 3]]);
+  assert.deepEqual(n.spots.map((s) => [s.id, s.n, s.days]), [["theclimb-sinsa", 2, 175], ["theclimb-snu", 1, 553], ["theclimb-hongdae-b", 0, 0]]);
 });

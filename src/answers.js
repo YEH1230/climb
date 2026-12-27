@@ -17,6 +17,8 @@ export const REASONS = [
 ];
 const UNSURE = /확인하지 못|찾지 못|언급은 없|보장은 아|근거는|암장들|암장은 보통/;
 const AWARE = /폐점|폐업|문을 닫|영업\s?종료/;
+// 답변이 스스로 한 말이 아니라 다른 글이나 순위에 나온 이름을 옮긴 줄
+const VIA = /블로그|(?:다른|이라는|나열한|소개한) 글|순위(?:에서|에)/;
 const OTHER = /클라이밍|클라임|볼더|짐\b|센터|더플라스틱|장한평|게이트원|웨이브락|알레|손짐|구파발/; // 우리 목록에 없는 암장의 이야기가 시작되는 줄
 
 // 주기를 말하는 문장에서 우리 목록에 없는 암장으로 넘어갔는지. "영등포점은 매주, 퍼즐클라이밍은 2주마다"의 2주는 영등포점 이야기가 아니다.
@@ -83,12 +85,17 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
 
     for (const h of all) if (!found.has(h.id)) found.set(h.id, new Set());
     for (const s of spots) (found.get(s.brand) ?? found.set(s.brand, new Set()).get(s.brand)).add(s.gym);
+    // "주요 지점: 강남, 양재, 신림, 연남…"처럼 한 브랜드의 지점을 넷 넘게 늘어놓은 줄은 앞줄에 이름이 없어도 그 브랜드 이야기다
+    const roll = hits.length || ctx || /^\W*\[/.test(line) ? [] : [...new Set(gyms.map((g) => g.brand))].map((id) => [id, gyms.filter((g) => g.brand === id && branches(g).some((b) => new RegExp(`(?<![가-힣])${b}(?=점|\\s*[,·)]|\\s등)`).test(line))).map((g) => g.id)]).find(([, l]) => l.length > 3) ?? [];
+    if (roll.length) for (const g of roll[1]) (found.get(roll[0]) ?? found.set(roll[0], new Set()).get(roll[0])).add(g);
     if (!/^\[?.{0,3}\]?\s*\[.*\]\s*$/.test(line)) for (const c of closed) {
       const m = line.match(new RegExp(c.text));
-      if (!m || near(m.index) !== c.brand || shut.has(c.id)) continue;
+      if (!m || (near(m.index) ?? roll[0] ?? (AWARE.test(line) && found.has(c.brand) ? c.brand : null)) !== c.brand) continue;
       // 이름이 출처 제목에만 있거나 다른 암장과 견주려고 쓴 줄은 추천이 아니다.
       if (/^\W*\[[^\]]*\]/.test(line) || /비교/.test(line)) continue;
-      shut.set(c.id, { id: c.id, aware: AWARE.test(line), quote: quote(line, m.index) });
+      // 같은 지점이 또 나오면 닫았다고 밝힌 말, 스스로 한 말, 옮긴 말 순으로 남긴다
+      const x = { id: c.id, aware: AWARE.test(line), quote: quote(line, m.index), ...(VIA.test(line) && { via: true }) }, was = shut.get(c.id), rank = (y) => (y.aware ? 2 : y.via ? 0 : 1);
+      if (!was || rank(x) > rank(was)) shut.set(c.id, x);
     }
     if (UNSURE.test(line)) continue;
 
@@ -140,6 +147,26 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
   }
   const list = facts.filter((f) => f.gym || ["day", "every", "pass"].includes(f.kind));
   return { color: COLOR.test(text), facts: list, closed: [...shut.values()], brands: [...found].map(([id, s]) => ({ id, gyms: [...s] })) };
+}
+
+// 문 닫은 지점을 AI가 어떻게 말했는지 센다. 분모는 그 브랜드의 지점을 하나라도 이름으로 댄 답변이다.
+// wrong 문 닫은 지점을 스스로 있다고 한 답변, via 다른 글이나 순위를 옮긴 답변, told 문을 닫았다고 알려 준 답변. 한 답변은 한 번만 센다.
+export function shutNews(answers, closed) {
+  const brands = new Set(closed.map((c) => c.brand)), day = Object.fromEntries(closed.map((c) => [c.id, c.date]));
+  const n = { named: 0, wrong: 0, via: 0, told: 0 }, ais = {}, spots = Object.fromEntries(closed.map((c) => [c.id, { id: c.id, n: 0, days: 0, last: null }]));
+  for (const a of answers) {
+    const shut = a.closed.filter((x) => a.week > day[x.id]);
+    if (!shut.length && !a.brands.some((b) => brands.has(b.id) && b.gyms.length)) continue;
+    const wrong = shut.filter((x) => !x.aware && !x.via), is = wrong.length ? "wrong" : shut.some((x) => x.aware) ? "told" : shut.length ? "via" : null;
+    const ai = (ais[a.ai] ??= { ai: a.ai, named: 0, wrong: 0, via: 0, told: 0 });
+    for (const t of [n, ai]) { t.named++; if (is) t[is]++; }
+    for (const x of wrong) {
+      const s = spots[x.id];
+      s.n++;
+      if (!s.last || a.week > s.last.week) Object.assign(s, { days: Math.round((Date.parse(a.week) - Date.parse(day[x.id])) / 864e5), last: { week: a.week, q: a.q, ai: a.ai, quote: x.quote } });
+    }
+  }
+  return { ...n, ais: Object.values(ais).sort((a, b) => b.wrong - a.wrong || b.named - a.named), spots: Object.values(spots).sort((a, b) => b.n - a.n) };
 }
 
 // 리드벽이 있는 시설을 두고 한 말. 시설 이름이 나온 줄부터 다음 시설이 나오기 전까지를 그 시설 이야기로 읽는다.
