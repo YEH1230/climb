@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { readGenrank, tellErrors } from "./io.mjs";
 import { convert, dataAge, colorNames, colorSpot, foil, gradeKey, mid, setDays, cycleOf, dayNews, firstSaid, weigh } from "../src/core.js";
 import { esc, lateText, link, btn, tape, josa, DAY, dayText, chips, tapes, gymRow, cite, fold, hold, facts as factList, gymFacts, convTable, scene, swapCard, meBar, mapUrl, heard, cycle, wallArt } from "../src/parts.js";
-import { shutNews } from "../src/answers.js";
+import { shutNews, leadNews } from "../src/answers.js";
 tellErrors();
 const root = fileURLToPath(new URL("..", import.meta.url));
 const J = (f) => JSON.parse(fs.readFileSync(path.join(root, "data", f)));
@@ -151,16 +151,19 @@ for (const w of WANTS.filter((x) => x.slug)) {
 // 리드벽: 우리 암장 25곳은 볼더링장이라, 리드벽을 물은 질문의 답변에서 자주 나온 시설을 따로 모은다. 이용 안내는 운영하는 쪽의 글에서 옮겼다.
 const ropeAsk = gen?.questions.find((q) => /리드/.test(q.text)), ropeAll = gen?.answers.filter((a) => a.q === ropeAsk?.slug).length ?? 0;
 const ropes = L.places.map((p) => { const l = gen?.lead?.filter((x) => x.id === p.id) ?? []; return { p, l, h: weigh(l) }; }).sort((a, b) => !!a.p.far - !!b.p.far || b.h.n - a.h.n);
-const differ = ({ p, l }) => {
-  const high = l.filter((x) => x.m.some((m) => m > p.meters) && !x.m.includes(p.meters)), hours = l.filter((x) => p.wrongHours && x.h === p.wrongHours);
-  return [p.meters && high.length && `${said(high.length)}는 실내벽이 ${Math.max(...high.flatMap((x) => x.m))}m라고 했지만 ${p.srcName}은 ${p.meters}m라고 해요.`,
-    hours.length && `${said(hours.length)}는 ${p.wrongHours.replace("금", "금 ")}라고 했지만 ${p.srcName}와 달라요. 위에 적은 시간이 안내에 나온 시간이에요.`].filter(Boolean);
+const differ = ({ p, l }) => { const hours = l.filter((x) => p.wrongHours && x.h === p.wrongHours); return hours.length ? [`${said(hours.length)}는 ${p.wrongHours.replace("금", "금 ")}라고 했지만 ${p.srcName}와 달라요. 위에 적은 시간이 안내에 나온 시간이에요.`] : []; };
+// AI의 말과 시설 안내를 맞댄 줄. 수는 leadNews에서 읽고, 시설마다 따로 적는다. 틀린 말을 한 AI가 몇 종류인지도 같이 밝힌다.
+const ELSE = { 15: "15m는 실외벽 높이예요.", 마두: "마두역은 3호선 역이에요. 그 말대로 가면 인천이 아니라 고양시로 가요." };
+const leadRow = (r) => {
+  const p = L.places.find((x) => x.id === r.id), stop = r.kind === "stop", off = gen.lead.filter((x) => x.id === r.id && (stop ? x.stop && x.stop !== r.truth : x.m.length && !x.m.includes(r.truth))), weeksOff = new Set(off.map((x) => x.week)).size;
+  return `<section class="card"><h3>${p.name}${stop ? `${josa(p.name, "은", "는")} ${r.truth}역 근처예요` : `의 실내벽은 ${r.truth}m예요`}</h3><p>${stop ? "역" : "벽 높이"}${stop ? "을" : "를"} 말한 AI 답변 ${r.said}개 중 <b>${r.wrong}개</b>가 다른 ${stop ? "역" : "높이"}${stop ? "을" : "를"} 말했어요. ${r.values.map((v) => ELSE[v]).filter(Boolean).join(" ")}</p><p class="note">${r.ais.length === 1 ? `${r.wrong > 1 ? `${r.wrong}개 모두 ` : ""}${r.ais[0]} 한 종류가 ${weeksOff > 1 ? `${weeksOff}주에 걸쳐 되풀이한` : "한"} 말이에요.` : `AI ${r.ais.length}종류가 ${weeksOff}주에 걸쳐 한 말이에요.`} ${link(p.src, p.srcName)}, ${(p.checked ?? L.checked).replaceAll("-", ".")} 확인</p>${r.last ? cite(asCite(r.last)) : ""}</section>`;
 };
+const leadOff = gen?.lead ? leadNews(gen.lead, L.places).filter((r) => r.wrong).sort((a, b) => (b.kind === "stop") - (a.kind === "stop")).map(leadRow) : [];
 const pick = (l) => l.find((x) => x.quote.length > 40 && !x.quote.endsWith("…") && !/혼동|추천(?:됩|되)/.test(x.quote)) ?? l.find((x) => x.quote);
 if (gen?.lead) page("find/리드/index.html", { title: `로프 타는 리드벽이 있는 서울 암장 ${ropes.filter((r) => !r.p.far).length}곳 | 새벽`, desc: "AI가 가장 자주 꼽은 리드 클라이밍 시설과 공식 안내의 운영 시간, 요금, 혼자 갈 수 있는지를 함께 보여 드려요.",
   h1: "로프 타는 리드벽을 찾으세요?", lead: "AI가 자주 꼽은 순서예요. 시간과 요금은 시설 안내에서 옮겼어요.", tabs: "find",
   body: cols(`<section class="face"><h2>가기 전에</h2><p>리드는 줄을 잡아 줄 사람과 둘이 가는 곳이 많아요. 확보를 할 줄 아는지 시험하는 곳도 있으니 먼저 전화해 보세요.</p>${btn("{up}find/", "볼더링 암장 찾기", "btn sub wide")}</section>${me}`,
-    ropes.map((r) => { const { p, l, h } = r, q = pick(l), warn = differ(r); return `<section class="card"><h2>${p.name}</h2>${factList([
+    (leadOff.length ? `<section><h2>AI의 말과 안내가 달라요</h2>${leadOff.join("")}</section>` : "") + ropes.map((r) => { const { p, l, h } = r, q = pick(l.filter((x) => !(p.meters && x.m.some((m) => m !== p.meters)) && !(p.stop && x.stop && x.stop !== p.stop))), warn = differ(r); return `<section class="card"><h2>${p.name}</h2>${factList([
       ["위치", `${p.addr}${p.station ? `<br><small>${p.station}역${p.way ? ` ${p.way}` : ""}</small>` : ""}`], p.station && ["가는 시간", `<span data-from="${p.station}">출발역을 넣으면 나와요</span>`],
       p.wall && ["벽", `${p.wall}${p.season ? `<br><small>${p.season}</small>` : ""}`], p.alone && ["혼자 가면", p.alone], ["시간", `${p.hours}${p.off ? `<br><small>쉬는 날: ${p.off}</small>` : ""}`], p.price && ["요금", p.price],
       ["AI 답변", `${ropeAll}개 가운데 ${h.n}개가 말했어요<br><small>AI ${h.ais}종류, ${weeks}주 가운데 ${h.weeks}주</small>`]])}${warn.map((t) => `<p><b>AI 말과 달라요.</b> ${t}</p>`).join("")}<div class="acts">${btn(mapUrl(p.name), "길 찾기", "btn sub")}${btn(p.src, `${p.srcName} 보기`)}</div>${q ? cite(asCite(q)) : ""}</section>`; }).join("") + `<p class="note">${link(qHref({ q: ropeAsk.slug }), "GenRank.com")}이 “${esc(ropeAsk.text)}”를 물은 ${weeks}주치 답변 ${ropeAll}개에서 셌어요. 이름이 나온 수이고 품질 순위가 아니에요. 운영 안내는 ${L.checked.replaceAll("-", ".")}에 확인했고 바뀔 수 있어요.</p>`), script: "lead.js" });
