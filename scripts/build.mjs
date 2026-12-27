@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { readGenrank, tellErrors } from "./io.mjs";
 import { convert, gradeKey, mid, setDays, cycleOf, dayNews, firstSaid, weigh } from "../src/core.js";
 import { esc, link, btn, tape, josa, DAY, dayText, chips, tapes, gymRow, cite, fold, hold, facts as factList, gymFacts, convTable, scene, swapCard, meBar, mapUrl, heard, cycle } from "../src/parts.js";
+import { shutNews } from "../src/answers.js";
 tellErrors();
 const root = fileURLToPath(new URL("..", import.meta.url));
 const J = (f) => JSON.parse(fs.readFileSync(path.join(root, "data", f)));
@@ -27,8 +28,9 @@ const weeks = gen ? new Set(gen.answers.map((a) => a.week)).size : 0;
 const only = Object.fromEntries(Object.entries(Object.groupBy(G.gyms, (g) => g.brand)).filter(([, l]) => l.length === 1).map(([b, [g]]) => [b, g.id]));
 const facts = gen?.answers.flatMap((a) => a.facts.map((f) => ({ ...f, gym: f.gym ?? only[f.brand] ?? null, week: a.week, q: a.q, ai: a.ai }))) ?? []; // 최신 주부터
 const count = (list) => new Set(list.map((f) => f.week + f.q + f.ai)).size;
-const closedHits = G.closed.map((c) => ({ ...c, hits: gen?.answers.filter((a) => a.week > c.date).flatMap((a) => a.closed.filter((x) => x.id === c.id && !x.aware).map((x) => ({ week: a.week, q: a.q, ai: a.ai, quote: x.quote }))) ?? [] }));
-const closedAnswers = count(closedHits.flatMap((c) => c.hits));
+// 옮긴 말(via)과 폐점을 알려 준 말(told)을 가려 낸 자료일 때만 수를 적는다. 둘 다 없으면 가려 내기 전에 만든 자료라 수가 부풀려 있다.
+const shut = gen && shutNews(gen.answers, G.closed), sure = shut?.wrong && (shut.via || shut.told), shutBrand = [...new Set(G.closed.map((c) => grades.brands[c.brand].name))].join("·");
+const shutLine = sure ? `${shutBrand} 지점을 말한 AI 답변 ${shut.named}개 중 ${shut.wrong}개가 문 닫은 지점을 있다고 했어요` : "문 닫은 지점을 아직 있다고 한 AI 답변도 있어요";
 const qHref = (a) => `${GR}/q/${a.q}`;
 const asCite = (f) => ({ quote: f.quote, ai: f.ai, q: qText(f.q), href: qHref(f), week: week(f.week) });
 const noticeOf = (g) => G.notice[g.brand] ?? (g.insta ? ["인스타그램 공지", `https://www.instagram.com/${g.insta}`] : ["공지 검색", `https://search.naver.com/search.naver?query=${encodeURIComponent(`${g.name} 세팅 일정`)}`]);
@@ -126,7 +128,7 @@ const first = [...plan].sort((a, b) => b.plan.answers - a.plan.answers)[0];
 page("index.html", {
   title: "새벽: 오늘 새 문제가 나온 서울 클라이밍장", desc: "오늘 가면 어느 암장에 새 문제가 있을까요? AI 답변에서 새 문제 나오는 요일을 모아 오늘 갈 암장과 내가 처음 풀 색을 알려 드려요.",
   h1: "오늘 어느 암장에 갈까요?", lead: "벽의 홀드를 갈아 새 문제가 나온 암장을 알려 드려요.",
-  body: `<section class="card slim"><div class="days" id="days" role="group" aria-label="가는 날"></div></section><section class="scene" id="scene">${first ? scene(first, { up: "{up}", color: start(first), colors: grades.brands[first.key].colors.map((c) => c[0]) }) : ""}</section>${cols(`${me}${closedAnswers ? links([["{up}ai/#closed", `AI 답변 ${closedAnswers}개가 문 닫은 지점을 아직 있다고 했어요`]]) : ""}`,
+  body: `<section class="card slim"><div class="days" id="days" role="group" aria-label="가는 날"></div></section><section class="scene" id="scene">${first ? scene(first, { up: "{up}", color: start(first), colors: grades.brands[first.key].colors.map((c) => c[0]) }) : ""}</section>${cols(`${me}${shut?.wrong ? links([["{up}ai/#closed", shutLine]]) : ""}`,
     `<section id="board" aria-live="polite"><h2>새 문제가 나오는 암장</h2><ul class="list">${plan.map((g) => gymRow(g, { color: start(g), tags: [`${dayText(g.days)}마다`] })).join("")}</ul></section>
 <section id="log" hidden></section>
 <section><h2>원하는 조건이 있나요?</h2><div class="chips">${WANTS.filter((w) => w.slug).map((w) => `<a class="chip" href="{up}find/${w.slug}/">${w.label}</a>`).join("")}</div></section>
@@ -173,7 +175,7 @@ page("vs/index.html", { title: "서울 클라이밍장 비교하기 | 새벽", d
 page("ai/index.html", { title: "AI가 추천한 암장, 가도 될까? | 새벽", desc: "AI가 추천한 암장 답변을 붙여 넣으면 문 닫은 지점을 걸러 내고 내가 풀 색을 알려 드려요.",
   h1: "AI가 추천한 암장, 가도 될까요?", lead: "챗봇 답변을 붙여 넣으면 문 닫은 지점을 걸러 내고, 갈 만한 곳에는 풀 색을 붙여 드려요.", tabs: "find",
   body: cols(`${me}<form id="chk" class="card"><label class="field"><b>챗봇 답변</b><textarea id="paste" rows="6" placeholder="예: 홍대 근처라면 더클라임 연남점과 더클라임 B 홍대점을 추천해요. 서울숲클라이밍 종로점은 매주 화요일에 새 문제를 세팅해요."></textarea></label><button class="btn wide">확인하기</button></form>`,
-    `<section id="found" class="wait" aria-live="polite"></section><section id="closed"><h2>${closedAnswers ? `AI 답변 ${closedAnswers}개가 문 닫은 지점을 아직 있다고 했어요` : "문 닫은 지점"}</h2><p class="note">${gen ? `${weeks}주 동안 나온 답변 ${gen.answers.length}개에서, 문을 닫은 뒤에도 아직 있는 것처럼 말한 답변만 셌어요.` : "GenRank.com 답변을 아직 받지 못해 공식 안내만 보여 드려요."}</p><div class="folds">${closedHits.map((c) => fold(`${c.name}, ${c.date.replaceAll("-", ".")} 폐점`, `<p>${c.hits.length ? `그 뒤로 ${said(count(c.hits))}가 이 지점을 말했어요. ` : ""}${link(G.closedSource, "공식 안내 보기")}</p>${c.hits.length ? cite(asCite(c.hits[0]), "가장 최근 답변") : ""}`)).join("")}</div></section>`), script: "ai.js" });
+    `<section id="found" class="wait" aria-live="polite"></section><section id="closed"><h2>${shut?.wrong ? shutLine : "문 닫은 지점"}</h2><p class="note">${gen ? `${weeks}주 동안 나온 답변에서 찾았어요.${sure ? ` 다른 글이나 순위를 옮긴 답변 ${shut.via}개는 빼고, 닫았다고 알려 준 답변은 ${shut.told}개였어요.` : ""}` : "GenRank.com 답변을 아직 받지 못해 공식 안내만 보여 드려요."}</p><div class="folds">${G.closed.map((c) => { const s = shut?.spots.find((x) => x.id === c.id); return fold(`${c.name}, ${c.date.replaceAll("-", ".")} 폐점`, `<p>${sure && s.n ? `그 뒤로 ${said(s.n)}가 이 지점을 있다고 했어요. ` : ""}${link(G.closedSource, "공식 안내 보기")}</p>${sure && s.last ? cite(asCite(s.last), `가장 최근 답변, 닫은 지 ${s.days}일 뒤`) : ""}`); }).join("")}</div></section>`), script: "ai.js" });
 
 // 색 비교
 const ROWS = 32;
@@ -187,7 +189,7 @@ const noData = Object.values(grades.brands).filter((b) => !b.colors.length).map(
 page("color/index.html", {
   title: "더클라임 파랑은 서울숲에서 무슨 색? 암장 색 비교표 | 새벽", desc: "서울 클라이밍장의 난이도 색을 같은 높이에 맞춰 보여 드려요. 평소 푸는 색을 누르면 다른 암장에서 처음 풀 색이 나와요.",
   h1: "처음 가는 암장, 무슨 색부터 풀까요?", lead: "난이도 표시의 색끼리 맞췄어요. 홀드 색과는 다를 수 있어요.", tabs: "color",
-  body: cols(wall, `<section><h2>친구에게 알려 줄 색</h2><div class="card" id="swap">${swapOf("theclimb", "파랑")}</div></section><section aria-live="polite" id="result"><h2>더클라임 ${tape("파랑")}을 푼다면</h2>${convTable(convRows("theclimb", "파랑"))}</section><section><h2>표와 느낌이 달랐나요?</h2><div class="card"><div class="field"><b>다녀온 암장</b><div id="felt-gym">${chips(graded.map(([k, b]) => [k, b.name]), "seoulforest", "다녀온 암장")}</div></div><div id="felt" class="group"></div></div></section><div class="folds">${fold("AI에게 물으면 안 되나요?", "<p>12월 27일까지 모은 AI 답변 223개 가운데 색 이름을 말한 답변은 3개였어요. 어느 암장에 갈지는 말해도 무슨 색부터 풀지는 거의 말하지 않아서, 암장마다 다른 색을 새벽이 한 표에 맞췄어요.</p>")}${fold("손상원과 담장은 왜 없나요?", `<p>색 순서 자료가 아직 부족해요. 찾은 것은 후기 하나씩이에요.</p>${noData}`)}</div>`, "even"), script: "color.js" });
+  body: cols(wall, `<section><h2>친구에게 알려 줄 색</h2><div class="card" id="swap">${swapOf("theclimb", "파랑")}</div></section><section aria-live="polite" id="result"><h2>더클라임 ${tape("파랑")}을 푼다면</h2>${convTable(convRows("theclimb", "파랑"))}</section><section><h2>표와 느낌이 달랐나요?</h2><div class="card"><div class="field"><b>다녀온 암장</b><div id="felt-gym">${chips(graded.map(([k, b]) => [k, b.name]), "seoulforest", "다녀온 암장")}</div></div><div id="felt" class="group"></div></div></section><div class="folds">${gen ? fold("AI에게 물으면 안 되나요?", `<p>모은 AI 답변 ${gen.answers.length}개 가운데 색 이름을 말한 답변은 ${gen.answers.filter((a) => a.color).length}개였어요. 어느 암장에 갈지는 말해도 무슨 색부터 풀지는 거의 말하지 않아서, 암장마다 다른 색을 새벽이 한 표에 맞췄어요.</p>`) : ""}${fold("손상원과 담장은 왜 없나요?", `<p>색 순서 자료가 아직 부족해요. 찾은 것은 후기 하나씩이에요.</p>${noData}`)}</div>`, "even"), script: "color.js" });
 for (const [k, b] of graded) for (const col of b.colors) {
   const c = col[0], v = grades.axis.reduce((x, y) => Math.abs(y[1] - mid(col)) < Math.abs(x[1] - mid(col)) ? y : x)[0];
   page(`color/${k}-${c}/index.html`, { title: `${b.name} ${c}${josa(c, "은", "는")} 다른 암장에서 무슨 색?`, desc: `${b.name} ${c}(대략 ${v})을 푸는 사람이 서울숲, 피커스, 클라이밍파크 등에서 처음 풀어 볼 색이에요.`,
