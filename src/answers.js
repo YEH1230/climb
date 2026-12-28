@@ -176,7 +176,8 @@ export function shutNews(answers, closed) {
 export function readLead(text, places) {
   const lines = text.split(/\n+/).map((l) => [!/^\s*[-*•]?\s*(?:\*\*)?\s*(?:특징|시설|추천|장점|팁|위치|참고|운영|주소|편의|주요|이용|정보|요금)/.test(l) && /^(?:\S|\s*#)/.test(l), clean(l)]).filter(([, l]) => l), out = [];
   for (const p of places) {
-    const re = new RegExp(p.text), at = lines.flatMap(([, l], i) => (re.test(l) && !/^\W*\[/.test(l) && !UNSURE.test(l) ? [i] : []));
+    const re = new RegExp(p.text), other = (i) => { let h = i; while (h > 0 && !lines[h][0]) h--; return h !== i && places.some((o) => o !== p && new RegExp(o.text).test(lines[h][1])) && !re.test(lines[h][1]); }, // 다른 시설의 제목 아래에 이름만 나온 줄(위치를 설명하는 말)
+      at = lines.flatMap(([, l], i) => (re.test(l) && !other(i) && !/^\W*\[/.test(l) && !UNSURE.test(l) ? [i] : []));
     if (!at.length) continue;
     const block = at.flatMap((i) => { let z = i + 1; while (z < lines.length && z < i + 5 && !lines[z][0]) z++; return lines.slice(i, z).map(([, l]) => l); });
     const say = block.find((l) => /리드/.test(l) && l.length > 24 && !/\|/.test(l)) ?? block.find((l) => /리드/.test(l) && l.length > 14);
@@ -197,4 +198,28 @@ export function leadNews(lead, places) {
     return l.length ? [{ id: p.id, kind, truth, said: l.length, right: n("right"), wrong: wrong.length, mixed: n("mixed"), values: [...new Set(wrong.flatMap((y) => y.v))], ais: [...new Set(wrong.map((y) => y.x.ai))], last: (wrong.find((y) => y.v.some((v) => y.x.quote.includes(kind === "stop" ? `${v}역` : `${v}m`))) ?? wrong[0])?.x ?? null }] : [];
   };
   return places.flatMap((p) => [...(p.meters ? row(p, "height", p.meters, (x) => x.m) : []), ...(p.stop ? row(p, "stop", p.stop, (x) => (x.stop ? [x.stop] : [])) : [])]);
+}
+
+// AI가 자주 틀리게 말하는 시간(wrongHours)의 분모. of 그 시설의 시간을 말한 답변, n 그 가운데 wrongHours라고 한 답변. 안내가 바뀌었을 수 있어 leadNews에는 넣지 않는다.
+export const leadHours = (lead, places) => places.filter((p) => p.wrongHours).map((p) => { const all = lead.filter((x) => x.id === p.id && x.h), l = all.filter((x) => x.h === p.wrongHours); return { id: p.id, n: l.length, of: all.length, ais: new Set(l.map((x) => x.ai)).size, weeks: new Set(l.map((x) => x.week)).size }; });
+
+// 화면에 적는 "AI 답변 n개"의 분모와 기간. genrank.json의 answers와 gyms.json의 gyms를 한 번 읽어 두고 물을 때마다 센다.
+// span: { from, to, weeks, all } 첫 주, 끝 주, 주의 수, 답변 전체의 수
+// named(gym) 그 지점을 이름으로 댄 답변. colors() 색 이름을 말한 답변. 모두 { n, of, ais, weeks }
+// said(gym, kind, v) 그 지점을 두고 그런 말을 한 답변. 분모(of)는 그 지점을 말한 답변이고, 브랜드 전체를 두고 한 말을 함께 셌으면 그 브랜드를 말한 답변이다(brand: true).
+//   v: 값이 있는 말(요일, 주기, 일일권, 난이도)은 화면에 적은 값이나 값의 목록. 없으면 모두 센다. 그런 말이 없으면 null
+export function counter(answers, gyms) {
+  const sole = Object.fromEntries(Object.entries(Object.groupBy(gyms, (g) => g.brand)).filter(([, l]) => l.length === 1).map(([b, [g]]) => [b, g.id])); // 서울 지점이 하나뿐이면 브랜드 이야기가 곧 지점 이야기다
+  const dates = [...new Set(answers.map((a) => a.week))].sort(), size = (l) => ({ n: l.length, ais: new Set(l.map((a) => a.ai)).size, weeks: new Set(l.map((a) => a.week)).size });
+  const names = (a, g) => a.brands.some((b) => b.gyms.includes(g.id) || sole[b.id] === g.id), at = (f) => f.gym ?? sole[f.brand] ?? null, wide = (f) => !at(f) || !!f.group;
+  return {
+    span: { from: dates[0], to: dates.at(-1), weeks: dates.length, all: answers.length },
+    named: (g) => ({ ...size(answers.filter((a) => names(a, g))), of: answers.length }),
+    colors: () => ({ ...size(answers.filter((a) => a.color)), of: answers.length }),
+    said(g, kind, v) {
+      const hit = (f) => f.kind === kind && (at(f) ? at(f) === g.id : f.brand === g.brand) && (v == null || [].concat(v).includes(f.v)), all = answers.flatMap((a) => a.facts.filter(hit).map((f) => ({ a, f }))), own = all.filter((x) => !wide(x.f));
+      const use = kind === "day" ? all : kind === "pass" ? all.filter((x) => at(x.f)) : kind === "every" && !own.length ? all : own, l = [...new Set(use.map((x) => x.a))], brand = use.some((x) => wide(x.f));
+      return l.length ? { ...size(l), of: answers.filter((a) => (brand ? a.brands.some((b) => b.id === g.brand) : names(a, g))).length, brand } : null;
+    },
+  };
 }

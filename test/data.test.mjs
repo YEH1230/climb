@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { BRANDS } from "../src/answers.js";
+import { counter, BRANDS } from "../src/answers.js";
 const at = (f) => new URL(`../${f}`, import.meta.url), J = (f) => JSON.parse(fs.readFileSync(at(`data/${f}.json`), "utf8"));
 const grades = J("grades"), G = J("gyms"), subway = J("subway"), lead = J("lead"), gen = fs.existsSync(at("data/genrank.json")) ? J("genrank") : null;
 const stations = new Set(Object.values(subway).flat()), gymIds = new Set(G.gyms.map((g) => g.id)), closedIds = new Set(G.closed.map((c) => c.id)), placeIds = new Set(lead.places.map((p) => p.id));
@@ -28,7 +28,7 @@ test("gyms.json", () => {
   for (const g of G.gyms) shape(g, { id, brand, name: text, addr: str, station: has(stations), src: (v) => url(v) || v in G.sources, "setDay?": (v) => Number.isInteger(v) && v >= 0 && v <= 6, "insta?": text, "aka?": text, "grade?": brand, "checked?": date }, g.id);
   for (const g of G.gyms) assert.ok(new URL(G.sources[g.src] ?? g.src).pathname !== "/", `${g.id}: src가 첫 화면이 아니라 그 지점을 볼 수 있는 주소여야 함`);
   for (const g of G.gyms) assert.ok(!("setDay" in g) || url(g.src), `${g.id}: setDay를 적으려면 src에 그 요일이 나온 주소가 있어야 함`);
-  for (const c of G.closed) shape(c, { id, brand, name: text, date, text: regex, "mix?": (v) => gymIds.has(v.gym) && regex(v.sure) }, c.id);
+  for (const c of G.closed) shape(c, { id, brand, name: text, date, seen: (v) => ["official", "relayed"].includes(v), text: regex, "mix?": (v) => gymIds.has(v.gym) && regex(v.sure) }, c.id);
   unique([...G.gyms, ...G.closed].map((g) => g.id), "gyms");
   for (const { brand: b } of G.gyms) assert.ok(BRANDS.some(([k]) => k === b), `${b}: src/answers.js의 BRANDS에 없음`);
 });
@@ -78,4 +78,8 @@ test("core, answers, parts는 브라우저와 Node 어디서나 돈다", () => {
 test("설치할 패키지가 없다", () => {
   const p = JSON.parse(fs.readFileSync(at("package.json"), "utf8"));
   assert.ok(!p.dependencies && !p.devDependencies);
+});
+test("화면에 적는 수는 분모보다 크지 않다", { skip: !gen }, () => {
+  const c = counter(gen.answers, G.gyms);
+  for (const g of G.gyms) for (const k of ["day", "every", "pass", "feel", "learn", "room", "endure", "wash"]) { const r = c.said(g, k); assert.ok(!r || (r.n > 0 && r.n <= r.of), `${g.id} ${k}: ${JSON.stringify(r)}`); }
 });
