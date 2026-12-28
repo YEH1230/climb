@@ -80,7 +80,7 @@ export const fold = (title, body, open = false) => `<details class="fold"${open 
 export const facts = (rows) => `<dl class="facts">${rows.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
 
 // 색 비교 결과 표. rows: [암장 이름, convert 결과, 내 체감을 넣었는지]
-export const convTable = (rows) => `<table class="conv"><thead><tr><th scope="col">암장</th><th scope="col">더 쉬운 색</th><th scope="col">처음 풀 색</th><th scope="col">더 어려운 색</th></tr></thead><tbody>${rows.map(([name, r, felt]) => `<tr><th scope="row">${name}${felt ? "<small>내 체감 반영</small>" : ""}</th>${
+export const convTable = (rows) => `<table class="conv"><thead><tr><th scope="col">암장</th><th scope="col">쉬운 색</th><th scope="col">처음 풀 색</th><th scope="col">어려운 색</th></tr></thead><tbody>${rows.map(([name, r, felt]) => `<tr><th scope="row">${name}${felt ? "<small>내 체감 반영</small>" : ""}</th>${
   r.match ? `<td>${r.warmup ? tape(r.warmup) : "–"}</td><td>${[r.match, ...r.also].map(tape).join(" ")}</td><td>${r.project ? tape(r.project) : "–"}</td>`
     : `<td colspan="3">${r.beyond === "hard" ? "가장 어려운 색보다 위예요" : `가장 쉬운 ${tape(r.start)}부터`}</td>`}</tr>`).join("")}</tbody></table>`;
 

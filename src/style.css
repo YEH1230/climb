@@ -153,7 +153,7 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
 /* 고르는 자리도 벽이다. 벽에 붙은 것을 고르고, 아래 매트에서 다음으로 간다. */
 .face{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4);margin-inline:calc(-1*var(--s4));padding:var(--s4);background:radial-gradient(circle,var(--nut) 0 1.4px,transparent 1.8px) 0 0/26px 26px,var(--wall1)}.face>.mat,.face>form>.mat{margin:0 calc(-1*var(--s4)) calc(-1*var(--s4))}
 .mat .btn{background:#fff;border-color:#fff;color:#161b20}.mat .btn.sub{background:none;border-color:#8b949a;color:#fff}.mat .btn.sub[aria-pressed=true]{background:#fff;color:#161b20}
-.face :is(.field>b,.note,h2,.ask-row p){background:var(--wall1);justify-self:start} /* 글자 뒤에는 벽의 구멍을 그리지 않는다 */
+.face :is(.field>b,.note,h2,.ask-row p,.people b,.people span:not(.tape),.week li:not(.hot) small,li>b,.group>li){background:var(--wall1);justify-self:start} /* 글자 뒤에는 벽의 구멍을 그리지 않는다 */
 .scene>.facts-on{padding:var(--s4)}.facts-on .facts>div,.face .people li{border-color:var(--nut)}.side>.scene{margin-block:0}.say{display:grid;gap:var(--s1);padding:var(--s3) var(--s4)}.say h2{font-size:var(--t5);line-height:1.25;letter-spacing:-.03em}.say p{font-size:var(--t3)}.say .why{font-size:var(--t1);color:var(--soft)}.say .tags i{background:var(--card);color:var(--ink);padding:1px var(--s2)}.say .tags{margin-block:-6px}.tags a{display:inline-flex;align-items:center;min-height:44px;font-size:var(--t1);line-height:1.4}
 .p1{fill:var(--wall1)}.p2{fill:var(--wall2)}.p3{fill:var(--wall3)}#nuts circle{fill:var(--nut)}
 .grip{--h:var(--stone)}.grip>path{fill:var(--h);stroke:#161b2026}.grip.mine{--h:var(--lit)}.grip.mine>path{stroke:#161b2066;stroke-width:1.5}.grip.unk>path{fill:var(--card);stroke:var(--h);stroke-width:4}.strip-t{fill:var(--c);stroke:#fff;stroke-width:1.2}.chalk{fill:var(--chalk);stroke:var(--chalk);stroke-width:2;stroke-linecap:round}.bolt{fill:#161b2055}
@@ -174,7 +174,7 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
 @media(min-width:600px) and (max-width:899px){.scene>svg{height:20rem}}
 @media(max-width:899px){.week-grid:not(.all) .board-row:nth-child(n+8){display:none}}
 
-.axis i+i{top:auto;bottom:0}.closed li{display:grid;gap:var(--s1);padding:var(--s3) var(--s4)}.cite>b small{font-weight:400}.level{margin-top:var(--s6)}.sign{display:flex;align-items:center;gap:var(--s4)}.sign .hold{margin:var(--s1)}
+.axis i+i{top:auto;bottom:0}.closed li{display:grid;gap:var(--s1);padding:var(--s3) var(--s4)}.cite>b small{font-weight:400}.halls{display:grid;gap:var(--s6)}.halls>section{display:grid;gap:var(--s3)}.level{margin-top:var(--s6)}.sign{display:flex;align-items:center;gap:var(--s4)}.sign .hold{margin:var(--s1)}
 /* AI의 말이 맞았는지 */
 [data-wipe]{border-color:transparent;background:none;color:var(--soft);font-weight:400;text-decoration:underline;text-underline-offset:3px}
 .ask-row{display:flex;align-items:center;gap:var(--s2)}.ask-row p{flex:1;font-size:var(--t1);line-height:1.45}.ask-row .btn{padding-inline:var(--s3)}.my-check{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) 0;font-size:var(--t1);line-height:1.5}.my-check p{flex:1}
@@ -215,7 +215,7 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
   .home{grid-template-columns:minmax(0,1fr) minmax(22rem,27rem);gap:var(--s5) var(--s6);align-items:start}.home>.days,#all{display:none!important}.answer{grid-area:1/2;position:sticky;top:var(--s4);gap:var(--s3)}.answer>*{margin:0}.board{grid-area:1/1;margin:0}.board-days button{display:grid}.day-label{display:none!important}.board-days>span{min-height:52px}
   .answer .scene{grid-template-columns:minmax(0,1fr);border-radius:var(--r2)}.answer .scene>svg{height:10rem}.no-day{grid-column:2/-1}.legend{max-width:none}.answer .say{padding:var(--s4)}.answer .mat{grid-template-columns:minmax(0,1fr);padding:var(--s4)}
   .week-grid{margin:0;padding:0 var(--s4) var(--s2);border-radius:var(--r2)}.board-days,.board-row{grid-template-columns:minmax(11rem,1.6fr) repeat(7,minmax(0,1fr))}.board-name{grid-column:auto}.board-days .board-name{position:static;opacity:1;display:grid;align-items:center;font-size:var(--t1);color:var(--soft)}.board-row{padding:0}.board-name a{display:grid;align-content:center;justify-content:start;height:100%;font-size:var(--t2);line-height:1.4}.cell{min-height:3.75rem}.cell .hold{width:40px;height:35px}
-  .halls{display:grid;gap:var(--s5)}.halls .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--s5)}
+  .halls .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--s5)}
   .fact b{font-size:var(--t6)}.fact span{font-size:var(--t4);font-weight:700}.more{grid-template-columns:repeat(3,minmax(0,1fr))}.more>:last-child,.more>#log{grid-column:1/-1}
   .sheet{margin:auto;border-radius:var(--r2);padding:var(--s5)}}
 @media(min-width:1600px){html{font-size:112.5%}}
