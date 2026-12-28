@@ -7,7 +7,7 @@ export const dateText = (s) => { const [y, m, d] = s.split("-").map(Number); ret
 let total = null;
 export const countBy = (t) => { total = t; };
 // h: 수(분모는 모은 답변 전체) 또는 { n, of, brand } (분모는 그 지점, brand면 그 브랜드를 말한 답변). 나머지가 아니라고 말한 것은 아니므로 비율로 바꾸지 않는다.
-export const ofAll = (h) => { const { n, of = total?.n, brand } = typeof h === "number" ? { n: h } : h; return `${h.of ? `이 ${brand ? "브랜드를" : "지점을"} 말한 ` : ""}AI 답변 ${of ? `${of}개 중 ` : ""}${n}개${total ? `, 최근 ${total.weeks}주` : ""}`; };
+export const ofAll = (h) => { const { n, of = total?.n, brand } = typeof h === "number" ? { n: h } : h; return `${h.of ? `이 ${brand ? "브랜드를" : "지점을"} 말한 ` : ""}AI 답변 ${of ? `${of}개\u00a0중\u00a0` : ""}${n}개${total ? `, 최근\u00a0${total.weeks}주` : ""}`; }; // 수는 두 줄로 갈리지 않게 붙는 빈칸을 쓴다
 export const josa = (w, a, b) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? a : b);
 export const mapUrl = (name) => `https://map.naver.com/p/search/${encodeURIComponent(name)}`;
 const out = (href) => (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : "");
@@ -35,8 +35,13 @@ export const wallArt = (color, colors, n) => { const rest = colors.filter((c) =>
 ${REST.map((p, i) => grip(p, i, n) + (i % 3 ? "" : strip([p[0], p[1] + 19], rest[(i / 3) % (rest.length || 1)]))).join("")}${ROUTE.map((p, i) => grip(p, i + 1, n, n == null ? "mine unk" : "mine")).join("")}${strip([150, 129], color, 1.25)}${strip([238, 97], color, 1.25)}<g class="body"><path d="M199 160 180 163 168 148M199 160l21-14 4-25M199 160l-3 34M196 194l-22 5-3 25M196 194l22-3 8 23"/><circle cx="201" cy="139" r="11"/></g></svg>`; };
 // 날짜와 순서를 무엇으로 셈했는지. href: 요일을 물은 GenRank.com 질문. 목록마다 그 위에 한 번만 붙인다.
 export const dayBy = (what, href) => `${what} ${href ? `${link(href, "GenRank.com 질문")}에 AI가 답한` : "AI 답변 속"} 요일로 새벽이 셈했어요.`;
+// 이 기기에 남기는 것 곁에 적는 말. 저장을 막은 브라우저에서는 ui.js가 바꿔 넣는다.
+let kept = "이 기기에만 저장돼요.";
+export const keepBy = (t) => { kept = t; };
+// 주소의 "서울 구로구"가 두 줄로 갈리지 않게
+export const place = (addr) => addr.replace(" ", "\u00a0");
 // AI가 말한 요일이 맞았는지 묻는 한 줄. v: 이 기기에 남긴 답(1 맞음, -1 다름, 0 아직). 첫 화면의 벽과 암장 화면이 같이 쓴다.
-export const askRow = (v = 0) => `<div class="ask-row" role="group" aria-label="AI의 말이 맞았는지">${v ? `<p><b>${v > 0 ? "AI의 말이 맞았어요" : "AI의 말과 달랐어요"}</b><br>내가 확인함, 이 기기의 기록</p><button type="button" class="btn sub" data-check="0">되돌리기</button>` : `<p>오늘 다녀왔다면<br><b>AI의 말이 맞았나요?</b></p><button type="button" class="btn sub" data-check="1">맞았어요</button><button type="button" class="btn sub" data-check="-1">달랐어요</button>`}</div>`;
+export const askRow = (v = 0) => `<div class="ask-row" role="group" aria-label="AI의 말이 맞았는지">${v ? `<p><b>${v > 0 ? "AI의 말이 맞았어요" : "AI의 말과 달랐어요"}</b><br>내가 확인함, 이 기기의 기록</p><button type="button" class="btn sub" data-check="0">되돌리기</button>` : `<p>오늘 다녀왔다면<br><b>AI의 말이 맞았나요?</b><br><small>${kept}</small></p><button type="button" class="btn sub" data-check="1">맞았어요</button><button type="button" class="btn sub" data-check="-1">달랐어요</button>`}</div>`;
 // 물어볼 수 있는 때: 오늘을 보고 있고, 세팅하는 날이 아니고, 요일을 AI가 말했을 때. 내가 적은 날짜로 셌으면 묻지 않는다.
 export const canAsk = (g, wall, today = true) => today && !!g.plan?.answers && !!wall && !wall.mine && wall.n > 0;
 // color: 처음 풀 색, colors: 그 암장의 색, wall: wallOn 결과(없으면 요일로 말한다), when: 가는 날을 부르는 말, on: 주소에 이을 날짜
@@ -74,7 +79,7 @@ export function gymRow(g, { up = "./", color, wall, min, many, day = "오늘", o
 // AI가 한 말. 인용, AI 이름, 측정 주, 질문 링크가 늘 같은 순서로 붙는다.
 export const cite = (f, head = "") => `<figure class="cite">${head ? `<b>${head}</b>` : ""}<blockquote>“${esc(f.quote)}”</blockquote><figcaption>${esc(f.ai)}${f.week ? `, ${f.week}` : ""}<br>${link(f.href, f.q ? `질문 “${esc(f.q)}”` : "안내 보기")}</figcaption></figure>`;
 // 표의 칸처럼 좁은 자리에 붙이는 근거. 수를 누르면 그 질문이 열린다. what: 낭독기에 읽어 줄 "어디의 무엇"
-export const cited = (h, what) => (h?.href && h.n ? `<br><small>${link(h.href, `<span class="sr">${esc(what)}, </span>${h.brand ? "브랜드 " : ""}답변 ${h.of ? `${h.of}개 중 ` : ""}${h.n}개`)}</small>` : "");
+export const cited = (h, what) => (h?.href && h.n ? `<br><small>${link(h.href, `<span class="sr">${esc(what)}, </span>${h.brand ? "브랜드\u00a0" : ""}답변 ${h.of ? `${h.of}개\u00a0중\u00a0` : ""}${h.n}개`)}</small>` : "");
 // 한 번 나온 말인지, 여러 AI가 되풀이한 말인지. h: weigh 결과
 export const heard = (h) => `${ofAll(h)}${h.ais > 1 ? `, AI ${h.ais}종류` : ""}`;
 export const cycle = (v) => (v === 1 ? "매주" : `${v}주마다`);

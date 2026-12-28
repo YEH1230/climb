@@ -25,7 +25,8 @@ function draw() {
     h.classList.toggle("me-here", h.dataset.b === at.brand && h.dataset.c === at.color);
   }
   const w = wall.getBoundingClientRect(), r = wall.querySelector(".me-here")?.getBoundingClientRect(); // 후기에만 있는 색은 표에 칸이 없다
-  man.style.display = r ? "" : "none";
+  const name = wall.querySelector(".me-here"); man.style.display = ""; // 색 이름을 덮을 만큼 칸이 좁거나 글자가 크면 그림을 뺀다
+  if (!r || r.width < parseFloat(getComputedStyle(name).fontSize) * 2 + 8 + man.getBoundingClientRect().width) man.style.display = "none";
   if (r) man.style.transform = `translate(${r.right - w.left - 30}px, ${r.top - w.top + r.height / 2 - 24}px)`;
   man.dataset.c = at.color;
   $("#split").innerHTML = graded.filter(([k]) => k !== at.brand && res[k].split).map(([k, b]) => `${b.name}: ${splitText(res[k].split, (b.alt ?? from.alt)?.url)}${b.colors.some((c) => c[0] === res[k].match) ? "" : ` 비교표에 ${res[k].match} 칸이 없어 그림에는 켜지 않았어요.`}`).join("<br>");

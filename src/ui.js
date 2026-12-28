@@ -2,7 +2,7 @@
 import { convert, dataAge, readSaid, saidOf, answerSaid, turnDay, scoreSaid, colorNames, colorSpot, buildGraph, minutesFrom, wallOn, setsSince } from "./core.js";
 import { seek, stationOf } from "./names.js";
 import { grades, gyms, closed, subway, measured, total } from "./data.js";
-import { chips, tapes, meBar, lateText, countBy } from "./parts.js";
+import { chips, tapes, meBar, lateText, countBy, keepBy } from "./parts.js";
 export const $ = (s) => document.querySelector(s);
 countBy(total); // 근거의 수에 붙일 분모와 기간
 export const places = [...gyms, ...closed]; // 이름을 읽을 때 쓰는 지점들
@@ -19,6 +19,7 @@ export const store = {
   get ok() { try { localStorage.setItem(KEY + "ok", "1"); localStorage.removeItem(KEY + "ok"); return true; } catch { return false; } }, // 저장을 막은 브라우저인지
 };
 export const keeps = () => (store.ok ? "이 기기에만 저장돼요." : "이 브라우저가 저장을 막고 있어서 다른 화면으로 가면 사라져요.");
+keepBy(keeps()); for (const e of document.querySelectorAll("[data-keeps]")) e.textContent = keeps();
 // 접두어가 없던 때의 기록을 한 번만 옮겨 적는다. 옛 기록은 지우지 않는다.
 if (!store.get("moved")) try {
   for (const k of ["me", "from", "sort", "find-sort", "felt", "visits", "said", "here"]) { const v = localStorage.getItem(k); if (v !== null && localStorage.getItem(KEY + k) === null) localStorage.setItem(KEY + k, v); }
@@ -196,6 +197,6 @@ new MutationObserver(() => {
     if (modal && !shown(e)) continue; // 닫힌 창 안의 것
     const home = homes.find((h) => h.isConnected), like = same ? [...(home ?? document).querySelectorAll(same)].find(shown) : null, all = [...document.querySelectorAll(STOP)].filter(shown);
     const to = shown(e) ? e : like ?? (home && (all.find((x) => home.contains(x)) ?? all.find((x) => home.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING))) ?? all[0];
-    return to?.focus({ preventScroll: true });
+    to?.focus({ preventScroll: true }); return to?.scrollIntoView({ block: "nearest" }); // 아래 메뉴에 가려졌을 때만 조금 움직인다
   }
 }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open", "class", "disabled"] });
