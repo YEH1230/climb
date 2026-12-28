@@ -59,11 +59,11 @@ function drawLog() {
 const keep = () => history.replaceState({ all }, "", at || on ? `#${iso(dates[at])}${on ? `,${on}` : ""}` : location.pathname);
 function goTo(day, gym = "") { at = day; on = gym; cut = null; if (!gym) order(); keep(); draw(); }
 daysBox.onclick = (e) => { const b = e.target.closest("[data-day]"); if (!b) return; goTo(Number(b.dataset.day)); daysBox.querySelector("[aria-pressed=true]").focus(); };
-const wide = matchMedia("(min-width:56.25em)");
+const wide = () => !$("#days").offsetParent; // 답과 세팅판이 나란히 있는지. 폭이 아니라 그려진 모양으로 안다
 $("#week").onclick = (e) => {
   const day = e.target.closest("[data-day]"), cell = e.target.closest("[data-gym]");
   if (day) { goTo(Number(day.dataset.day)); $("#week [aria-pressed=true]").focus({ preventScroll: true }); }
-  if (cell) { goTo(Number(cell.dataset.at), cell.dataset.gym); $("#week [aria-selected] button").focus({ preventScroll: true }); if (!wide.matches) $("#answer").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); }
+  if (cell) { goTo(Number(cell.dataset.at), cell.dataset.gym); $("#week [aria-selected] button").focus({ preventScroll: true }); if (!wide()) $("#answer").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); }
 };
 // 판에는 탭으로 한 번 들어가고, 안에서는 화살표로 다닌다
 $("#week").onkeydown = (e) => {
