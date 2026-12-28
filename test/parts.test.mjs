@@ -20,7 +20,7 @@ test("바깥에서 온 글자는 태그가 되지 않는다", () => {
 });
 test("새 문제 표시: 세팅판처럼 세팅하는 날만 도드라진다", () => {
   const g = { id: "a", name: "가", station: "강남" }, row = (n) => p.gymRow(g, { wall: { n } });
-  assert.ok(row(0).includes("hot") && row(0).includes("<b>세팅</b>") && !row(1).includes("hot") && row(1).includes("하루 전"));
+  assert.ok(row(0).includes("hot") && row(0).includes("<b>세팅</b>") && !row(1).includes("hot") && row(1).includes("1일 전"));
   assert.ok(!p.gymRow(g).includes("새 문제"));
 });
 test("디자인 규칙: 글자 크기는 정한 이름으로만, 색은 정한 곳에서만", () => {

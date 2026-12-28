@@ -59,7 +59,7 @@ export const sorts = (items, on) => chips(items, on, "순서", "sorts");
 export const chips = (items, on, name, cls = "chips") => `<div class="${cls}" role="group" aria-label="${name}">${items.map(([v, t]) => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${[].concat(on).includes(v)}">${t}</button>`).join("")}</div>`;
 export const tapes = (colors, on, name) => `<div class="tapes" role="group" aria-label="${name}">${[...colors].reverse().map((c) => `<button type="button" data-v="${c}" aria-pressed="${c === on}">${tape(c)}</button>`).join("")}</div>`;
 
-export const ago = (n) => (n === 0 ? "오늘" : n === 1 ? "하루 전" : `${n}일 전`);
+export const ago = (n) => (n ? `${n}일 전` : "오늘");
 export const stop = (s) => (s.endsWith("역") ? s : `${s}역`); // "서울역"은 그대로
 export const trip = (min) => (min == null ? "" : min ? `지하철 ${min}분` : "출발역 근처");
 
@@ -73,6 +73,8 @@ export function gymRow(g, { up = "./", color, wall, min, many, day = "오늘", o
 
 // AI가 한 말. 인용, AI 이름, 측정 주, 질문 링크가 늘 같은 순서로 붙는다.
 export const cite = (f, head = "") => `<figure class="cite">${head ? `<b>${head}</b>` : ""}<blockquote>“${esc(f.quote)}”</blockquote><figcaption>${esc(f.ai)}${f.week ? `, ${f.week}` : ""}<br>${link(f.href, f.q ? `질문 “${esc(f.q)}”` : "안내 보기")}</figcaption></figure>`;
+// 표의 칸처럼 좁은 자리에 붙이는 근거. 수를 누르면 그 질문이 열린다. what: 낭독기에 읽어 줄 "어디의 무엇"
+export const cited = (h, what) => (h?.href && h.n ? `<br><small>${link(h.href, `<span class="sr">${esc(what)}, </span>${h.brand ? "브랜드 " : ""}답변 ${h.of ? `${h.of}개 중 ` : ""}${h.n}개`)}</small>` : "");
 // 한 번 나온 말인지, 여러 AI가 되풀이한 말인지. h: weigh 결과
 export const heard = (h) => `${ofAll(h)}${h.ais > 1 ? `, AI ${h.ais}종류` : ""}`;
 export const cycle = (v) => (v === 1 ? "매주" : `${v}주마다`);
@@ -88,7 +90,7 @@ export const convTable = (rows) => `<table class="conv"><thead><tr><th scope="co
 // rows: [{ g, color, min, week: 날마다 wallOn 결과 }], days: 날짜 일곱(만들 때는 모르니 비운다), at: 고른 날, on: 고른 암장, to: 암장 주소에 이을 날짜
 const weekday = (d, i) => (i ? DAY[d.getDay()] : "오늘");
 export const dayButton = (d, i, at) => `<button type="button" data-day="${i}" aria-pressed="${i === at}"><span>${weekday(d, i)}${i ? '<span class="sr">요일</span>' : ""}</span> <small>${d.getDate()}<span class="sr">일</span></small></button>`;
-export const weekBoard = (rows, { up = "./", days, at = 0, on = "", to = "" } = {}) => `<div class="board-days" role="row"><span role="columnheader" class="board-name">암장</span>${Array.from({ length: 7 }, (_, i) => `<span role="columnheader">${days ? `<span class="day-label${i === at ? " now" : ""}">${weekday(days[i], i)} ${days[i].getDate()}</span>${dayButton(days[i], i, at)}` : ""}</span>`).join("")}</div>${rows.map((r) => boardRow(r, { up, days, at, on, to })).join("")}`;
+export const weekBoard = (rows, { up = "./", days, at = 0, on = "", to = "" } = {}) => `<div class="board-days" role="row"><span role="columnheader" class="board-name">암장</span>${Array.from({ length: 7 }, (_, i) => `<span role="columnheader">${days ? `<span class="day-label${i === at ? " now" : ""}"><span>${weekday(days[i], i)}</span> <span>${days[i].getDate()}</span></span>${dayButton(days[i], i, at)}` : ""}</span>`).join("")}</div>${rows.map((r) => boardRow(r, { up, days, at, on, to })).join("")}`;
 function boardRow({ g, color, min, week = [] }, { up, days, at, on, to }) {
   const cell = (i, body, name) => `<button type="button" class="cell${week[i]?.n === 0 ? " hot" : ""}" data-gym="${g.id}" data-at="${i}" tabindex="${g.id === on && i === at ? 0 : -1}"${days ? ` aria-label="${name}, ${g.name}, ${weekday(days[i], i)} ${days[i].getDate()}일"` : ""}>${body}</button>`;
   const known = !days || week.some(Boolean), here = (i) => (g.id === on && i === at ? ' aria-selected="true"' : "");
