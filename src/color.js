@@ -2,13 +2,13 @@ import { $, me, onMe, setMe, graded, toBrand, feltOf, feltBox } from "./ui.js";
 import { colorSpot } from "./core.js";
 import { grades } from "./data.js";
 import { swapBox } from "./swap.js";
-import { convTable, josa, splitText, tape } from "./parts.js";
+import { convTable, josa, rungs, splitText, tape } from "./parts.js";
 const wall = $(".wall"), band = $(".band"), man = $(".climber"), out = $("#result");
-let felt = "seoulforest";
+let felt = "seoulforest"; const Y = rungs(graded.map(([, b]) => b));
 function draw() {
   const from = grades.brands[me.brand], c = colorSpot(from, me.color), res = Object.fromEntries(graded.map(([k]) => [k, toBrand(k)]));
   wall.classList.add("on"); band.hidden = false;
-  band.style.setProperty("--a", c[1]); band.style.setProperty("--n", c[2] - c[1] + 1);
+  band.style.setProperty("--a", Y[c[1]]); band.style.setProperty("--n", Y[c[2] + 1] - Y[c[1]]);
   for (const h of wall.querySelectorAll(".block")) {
     const r = res[h.dataset.b];
     h.classList.toggle("hit", r?.match === h.dataset.c || !!r?.also?.includes(h.dataset.c));

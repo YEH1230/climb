@@ -1,24 +1,31 @@
 import { $, me, onMe, openMe, minutes, startColor, splitOf, wallOf, visits, sinceOf, sinceText, checked, check, score, store, week as dates, goDay, iso } from "./ui.js";
-import { gyms, grades, dayAsk } from "./data.js";
+import { gyms, grades } from "./data.js";
 import { colorNames, pickScore, daysBetween, settingDay, newsAge, turnDay } from "./core.js";
-import { dayBy, DAY, canAsk, link, sorts, gymRow, cycle, basis, scene } from "./parts.js";
+import { DAY, canAsk, dayButton, link, sorts, gymRow, scene, weekBoard } from "./parts.js";
 const board = $("#board"), daysBox = $("#days"), FEW = 6;
-let at = Math.max(0, dates.findIndex((d) => iso(d) === iso(goDay() ?? dates[0]))), all = false, sort = ["near", "new"].includes(store.get("sort")) ? store.get("sort") : "pick", want = "", cut = null; // cut: 방금 "달랐어요"를 눌러 뺀 암장
-const name = (i) => (i === 0 ? "오늘" : i === 1 ? "내일" : `${DAY[dates[i].getDay()]}요일`);
+let at = Math.max(0, dates.findIndex((d) => iso(d) === iso(goDay() ?? dates[0]))), on = location.hash.split(",")[1] ?? "", rows = [], all = !!history.state?.all, sort = ["near", "new"].includes(store.get("sort")) ? store.get("sort") : "pick", want = "", cut = null; // on: 세팅판에서 고른 암장, cut: 방금 "달랐어요"를 눌러 뺀 암장
+const name = (i) => (i === 0 ? "오늘" : i === 1 ? "내일" : `${DAY[dates[i].getDay()]}요일`), by = () => (me.station ? sort : "new");
 
+// 고른 날에 맞춰 줄을 세운다. 칸을 누를 때는 부르지 않는다. 누른 줄이 다른 데로 가면 안 된다.
+function order() {
+  const min = minutes(), far = (r) => r.min ?? 999, old = (r) => newsAge(r.wall);
+  rows = gyms.map((g) => { const r = { g, wall: wallOf(g, dates[at]), min: min(g), every: g.every?.v, since: sinceOf(g, dates[at]) }; return { ...r, score: pickScore(r) }; })
+    .sort((a, b) => (by() === "pick" ? a.score - b.score : by() === "near" ? far(a) - far(b) || old(a) - old(b) : old(a) - old(b) || far(a) - far(b)) || (b.g.plan?.answers ?? 0) - (a.g.plan?.answers ?? 0));
+}
 function draw() {
-  daysBox.innerHTML = dates.map((d, i) => `<button type="button" data-v="${i}" aria-pressed="${i === at}" aria-label="${d.getMonth() + 1}월 ${d.getDate()}일 ${DAY[d.getDay()]}요일"><span>${i ? DAY[d.getDay()] : "오늘"}</span><small>${d.getDate()}</small></button>`).join("");
-  const min = minutes(), far = (r) => r.min ?? 999, by = me.station ? sort : "new", old = (r) => newsAge(r.wall);
-  const list = gyms.map((g) => { const r = { g, wall: wallOf(g, dates[at]), min: min(g), every: g.every?.v, since: sinceOf(g, dates[at]) }; return { ...r, score: pickScore(r) }; }).filter((r) => r.wall || by !== "new")
-    .sort((a, b) => (by === "pick" ? a.score - b.score : by === "near" ? far(a) - far(b) || old(a) - old(b) : old(a) - old(b) || far(a) - far(b)) || (b.g.plan?.answers ?? 0) - (a.g.plan?.answers ?? 0));
-  const top = list[0];
-  $("#scene").innerHTML = scene(top.g, { color: startColor(top.g.key), split: splitOf(top.g.key), colors: colorNames(grades.brands[top.g.key]), wall: top.wall, when: name(at), on: at ? iso(dates[at]) : "", ask: canAsk(top.g, top.wall, !at) ? checked(top.g, turnDay(top.g.days, dates[0])) : null });
-  shown = top; drawSaid();
-  const why = by === "pick" && reason(list);
-  board.innerHTML = `<div class="head"><h2>${name(at)} 가기 좋은 암장</h2>${sorts([["pick", "추천 순"], ["new", "새 문제 순"], ["near", "가까운 순"]], by)}</div>
-<p class="note">${why ? `${why} ` : ""}${dayBy(by === "near" ? "날짜는" : "날짜와 순서는", dayAsk)} 줄마다 그렇게 말한 답변 수를 적었어요.</p><ul class="list">${(all ? list : list.slice(0, FEW)).map((r) => gymRow(r.g, { color: startColor(r.g.key), wall: r.wall, min: r.min, day: at ? "그날" : "오늘", on: at ? iso(dates[at]) : "", tags: tags(r) })).join("")}</ul>
-${list.length > FEW ? `<button type="button" class="btn sub wide" id="all">${all ? "접기" : `${list.length - FEW}곳 더 보기`}</button>` : ""}
-<p class="note">확인된 일정이 아니니 암장을 눌러 근거와 공지를 보세요.${list.some((r) => !r.wall) ? " 속이 빈 홀드는 새 문제가 나온 날을 모르는 곳이에요." : ""}</p>`;
+  daysBox.innerHTML = dates.map((d, i) => dayButton(d, i, at)).join("");
+  const list = rows.filter((r, i) => r.wall || (by() !== "new" && i < 3)).map((r) => ({ ...r, color: startColor(r.g.key), week: dates.map((d) => wallOf(r.g, d)) })), rest = rows.filter((r) => !list.some((x) => x.g === r.g)); // 요일을 모르는 곳은 세 손가락에 들 때만 판에 올린다
+  const top = list.find((r) => r.g.id === on) ?? list[0], wall = top.week[at];
+  $("#scene").innerHTML = scene(top.g, { color: top.color, split: splitOf(top.g.key), colors: colorNames(grades.brands[top.g.key]), wall, when: name(at), on: at ? iso(dates[at]) : "", instead: settingDay(wall) && rows.find((r) => r.wall && !settingDay(r.wall)), ask: canAsk(top.g, wall, !at) ? checked(top.g, turnDay(top.g.days, dates[0])) : null });
+  shown = { ...top, wall }; drawSaid();
+  const why = by() === "pick" && top === list[0] && reason(rows);
+  $("#board-title").textContent = "이번 주 세팅판";
+  $("#sorts").innerHTML = sorts([["pick", "추천 순"], ["new", "새 문제 순"], ["near", "가까운 순"]], by());
+  $("#why").innerHTML = why || ""; $("#why").hidden = !why;
+  const grid = $("#week"); grid.innerHTML = weekBoard(list, { days: dates, at, on: top.g.id }); grid.classList.toggle("all", all);
+  $("#all").hidden = list.length <= FEW; $("#all").textContent = all ? "접기" : `${list.length - FEW}곳 더 보기`;
+  const near = rest.filter((r) => r.min != null).sort((a, b) => a.min - b.min).slice(0, 3);
+  $("#rest").innerHTML = rest.length ? `나머지 ${rest.length}곳은 세팅 요일을 몰라요. ${near.length ? `가까운 곳은 ${near.map((r) => link(`./gym/${r.g.id}/`, r.g.name)).join(", ")}이에요.` : link("./gyms/", "모두 보기")}` : "";
 }
 let shown;
 const dayName = (s) => { const d = new Date(`${s}T12:00`); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${DAY[d.getDay()]}요일`; };
@@ -32,18 +39,14 @@ function drawSaid() {
 function answer(e) {
   const b = e.target.closest("[data-check]"); if (!b) return;
   const v = Number(b.dataset.check), undo = !v && cut, x = undo || { g: shown.g, day: turnDay(shown.g.days, dates[0]) }; // AI의 말대로라면 새 문제가 나온 날
-  check(x.g, v, x.day); cut = v < 0 ? x : null; draw(); drawLog();
+  check(x.g, v, x.day); cut = v < 0 ? x : null; if (v < 0) on = ""; order(); draw(); drawLog();
   (cut ? $("#said") : $("#scene")).querySelector("[data-check]")?.focus({ preventScroll: true });
 }
 $("#said").onclick = $("#scene").onclick = answer;
-const tags = ({ g, wall, since }) => [
-  ...(settingDay(wall) ? ["세팅하는 날이래요"] : []), ...(wall ? [`요일 근거: ${basis(g, wall.mine)}`] : [g.every ? `요일 모름, AI 답변 ${g.every.n}개가 ${cycle(g.every.v)} 바뀐대요` : "새 문제 나오는 날 모름"]),
-  ...(since ? [["다녀온 곳", sinceText(since)].filter(Boolean).join(", ")] : []),
-  ...(g.feel ? [`${g.feel.v < 0 ? "쉬운" : "어려운"} 편이라는 AI 답변 ${g.feel.n}개`] : [])];
 // 맨 위에 둔 까닭을 가장 새 문제인 곳, 가장 가까운 곳과 견주어 말한다
 function reason([top, ...rest]) {
-  const all = [top, ...rest], busy = all.some((r) => settingDay(r.wall)), fresh = all.filter((r) => r.wall && !settingDay(r.wall)).sort((a, b) => a.wall.n - b.wall.n || a.min - b.min)[0], near = [...all].sort((a, b) => a.min - b.min)[0];
-  if (fresh && top.g !== fresh.g && fresh.min - top.min >= 5) return `${top.g.name}은 ${busy ? "세팅하는 날인 곳을 빼고 " : ""}문제가 가장 새로운 ${fresh.g.name}보다 ${fresh.min - top.min}분 가까워요.`;
+  const all = [top, ...rest], fresh = all.filter((r) => r.wall && !settingDay(r.wall)).sort((a, b) => a.wall.n - b.wall.n || a.min - b.min)[0], near = [...all].sort((a, b) => a.min - b.min)[0];
+  if (fresh && top.g !== fresh.g && fresh.min - top.min >= 5) return settingDay(top.wall) ? `가까운 ${top.g.name}을 먼저 보여 드려요.` : `${top.g.name}이 문제가 가장 새로운 ${fresh.g.name}보다 ${fresh.min - top.min}분 가까워요.`;
   if (top.wall && !settingDay(top.wall) && near.wall && top.g !== near.g && near.wall.n > top.wall.n) return `${top.g.name}은 가장 가까운 ${near.g.name}보다 ${top.min - near.min}분 멀지만 문제가 ${near.wall.n - top.wall.n}일 더 새로워요.`;
   return "";
 }
@@ -53,11 +56,27 @@ function drawLog() {
   const box = $("#log"), min = minutes(); box.hidden = !last.length;
   box.innerHTML = `<h2>다녀온 암장</h2><ul class="list">${last.slice(0, 5).map(({ v, g, since, gone }) => gymRow(g, { color: startColor(g.key), wall: wallOf(g), min: min(g), tags: [`${gone ? `${gone}일 전` : "오늘"} 다녀옴${v.c ? `, ${v.c}까지` : ""}`, sinceText(since)].filter(Boolean) })).join("")}</ul>`;
 }
-daysBox.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; at = Number(b.dataset.v); cut = null; history.replaceState(null, "", at ? `#${iso(dates[at])}` : location.pathname); draw(); daysBox.querySelector("[aria-pressed=true]").focus(); };
-board.onclick = (e) => {
-  const b = e.target.closest("button"); if (!b) return;
-  if (b.id === "all") { all = !all; draw(); return $("#all").focus(); }
-  if (b.dataset.v !== "new" && !me.station) { want = b.dataset.v; return openMe("출발역을 넣으면 가는 시간까지 따져 드려요. 색은 나중에 골라도 돼요."); } // 출발역을 먼저 묻는다
-  sort = b.dataset.v; store.set("sort", sort); draw(); board.querySelector(".sorts [aria-pressed=true]").focus();
+const keep = () => history.replaceState({ all }, "", at || on ? `#${iso(dates[at])}${on ? `,${on}` : ""}` : location.pathname);
+function goTo(day, gym = "") { at = day; on = gym; cut = null; if (!gym) order(); keep(); draw(); }
+daysBox.onclick = (e) => { const b = e.target.closest("[data-day]"); if (!b) return; goTo(Number(b.dataset.day)); daysBox.querySelector("[aria-pressed=true]").focus(); };
+const wide = matchMedia("(min-width:900px)");
+$("#week").onclick = (e) => {
+  const day = e.target.closest("[data-day]"), cell = e.target.closest("[data-gym]");
+  if (day) { goTo(Number(day.dataset.day)); $("#week [aria-pressed=true]").focus({ preventScroll: true }); }
+  if (cell) { goTo(Number(cell.dataset.at), cell.dataset.gym); $("#week [aria-selected] button").focus({ preventScroll: true }); if (!wide.matches) $("#answer").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); }
 };
-onMe(() => { if (want && me.station) store.set("sort", (sort = want)); want = ""; draw(); drawLog(); });
+// 판에는 탭으로 한 번 들어가고, 안에서는 화살표로 다닌다
+$("#week").onkeydown = (e) => {
+  const c = e.target.closest(".cell"), d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0], Home: [0, -7], End: [0, 7] }[e.key]; if (!c || !d) return;
+  e.preventDefault(); const lines = [...$("#week").querySelectorAll(".board-row")].filter((r) => r.offsetParent), y = lines.indexOf(c.closest(".board-row")) + d[0], x = Math.min(6, Math.max(0, Number(c.dataset.at) + d[1])), to = lines[y]?.querySelectorAll(".cell")[x]; if (!to) return;
+  c.tabIndex = -1; to.tabIndex = 0; to.focus();
+};
+$("#all").onclick = () => { all = !all; keep(); draw(); };
+$("#sorts").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.v !== "new" && !me.station) { want = b.dataset.v; return openMe("출발역을 넣으면 가는 시간까지 따져 드려요. 색은 나중에 골라도 돼요."); } // 출발역을 먼저 묻는다
+  sort = b.dataset.v; store.set("sort", sort); goTo(at); $("#sorts [aria-pressed=true]").focus();
+};
+$("#scene").addEventListener("click", (e) => { const b = e.target.closest("[data-instead]"); if (b) { goTo(at, b.dataset.instead); $("#scene h2").tabIndex = -1; $("#scene h2").focus({ preventScroll: true }); } });
+$("#hello button").onclick = () => openMe();
+onMe(() => { if (want && me.station) store.set("sort", (sort = want)); want = ""; document.documentElement.classList.toggle("known", me.known); order(); draw(); drawLog(); });
