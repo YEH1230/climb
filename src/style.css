@@ -220,3 +220,5 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
 /* 초점이 휴대폰의 아래 메뉴 뒤로 숨지 않게 한다. 날짜 칸은 안쪽 칸에 초점이 가도 테두리를 보인다. */
 @media(max-width:899.98px){html{scroll-padding-bottom:calc(5.25rem + env(safe-area-inset-bottom))}}
 input:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.mat .err{color:#ffb9ad}
+.look{padding:12px 0}.look p{margin:0 0 8px}

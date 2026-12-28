@@ -150,6 +150,7 @@ export function seek(typed, stations) {
   const named = (g, w) => norm(`${g.name} ${g.aka ?? ""}`).includes(w), bare = (w) => (w.length > 2 ? w.replace(/[역점동]$/, "") : w);
   const has = (g, w) => named(g, w) || norm(g.station ?? "").includes(w) || norm(g.addr ?? "").includes(w) || (/역$/.test(w) ? norm(g.station ?? "").includes(bare(w)) : bare(w) !== w && (named(g, bare(w)) || norm(g.station ?? "").includes(bare(w))));
   const mine = (g) => !brands.length || brands.includes(g.brand);
+  if (raw.length > 1 && !norm(raw) && !brands.length && !words.length) return { empty: false, at: null, brand: false, mine: () => true, hit: () => false, exact: () => false }; // "ㅋㅋ"처럼 읽을 글자가 없는 말. 한 글자는 아직 치는 중일 수 있다
   return { empty: !raw, at, brand: brands.length > 0, mine, hit: (g) => mine(g) && words.every((w) => has(g, w)), exact: (g) => mine(g) && words.every((w) => named(g, w) || named(g, bare(w))) };
 }
 export const encodeCrew = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -204,7 +205,7 @@ export const daysBetween = (a, b) => Math.round((noon(b) - noon(a)) / 864e5);
 // 일주일이 지나면, 매주(또는 every주마다) 바뀐다고 알려진 암장만 그만큼 뒤에 또 바뀌었다고 본다.
 export function wallOn(when, days, last, every) {
   const since = last ? daysBetween(last, when) : -1, turn = days ? 7 : every ? every * 7 : 0;
-  if (since >= 0) return { n: turn ? since % turn : since, days: turn === 7 || (!turn && since < 7) ? [noon(last).getDay()] : null, mine: true };
+  if (since >= 0) return { n: turn ? since % turn : since, days: turn === 7 ? [noon(last).getDay()] : null, mine: true };
   return days ? { n: wallAge(new Date(when).getDay(), days), days, mine: false } : null;
 }
 // 다녀온 뒤로 새 문제가 몇 번 나왔는지. 다녀온 날 나온 것은 세지 않는다. 날짜를 모르고 주기만 알면 about: true, 아무것도 모르면 null.
@@ -216,9 +217,16 @@ export function setsSince(visit, now, days, last, every) {
   if (days) { for (let i = 0; i < gone; i++) if (days.includes(new Date(noon(now).getTime() - i * 864e5).getDay())) n++; return { n, gone, about: false }; }
   return turn ? { n: Math.floor(gone / turn), gone, about: true } : null;
 }
-// 추천 순서. 가는 시간 1분과 문제가 하루 묵은 것을 1:3으로 견준다. 요일을 모르면 확실한 곳이 앞서도록 주기의 뒤쪽으로 본다.
-// 다녀온 뒤로 바뀐 것이 없으면 뒤로 보낸다. 작을수록 좋다.
-// 세팅하는 날은 문제를 아직 붙이는 중이라, 순서에서는 하루 된 문제와 이틀 된 문제 사이로 본다. 요일을 모르면 99.
+// 줄을 세우는 규칙은 하나다. 새 문제 순과 추천 순 모두 차례가 먼저이고, 가까운 순은 거리만 본다.
+// 차례: 0 언제 바뀌었는지 아는 곳, 1 그날 세팅하는 곳(벽을 못 쓸 수 있다), 2 언제 바뀌었는지 모르는 곳
+export const settingDay = (wall) => wall?.n === 0;
+export const turnOf = (wall) => (!wall ? 2 : settingDay(wall) ? 1 : 0);
+export const byNews = (a, b) => turnOf(a) - turnOf(b) || (a && b ? a.n - b.n : 0);
+// 추천 순. 같은 차례 안에서 가는 시간 1분과 문제가 하루 묵은 것을 1:3으로 견준다. 다녀온 뒤로 바뀐 것이 없으면 뒤로 보낸다. 작을수록 좋다.
+export const pickScore = ({ min, wall, every, since }) => (min ?? 30) + (wall ? Math.min(wall.n, 10) * 3 : every ? every * 14 : 28) + (since && !since.n ? (since.about ? 10 : 20) : 0);
+export const byPick = (a, b) => turnOf(a.wall) - turnOf(b.wall) || pickScore(a) - pickScore(b);
+// 사람이 적은 날짜가 쓸 만한지: "" 괜찮음, "none" 비었거나 날짜가 아님, "late" max보다 뒤, "early" min보다 앞
+export const dateSlip = (d, min, max) => (!/^\d{4}-\d\d-\d\d$/.test(d ?? "") || Number.isNaN(noon(d).getTime()) ? "none" : d > max ? "late" : d < min ? "early" : "");
 
 // AI가 말한 요일이 맞았는지 남긴 답: [{ g: 암장, d: 새 문제가 나왔다고 한 날, v: 1 맞음 | -1 다름, days: 그때 AI가 말한 요일 }]
 // 예전에는 암장마다 하나씩 날짜 없이 { 암장: { v, days } }로 남겼다. 그것은 d가 null인 답 하나로 읽는다.
@@ -248,9 +256,6 @@ export function scoreSaid(list, gyms, now, { been = () => false, far = () => 0 }
     .sort((a, b) => been(b.g) - been(a.g) || a.day.localeCompare(b.day) || far(a.g) - far(b.g) || b.g.plan.answers - a.g.plan.answers)[0] ?? null;
   return { n: mine.length, ok: mine.filter((c) => c.v > 0).length, next };
 }
-export const settingDay = (wall) => wall?.n === 0;
-export const newsAge = (wall) => (!wall ? 99 : settingDay(wall) ? 1.5 : wall.n);
-export const pickScore = ({ min, wall, every, since }) => (min ?? 30) + (wall ? Math.min(newsAge(wall), 10) * 3 : every ? every * 14 : 28) + (since && !since.n ? (since.about ? 10 : 20) : 0);
 
 function lab(rgb) {
   const [r, g, b] = rgb.map((v) => ((v /= 255) > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92));

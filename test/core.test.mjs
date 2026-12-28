@@ -91,7 +91,7 @@ test("암장 찾기: 줄임말, 앞뒤가 바뀐 말, 영문 이름과 오타를
   assert.deepEqual(find("클팍 성수"), ["park-seongsu"]); assert.deepEqual(find("피커즈 신촌"), ["peakers-sinchon"]); assert.deepEqual(find("서울 숲 잠실"), ["seoulforest-jamsil"]);
   assert.deepEqual(find("홍대", "hit"), ["theclimb-yeonnam"]); // 이름에 없으면 역으로
   assert.deepEqual(find("서울숲역", "hit"), []); assert.equal(c.seek("서울숲역", graph.stations).at, "서울숲"); // 역이라고 하면 브랜드가 아니다
-  assert.equal(c.seek("  ", graph.stations).empty, true); assert.deepEqual(find("없는암장", "hit"), []);
+  assert.equal(c.seek("  ", graph.stations).empty, true); assert.deepEqual(find("없는암장", "hit"), []); assert.deepEqual(find("ㅋㅋ", "hit"), []);
 });
 test("체감 보정은 더 쉬운 색으로 옮긴다", () => {
   assert.equal(c.convert(grades, "theclimb", "빨강", "seoulforest", 4).split.table, "남색");
@@ -110,6 +110,7 @@ test("새 문제가 나온 날을 한 번 적으면 주기만큼 뒤도 센다",
   assert.equal(c.wallOn(at("2027-01-05"), null, "2026-12-23", 1).n, 6);
   assert.equal(c.wallOn(at("2027-01-05"), null, "2026-12-23", 2).n, 13);
   assert.equal(c.wallOn(at("2027-01-07"), null, "2026-12-23", 2).n, 1);
+  assert.deepEqual(c.wallOn(at("2026-12-28"), null, "2026-12-27"), { n: 1, days: null, mine: true }); // 날짜 하나로는 매주인지 모른다
   assert.equal(c.wallOn(at("2027-01-05"), null, "", 1), null); // 요일도 날짜도 모르면 모른다
 });
 test("다녀온 뒤로 새 문제가 나온 횟수", () => {
@@ -127,9 +128,23 @@ test("추천 순서: 가까운 곳, 새 문제, 아직 그대로인 곳은 뒤",
   const s = (o) => c.pickScore({ min: 10, wall: { n: 1 }, ...o });
   assert.ok(s({}) < s({ min: 40 }) && s({}) < s({ wall: { n: 5 } }) && s({}) < s({ since: { n: 0 } }) && s({ since: { n: 2 } }) === s({}));
   assert.ok(c.settingDay({ n: 0 }) && !c.settingDay({ n: 1 }) && !c.settingDay(null));
-  assert.deepEqual([{ n: 3 }, null, { n: 0 }, { n: 2 }, { n: 1 }].sort((a, b) => c.newsAge(a) - c.newsAge(b)).map((w) => w?.n), [1, 0, 2, 3, undefined]); // 새 문제 순: 하루 된 곳, 당일, 이틀 된 곳
-  assert.ok(s({}) < s({ wall: { n: 0 } }) && s({ wall: { n: 0 } }) < s({ wall: { n: 3 } })); // 세팅 다음 날이 당일보다 앞선다
   assert.ok(s({ wall: null, every: 1 }) < s({ wall: null, every: 2 }) && s({ wall: null, every: 2 }) <= s({ wall: null }));
+});
+test("줄 세우기: 그날 세팅하는 곳은 아는 곳 모두의 뒤, 모르는 곳의 앞", () => {
+  const rows = [["모름", null, 1], ["오늘", { n: 0 }, 2], ["엿새", { n: 6 }, 80], ["하루", { n: 1 }, 60], ["이틀", { n: 2 }, 5]].map(([id, wall, min]) => ({ id, wall, min })), ids = (l) => l.map((r) => r.id).join();
+  assert.equal(ids([...rows].sort((a, b) => c.byNews(a.wall, b.wall))), "하루,이틀,엿새,오늘,모름"); // 새 문제 순
+  assert.equal(ids([...rows].sort(c.byPick)), "이틀,하루,엿새,오늘,모름"); // 추천 순: 역이 있을 때
+  assert.equal(ids(rows.map((r) => ({ ...r, min: null })).sort(c.byPick)), "하루,이틀,엿새,오늘,모름"); // 역이 없을 때
+});
+test("월요일에 맨 위는 그날 세팅하지 않는 암장", () => {
+  const monday = at("2026-12-28"), days = [[1], [3], [1, 4], null, [2]], rows = days.map((d, i) => ({ i, wall: c.wallOn(monday, d), min: [3, 40, 5, 1, 90][i] }));
+  for (const l of [[...rows].sort(c.byPick), rows.map((r) => ({ ...r, min: null })).sort(c.byPick), [...rows].sort((a, b) => c.byNews(a.wall, b.wall))]) {
+    assert.ok(l[0].wall.n > 0); assert.deepEqual(l.slice(2).map((r) => r.wall?.n), [0, 0, undefined]);
+  }
+});
+test("날짜 칸: 비었거나 지났거나 너무 먼 날", () => {
+  const f = (d) => c.dateSlip(d, "2025-12-28", "2026-12-28");
+  assert.deepEqual(["2026-12-28", "2025-12-28", "", null, "2026-99-99", "1990-01-01", "2028-01-01"].map(f), ["", "", "none", "none", "none", "early", "late"]);
 });
 test("주기: 지점을 집은 말이 먼저, 갈리면 많이 나온 쪽", () => {
   const f = (o) => ({ kind: "every", gym: null, brand: "park", v: 1, week: "2026-12-20", q: "a", ai: "x", ...o }), g = { id: "p1", brand: "park" };

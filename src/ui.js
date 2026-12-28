@@ -9,11 +9,13 @@ for (const e of document.querySelectorAll("[data-late]")) { e.hidden = !age.late
 export const graph = buildGraph(subway);
 export const graded = Object.entries(grades.brands).filter(([, b]) => b.colors.length);
 const KEY = "saebyeok:"; // localhost와 github.io는 다른 앱과 저장 공간을 같이 쓴다
+const mem = new Map(); // 저장을 막은 브라우저에서는 이 화면을 여는 동안만 여기에 둔다
 export const store = {
-  get(k, d = null) { try { return JSON.parse(localStorage.getItem(KEY + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { v == null ? localStorage.removeItem(KEY + k) : localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} },
+  get(k, d = null) { try { return JSON.parse(mem.get(k) ?? localStorage.getItem(KEY + k)) ?? d; } catch { return d; } },
+  set(k, v) { const s = v == null ? null : JSON.stringify(v); try { s === null ? localStorage.removeItem(KEY + k) : localStorage.setItem(KEY + k, s); mem.delete(k); } catch { mem.set(k, s ?? "null"); } },
   get ok() { try { localStorage.setItem(KEY + "ok", "1"); localStorage.removeItem(KEY + "ok"); return true; } catch { return false; } }, // 저장을 막은 브라우저인지
 };
+export const keeps = () => (store.ok ? "이 기기에만 저장돼요." : "이 브라우저가 저장을 막고 있어서 다른 화면으로 가면 사라져요.");
 // 접두어가 없던 때의 기록을 한 번만 옮겨 적는다. 옛 기록은 지우지 않는다.
 if (!store.get("moved")) try {
   for (const k of ["me", "from", "sort", "find-sort", "felt", "visits", "said", "here"]) { const v = localStorage.getItem(k); if (v !== null && localStorage.getItem(KEY + k) === null) localStorage.setItem(KEY + k, v); }
@@ -24,12 +26,13 @@ export const hasColor = (b, c) => !!grades.brands[b] && !!colorSpot(grades.brand
 export const station = (s) => stationOf(graph.stations, s); // 줄여 쓰거나 잘못 친 역 이름을 노선도의 이름으로
 
 // 내 정보: 평소 푸는 색과 출발역. 모든 화면이 이 값을 같이 쓴다.
-const saved = store.get("me"), known = Array.isArray(saved) && hasColor(saved[0], saved[1]);
-export const me = { brand: known ? saved[0] : "theclimb", color: known ? saved[1] : "파랑", known, first: known && saved[2] === true, station: graph.stations.has(store.get("from")) ? store.get("from") : "" };
+const DEFAULT = { brand: "theclimb", color: "파랑", known: false, first: false }, saved = store.get("me"), known = Array.isArray(saved) && hasColor(saved[0], saved[1]);
+export const me = { ...(known ? { brand: saved[0], color: saved[1], known, first: saved[2] === true } : DEFAULT), station: graph.stations.has(store.get("from")) ? store.get("from") : "" };
 const listeners = [];
 export function setMe(change) {
   Object.assign(me, change);
   if (change.color) { me.known = true; me.first = !!change.first; store.set("me", [me.brand, me.color, me.first]); }
+  if (change.color === null) { Object.assign(me, DEFAULT); store.set("me", null); } // 고른 색을 지우면 처음 온 사람과 같아진다
   if ("station" in change) store.set("from", me.station || null);
   drawBar(); listeners.forEach((f) => f());
 }
@@ -92,10 +95,11 @@ let sheet;
 export function openMe(ask = "") {
   if (!sheet) {
     sheet = document.createElement("dialog"); sheet.className = "sheet"; sheet.setAttribute("aria-labelledby", "me-title");
-    sheet.innerHTML = `<form method="dialog"><div class="head"><h2 id="me-title" tabindex="-1" autofocus>내 정보</h2><button type="button" class="btn sub" data-close>닫기</button></div><p class="why"></p><div class="pick"></div><label class="field from"><b>출발역 <small></small></b><input list="me-st" autocomplete="off" placeholder="예: 강남"></label><p class="err" role="alert"></p><button class="btn wide" value="save">저장하기</button><p class="note">${store.ok ? "이 기기에만 저장돼요." : "이 브라우저가 저장을 막고 있어요. 화면을 옮기면 다시 넣어야 해요."}</p><button type="button" class="btn sub wide" data-wipe hidden></button></form>`;
+    sheet.innerHTML = `<form method="dialog"><div class="head"><h2 id="me-title" tabindex="-1" autofocus>내 정보</h2><button type="button" class="btn sub" data-close>닫기</button></div><p class="why"></p><div class="pick"></div><label class="field from"><b>출발역 <small></small></b><input list="me-st" autocomplete="off" placeholder="예: 강남"></label><p class="err" role="alert"></p><button class="btn wide" value="save">저장하기</button><p class="note">${keeps()}</p><button type="button" class="btn sub wide" data-clear>고른 색 지우기</button><button type="button" class="btn sub wide" data-wipe hidden></button></form>`;
     sheet.append(stationList("me-st")); document.body.append(sheet);
     sheet.addEventListener("click", (e) => { if (e.target === sheet || e.target.closest("[data-close]")) sheet.close(); }); // 바깥을 눌러도 닫힌다
   }
+  const clear = sheet.querySelector("[data-clear]"); clear.hidden = !me.known; clear.onclick = () => { setMe({ color: null }); sheet.close(); tell("고른 색을 지웠어요"); };
   let armed = false; const wipe = sheet.querySelector("[data-wipe]");
   wipe.onclick = () => { // 되돌릴 수 없으니 한 번 더 묻는다
     if (!armed) { armed = true; wipe.textContent = "정말 지울까요? 되돌릴 수 없어요"; return; }
