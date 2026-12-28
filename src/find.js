@@ -1,7 +1,7 @@
 import { $, graph, find, tell, me, onMe, openMe, minutes, startColor, wallOf, store } from "./ui.js";
 import { gyms, wants, closed, dayAsk } from "./data.js";
 import { nearby, byNews } from "./core.js";
-import { esc, josa, dayBy, sorts, cite, stop, fold, gymRow, dayText, ofAll, dateText } from "./parts.js";
+import { esc, josa, dayBy, sorts, cite, linked, stop, fold, gymRow, dayText, dateText } from "./parts.js";
 const box = $("#wants"), word = $("#word"), out = $("#found"), FEW = 8, up = location.pathname.replace(/\/$/, "").endsWith("/find") ? "../" : "../../";
 const preset = [...box.querySelectorAll("[aria-pressed=true]")].map((b) => b.dataset.v), on = new Set();
 const label = (k) => wants.find((w) => w.key === k).label;
@@ -28,8 +28,8 @@ ${on.size && use.length ? `<p class="note">AI 답변의 말이고, 시설을 직
 }
 function row({ g, wall, hit, min }) {
   const said = hit.filter((k) => k !== "fresh");
-  return gymRow(g, { up, wall, min, color: startColor(g.key), tags: hit.map((k) => (k === "fresh" ? `${wall.days ? `${dayText(wall.days)} ` : ""}새 문제` : `${label(k)}: ${ofAll(g.why[k])}`)),
-    more: said.length ? fold("AI가 한 말 보기", said.map((k) => cite(g.why[k], label(k))).join("")) : "" });
+  return gymRow(g, { up, wall, min, color: startColor(g.key), tags: hit.map((k) => (k === "fresh" ? `${wall.days ? `${dayText(wall.days)} ` : ""}새 문제` : label(k))),
+    more: said.length ? said.map((k) => `<p class="tags">${said.length > 1 ? `<i>${label(k)}: </i>` : ""}${linked(g.why[k])}</p>`).join("") + fold("AI가 한 말 보기", said.map((k) => cite(g.why[k], label(k))).join("")) : "" });
 }
 box.onclick = (e) => {
   const b = e.target.closest("[data-v]"); if (!b) return;

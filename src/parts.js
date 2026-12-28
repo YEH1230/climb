@@ -82,6 +82,8 @@ export const cite = (f, head = "") => `<figure class="cite">${head ? `<b>${head}
 export const cited = (h, what) => (h?.href && h.n ? `<br><small>${link(h.href, `<span class="sr">${esc(what)}, </span>${h.brand ? "브랜드\u00a0" : ""}답변 ${h.of ? `${h.of}개\u00a0중\u00a0` : ""}${h.n}개`)}</small>` : "");
 // 한 번 나온 말인지, 여러 AI가 되풀이한 말인지. h: weigh 결과
 export const heard = (h) => `${ofAll(h)}${h.ais > 1 ? `, AI ${h.ais}종류` : ""}`;
+// 근거의 수를 그대로 GenRank.com 질문으로 가는 링크로 만든다. 수를 적는 자리는 모두 이것을 쓴다. h: { n, of, href }
+export const linked = (h) => (h?.href ? link(h.href, ofAll(h)) : ofAll(h));
 export const cycle = (v) => (v === 1 ? "매주" : `${v}주마다`);
 export const fold = (title, body, open = false) => `<details class="fold"${open ? " open" : ""}><summary>${title}</summary><div>${body}</div></details>`;
 export const facts = (rows) => `<dl class="facts">${rows.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
@@ -113,11 +115,11 @@ export const meBar = ({ name, color, station, first }) => `<button type="button"
 // 암장 화면의 정보표. 빌드가 그린 것과 브라우저가 고쳐 그린 것의 줄 수가 같아야 화면이 흔들리지 않는다.
 export const gymFacts = (g, { color, news, by, way, last, split, src }) => facts([
   ["처음 풀 색", color ? `${tape(color)} 표시부터${split ? `<br><small>${splitText(split, src)}</small>` : ""}` : "색 자료가 부족해요"],
-  ["새 문제", news ? `<b>${news}</b><br><small>${by ?? `${g.plan.answers ? `AI가 말한 요일이에요. ${ofAll(g.plan.heard ?? g.plan.answers)}` : `지점 안내에 매주 ${dayText(g.plan.days)}이라고 나와요.`}`}</small>` : g.every ? `요일은 몰라요<br><small>${cycle(g.every.v)} 바뀐대요. ${ofAll(g.every)}<br><a href="#set">새 문제가 나온 날 적기</a></small>` : `나오는 요일을 아직 몰라요<br><small>공지를 보거나, 다녀왔다면 <a href="#set">나온 날을 적어 주세요</a></small>`],
+  ["새 문제", news ? `<b>${news}</b><br><small>${by ?? `${g.plan.answers ? `AI가 말한 요일이에요. ${linked({ n: g.plan.answers, ...g.plan.heard, href: g.plan.said.href })}` : `지점 안내에 매주 ${dayText(g.plan.days)}이라고 나와요.`}`}</small>` : g.every ? `요일은 몰라요<br><small>${cycle(g.every.v)} 바뀐대요. ${linked(g.every)}<br><a href="#set">새 문제가 나온 날 적기</a></small>` : `나오는 요일을 아직 몰라요<br><small>공지를 보거나, 다녀왔다면 <a href="#set">나온 날을 적어 주세요</a></small>`],
   ["지난번", last ?? ""],
-  ["난이도", g.feel ? `${g.feel.v < 0 ? "쉬운 편" : "어려운 편"}<br><small>AI의 말이에요. ${ofAll(g.feel)}</small>` : ""],
+  ["난이도", g.feel ? `${g.feel.v < 0 ? "쉬운 편" : "어려운 편"}<br><small>AI의 말이에요. ${linked(g.feel)}</small>` : ""],
   ["가는 시간", way ?? ""],
-  ["일일권", g.pass ? `${g.pass}<br><small>AI의 말이에요. ${ofAll(g.paid)}</small>` : ""],
+  ["일일권", g.pass ? `${g.pass}<br><small>AI의 말이에요. ${linked(g.paid)}</small>` : ""],
 ].filter(([, v]) => v));
 
 // 색 비교표의 높이. 같은 높이가 비슷한 난이도라는 약속은 지키면서, 한 칸짜리 색도 손가락으로 누를 수 있게(44) 줄마다 높이를 늘린다. rungs(brands)[줄] = 위에서부터의 거리

@@ -2,15 +2,15 @@ import { readAnswer, unsureShut } from "./answers.js";
 import { ours, strangers } from "./strangers.js";
 import { $, graph, places, onMe, tell, minutes, startColor, wallOf } from "./ui.js";
 import { gyms, closed, grades, wants } from "./data.js";
-import { esc, josa, gymRow, dateText, ofAll, tape, dayText, cycle } from "./parts.js";
+import { esc, josa, gymRow, dateText, link, linked, tape, dayText, cycle } from "./parts.js";
 const paste = $("#paste"), out = $("#found");
 // 붙여 넣은 답변이 한 말을 GenRank.com 8주치 답변과 견준다: [같은지, 문장]
 function compare(g, facts) {
   const mine = facts.filter((f) => f.gym === g.id), of = (k) => mine.filter((f) => f.kind === k), out = [], days = of("day").map((f) => f.v).sort();
-  if (days.length) out.push(!g.days ? [0, `${dayText(days)} 새 문제는 다른 답변에 없던 말이에요.`] : days.every((d) => g.days.includes(d)) ? [1, `${dayText(days)} 새 문제는 ${g.plan.answers ? `다른 AI 답변 ${g.plan.answers}개` : "지점 안내"}와 같아요.`] : [-1, `이 답변은 ${dayText(days)}, ${g.plan.answers ? `다른 AI 답변 ${g.plan.answers}개는` : "지점 안내는"} ${dayText(g.days)}이라고 해요.`]);
-  else for (const f of of("every").slice(0, 1)) if (g.every) out.push(f.v === g.every.v ? [1, `${cycle(f.v)} 바뀐다는 말은 다른 AI 답변 ${g.every.n}개와 같아요.`] : [-1, `이 답변은 ${cycle(f.v)}, 다른 AI 답변 ${g.every.n}개는 ${cycle(g.every.v)} 바뀐다고 해요.`]);
-  for (const f of of("pass").slice(0, 1)) if (g.paid) out.push(g.paid.v.includes(f.v) ? [1, `일일권 ${f.v.toLocaleString("ko")}원은 다른 답변과 같아요.`] : [-1, `이 답변은 일일권 ${f.v.toLocaleString("ko")}원, 다른 답변은 ${g.pass}이라고 해요.`]);
-  for (const w of wants) if (of(w.key).length) out.push(g.why[w.key] ? [1, `${w.label} 이야기는 다른 답변에도 있어요. ${ofAll(g.why[w.key])}`] : [0, `${w.label} 이야기는 다른 답변에 없던 말이에요.`]);
+  if (days.length) out.push(!g.days ? [0, `${dayText(days)} 새 문제는 다른 답변에 없던 말이에요.`] : days.every((d) => g.days.includes(d)) ? [1, `${dayText(days)} 새 문제는 ${g.plan.answers ? link(g.plan.said.href, `다른 AI 답변 ${g.plan.answers}개`) : link(g.plan.said.href, "지점 안내")}와 같아요.`] : [-1, `이 답변은 ${dayText(days)}, ${g.plan.answers ? `${link(g.plan.said.href, `다른 AI 답변 ${g.plan.answers}개`)}는` : `${link(g.plan.said.href, "지점 안내")}는`} ${dayText(g.days)}이라고 해요.`]);
+  else for (const f of of("every").slice(0, 1)) if (g.every) out.push(f.v === g.every.v ? [1, `${cycle(f.v)} 바뀐다는 말은 ${link(g.every.href, `다른 AI 답변 ${g.every.n}개`)}와 같아요.`] : [-1, `이 답변은 ${cycle(f.v)}, ${link(g.every.href, `다른 AI 답변 ${g.every.n}개`)}는 ${cycle(g.every.v)} 바뀐다고 해요.`]);
+  for (const f of of("pass").slice(0, 1)) if (g.paid) out.push(g.paid.v.includes(f.v) ? [1, `일일권 ${f.v.toLocaleString("ko")}원은 ${link(g.paid.href, "다른 답변")}과 같아요.`] : [-1, `이 답변은 일일권 ${f.v.toLocaleString("ko")}원, ${link(g.paid.href, "다른 답변")}은 ${g.pass}이라고 해요.`]);
+  for (const w of wants) if (of(w.key).length) out.push(g.why[w.key] ? [1, `${w.label} 이야기는 다른 답변에도 있어요. ${linked(g.why[w.key])}`] : [0, `${w.label} 이야기는 다른 답변에 없던 말이에요.`]);
   return out.length ? `<ul class="said">${out.map(([v, t]) => `<li${v < 0 ? ' class="bad"' : ""}>${v < 0 ? "<b>말이 달라요.</b> " : ""}${t}</li>`).join("")}</ul>` : "";
 }
 function check() {
