@@ -92,14 +92,18 @@ export const convTable = (rows) => `<table class="conv"><thead><tr><th scope="co
     : `<td colspan="3">${r.beyond === "hard" ? "가장 어려운 색보다 위예요" : `가장 쉬운 ${tape(r.start)}부터`}</td>`}</tr>`).join("")}</tbody></table>`;
 
 // 이번 주 세팅판. 가로는 요일, 세로는 암장이고 칸마다 홀드가 하나씩 붙는다. 새 문제가 나온 날은 깨끗하고 날이 갈수록 초크가 묻는다.
-// rows: [{ g, color, min, week: 날마다 wallOn 결과 }], days: 날짜 일곱(만들 때는 모르니 비운다), at: 고른 날, on: 고른 암장, to: 암장 주소에 이을 날짜
+// rows: [{ g, color, min, week: 날마다 wallOn 결과 }], days: 날짜 일곱, at: 고른 날, on: 고른 암장, to: 암장 주소에 이을 날짜
+// 만들 때는 여는 날을 모르니 days를 비운다. 그러면 월요일부터 일요일까지, 세팅하는 요일과 거기서 며칠 뒤인지를 적는다. 어느 날 열어도 맞는 말이다.
+export const MON = [1, 2, 3, 4, 5, 6, 0];
+export const sinceDay = (days, w) => (days?.length ? Math.min(...days.map((d) => (w - d + 7) % 7)) : null);
 const weekday = (d, i) => (i ? DAY[d.getDay()] : "오늘");
 export const dayButton = (d, i, at) => `<button type="button" data-day="${i}" aria-pressed="${i === at}"><span>${weekday(d, i)}${i ? '<span class="sr">요일</span>' : ""}</span> <small>${d.getDate()}<span class="sr">일</span></small></button>`;
-export const weekBoard = (rows, { up = "./", days, at = 0, on = "", to = "" } = {}) => `<div class="board-days" role="row"><span role="columnheader" class="board-name">암장</span>${Array.from({ length: 7 }, (_, i) => `<span role="columnheader">${days ? `<span class="day-label${i === at ? " now" : ""}"><span>${weekday(days[i], i)}</span> <span>${days[i].getDate()}</span></span>${dayButton(days[i], i, at)}` : ""}</span>`).join("")}</div>${rows.map((r) => boardRow(r, { up, days, at, on, to })).join("")}`;
+export const weekBoard = (rows, { up = "./", days, at = 0, on = "", to = "" } = {}) => `<div class="board-days" role="row"><span role="columnheader" class="board-name">암장</span>${Array.from({ length: 7 }, (_, i) => `<span role="columnheader">${days ? `<span class="day-label${i === at ? " now" : ""}"><span>${weekday(days[i], i)}</span> <span>${days[i].getDate()}</span></span>${dayButton(days[i], i, at)}` : `<span class="day-label fixed">${DAY[MON[i]]}<span class="sr">요일</span></span>`}</span>`).join("")}</div>${rows.map((r) => boardRow(r, { up, days, at, on, to })).join("")}`;
 function boardRow({ g, color, min, week = [] }, { up, days, at, on, to }) {
   const cell = (i, body, name) => `<button type="button" class="cell${week[i]?.n === 0 ? " hot" : ""}" data-gym="${g.id}" data-at="${i}" tabindex="${g.id === on && i === at ? 0 : -1}"${days ? ` aria-label="${name}, ${g.name}, ${weekday(days[i], i)} ${days[i].getDate()}일"` : ""}>${body}</button>`;
-  const known = !days || week.some(Boolean), here = (i) => (g.id === on && i === at ? ' aria-selected="true"' : "");
-  const cells = known ? Array.from({ length: 7 }, (_, i) => { const n = week[i]?.n ?? null, say = n == null ? "모름" : n ? `${n}일 전` : "세팅"; return `<div role="gridcell"${here(i)}${i === at ? ' class="now"' : ""}>${cell(i, `${hold("", n)}<small>${days ? say : "&nbsp;"}</small>`, n ? `${say} 새 문제` : say)}</div>`; }).join("")
+  if (!days) week = MON.map((w) => { const n = sinceDay(g.days, w); return n == null ? null : { n }; });
+  const known = week.some(Boolean), here = (i) => (g.id === on && i === at ? ' aria-selected="true"' : "");
+  const cells = known ? Array.from({ length: 7 }, (_, i) => { const n = week[i]?.n ?? null, say = n == null ? "모름" : n ? `${n}일 ${days ? "전" : "뒤"}` : "세팅", body = `${hold("", n)}<small>${say}</small>`; return days ? `<div role="gridcell"${here(i)}${i === at ? ' class="now"' : ""}>${cell(i, body, n ? `${say} 새 문제` : say)}</div>` : `<div role="gridcell"><span class="cell${n === 0 ? " hot" : ""}">${body}</span></div>`; }).join("")
     : `<div role="gridcell" aria-colspan="7"${here(at)} class="no-day">${cell(at, `${hold("", null)}<span>세팅 요일을 몰라요</span>`, "세팅 요일을 몰라요")}${g.notice ? link(g.notice, "공지 보기") : ""}</div>`;
   return `<div class="board-row" role="row"><div role="rowheader" class="board-name"><a href="${up}gym/${g.id}/${to}"><b>${esc(g.name)}</b><span class="meta">${color ? `<span>${tape(color)}부터</span>` : ""}<span>${min == null ? `${g.station}역` : min ? `지하철 ${min}분` : "바로 근처"}</span></span></a></div>${cells}</div>`;
 }
