@@ -267,21 +267,14 @@ function lab(rgb) {
 // 밝기가 변하면 Lab의 a, b, L+16이 같은 비율로 변한다. 그래서 a와 b는 L+16으로 나누고 밝기는 로그로 바꿔, 어두운 곳에서도 색 사이의 거리가 그대로이게 한다.
 export function tone(rgb) { const [l, a, b] = lab(rgb); return [50 * Math.log(l + 16), (a * 90) / (l + 16), (b * 90) / (l + 16)]; }
 const gap = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-let tones, filled = 0; // 색을 채널마다 64단계로 줄인 표. 영상의 점마다 셈하지 않으려고 한 번만 만든다
-const TONES = 1 << 18, cell = (r, g, b) => ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
-function fill(end) {
-  tones ??= new Float32Array(TONES * 3);
-  for (; filled < end; filled++) tones.set(tone([((filled >> 12) << 2) + 2, (((filled >> 6) & 63) << 2) + 2, ((filled & 63) << 2) + 2]), filled * 3);
-  return tones;
-}
-const table = () => fill(TONES);
-// 휴대폰에서는 표를 만드는 데 0.4초쯤 걸려 화면이 멈춘다. 쉬는 틈에 ms만큼씩 미리 만든다. 다 만들었으면 참.
-export function warm(ms = 6) { const t = performance.now(); while (filled < TONES && performance.now() - t < ms) fill(Math.min(TONES, filled + 512)); return filled === TONES; }
+// 색을 채널마다 64단계로 줄여, 그림에 나온 색만 한 번씩 셈해 둔다
+const tones = new Float32Array(3 << 18), known = new Uint8Array(1 << 18), cell = (r, g, b) => ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
+const toneAt = (c) => { if (!known[c]) { known[c] = 1; tones.set(tone([((c >> 12) << 2) + 2, (((c >> 6) & 63) << 2) + 2, ((c & 63) << 2) + 2]), c * 3); } return c * 3; }; // tones에서 이 색이 놓인 자리
 // 그림에 넓게 깔린 색들 [r, g, b, 넓이(0~1)], 넓은 것부터. 벽은 조명과 초크 때문에 한 색이 아니라, 비슷한 색끼리 묶어 여러 개로 둔다. 큰 홀드의 색도 든다.
 export function mainColors(data) {
-  const t = table(), bins = new Map(), out = []; let n = 0;
+  const t = tones, bins = new Map(), out = []; let n = 0;
   for (let i = 0; i < data.length; i += 52) {
-    const c = cell(data[i], data[i + 1], data[i + 2]) * 3, k = (Math.round(t[c] / 6) + 32) * 16384 + (Math.round(t[c + 1] / 6) + 64) * 128 + Math.round(t[c + 2] / 6) + 64, b = bins.get(k) ?? [0, 0, 0, 0];
+    const c = toneAt(cell(data[i], data[i + 1], data[i + 2])), k = (Math.round(t[c] / 6) + 32) * 16384 + (Math.round(t[c + 1] / 6) + 64) * 128 + Math.round(t[c + 2] / 6) + 64, b = bins.get(k) ?? [0, 0, 0, 0];
     b[0]++; b[1] += data[i]; b[2] += data[i + 1]; b[3] += data[i + 2]; bins.set(k, b); n++;
   }
   for (const [m, r, g, b] of [...bins.values()].sort((a, b) => b[0] - a[0])) {
@@ -295,16 +288,13 @@ function ruler(p) {
   const s = Math.hypot(p[1], p[2]), k = Math.min(1, Math.max(0, (s - 12) / 16)), light = 0.8 - 0.45 * k, pale = 1 - 0.6 * k, x = s ? p[1] / s : 0, y = s ? p[2] / s : 0;
   return (l, a, b, q) => { const u = a - q[1], v = b - q[2]; const e = (l - q[0]) * light, f = (u * x + v * y) * pale, g = u * y - v * x; return e * e + f * f + g * g; };
 }
-// 켤 색의 표를 만든다. refs는 누른 홀드들의 색, others는 mainColors(이 중 누른 색과 아주 가까운 것은 같은 홀드의 그늘로 본다. 벽만큼 넓으면 더 엄하게), wide는 비슷한 색을 받아들이는 폭(1이 보통). 벽이나 다른 홀드의 색에 훨씬 가까우면 끈다.
+// 켤 색을 가르는 함수를 만든다. 색 칸(cell)을 주면 켤지 답하고, 한 번 답한 칸은 기억한다. refs는 누른 홀드들의 색, others는 mainColors(이 중 누른 색과 아주 가까운 것은 같은 홀드의 그늘로 본다. 벽만큼 넓으면 더 엄하게), wide는 비슷한 색을 받아들이는 폭(1이 보통). 벽이나 다른 홀드의 색에 훨씬 가까우면 끈다.
 // 폭들은 네 브랜드의 풀이 영상 화면 네 장에서 정하고 다른 네 장으로 확인했다.
 export function picker(refs, others, wide = 1) {
-  const t = table(), on = new Uint8Array(1 << 18), marks = refs.map((r) => { const p = tone(r); return { p, far: ruler(p) }; });
+  const seen = new Uint8Array(1 << 18), marks = refs.map((r) => { const p = tone(r); return { p, far: ruler(p) }; }); // seen: 0 아직, 1 끔, 2 켬
   const rest = others.map((o) => [...tone(o), o[3]]).filter((q) => marks.every(({ p, far }) => far(q[0], q[1], q[2], p) > (q[3] > 0.1 ? 9 : 16) ** 2));
-  for (let i = 0, j = 0; i < on.length; i++, j += 3) for (const { p, far } of marks) {
-    const d = far(t[j], t[j + 1], t[j + 2], p);
-    if (d < (24 * wide) ** 2 && rest.every((q) => far(t[j], t[j + 1], t[j + 2], q) > d * 0.49)) { on[i] = 1; break; }
-  }
-  return on;
+  const ask = (c) => { const j = toneAt(c), l = tones[j], a = tones[j + 1], b = tones[j + 2]; return marks.some(({ p, far }) => { const d = far(l, a, b, p); return d < (24 * wide) ** 2 && rest.every((q) => far(l, a, b, q) > d * 0.49); }); };
+  return (c) => (seen[c] ||= ask(c) ? 2 : 1) === 2;
 }
 // 카메라는 비추는 곳마다 노출을 바꾼다. 누를 때 가장 넓던 색(was)이 지금 얼마나 밝은지 보고 기준색도 그만큼 옮긴다. 그 색이 안 보이면 옮기지 않는다(null).
 export function relight(first, was, now) {
@@ -312,12 +302,12 @@ export function relight(first, was, now) {
   return hit ? first.map((v, i) => Math.min(255, (v * hit[i]) / Math.max(1, was[i]))) : null;
 }
 // 고른 색만 남기고 나머지는 회색으로 가라앉힌다(data를 바로 고친다). 켜진 홀드 덩어리의 수와 켜진 넓이(area, 0~1)를 돌려준다.
-// 잡음에 속지 않게 점이 아니라 4x4 칸의 평균색으로 가른다.
+// draw를 끄면 data는 두고 가르기만 한다. 잡음에 속지 않게 점이 아니라 4x4 칸의 평균색으로 가른다.
 // out은 사람이 뺀 자리 { x, y }들이다. 그 자리가 든 덩어리는 끄고 cuts에 칸 번호로 돌려준다. keep은 칸마다 0 꺼짐, 2 켜짐, 3 사람이 뺌.
-export function lightUp(data, w, h, on, out = []) {
+export function lightUp(data, w, h, on, out = [], draw = true) {
   const S = 4, cw = Math.ceil(w / S), ch = Math.ceil(h / S), avg = new Float32Array(cw * ch * 4), keep = new Uint8Array(cw * ch);
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { const c = ((y >> 2) * cw + (x >> 2)) * 4; avg[c] += data[i]; avg[c + 1] += data[i + 1]; avg[c + 2] += data[i + 2]; avg[c + 3]++; }
-  for (let c = 0, i = 0; c < keep.length; c++, i += 4) { const n = avg[i + 3]; keep[c] = on[cell(avg[i] / n, avg[i + 1] / n, avg[i + 2] / n)]; }
+  for (let c = 0, i = 0; c < keep.length; c++, i += 4) { const n = avg[i + 3]; keep[c] = on(cell(avg[i] / n, avg[i + 1] / n, avg[i + 2] / n)) ? 1 : 0; }
   const least = Math.max(6, keep.length / 2500), stack = [], cuts = [], gone = new Set(out.map((p) => (p.y >> 2) * cw + (p.x >> 2))); let count = 0;
   for (let s = 0; s < keep.length; s++) if (keep[s] === 1) { // 이어진 칸을 한 덩어리로 묶고, 홀드로 보기에 작은 것은 끈다
     const blob = [s]; keep[s] = 2; stack.push(s);
@@ -325,14 +315,21 @@ export function lightUp(data, w, h, on, out = []) {
     if (blob.length < least) for (const c of blob) keep[c] = 0;
     else if (gone.size && blob.some((c) => gone.has(c))) { for (const c of blob) keep[c] = 3; cuts.push(blob); } else count++;
   }
+  const done = { count, area: keep.reduce((n, v) => n + !!v, 0) / keep.length, keep, cw, cuts };
+  if (!draw) return done;
   const lit = (x, y) => (keep[Math.min(ch - 1, Math.max(0, y)) * cw + Math.min(cw - 1, Math.max(0, x))] === 2 ? 1 : 0);
   for (let y = 0, i = 0; y < h; y++) {
     const v = (y + 0.5) / S - 0.5, y0 = Math.floor(v), fy = v - y0;
-    for (let x = 0; x < w; x++, i += 4) { // 칸 모서리가 각지지 않게 가장자리를 섞는다
-      const u = (x + 0.5) / S - 0.5, x0 = Math.floor(u), fx = u - x0, a = (lit(x0, y0) * (1 - fx) + lit(x0 + 1, y0) * fx) * (1 - fy) + (lit(x0, y0 + 1) * (1 - fx) + lit(x0 + 1, y0 + 1) * fx) * fy;
-      const m = Math.min(1, a * 1.6), g = (18 + (data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11) * 0.42) * (1 - m);
-      data[i] = data[i] * m + g; data[i + 1] = data[i + 1] * m + g; data[i + 2] = data[i + 2] * m + g;
+    for (let x = 0; x < w; ) { // 둘레의 네 칸이 같은 네 점씩 한 번에. 칸 모서리가 각지지 않게 가장자리만 섞는다
+      const x0 = Math.floor((x + 0.5) / S - 0.5), end = Math.min(w, (x0 + 1) * S + S / 2), p = lit(x0, y0), q = lit(x0 + 1, y0), r = lit(x0, y0 + 1), s = lit(x0 + 1, y0 + 1), sum = p + q + r + s;
+      if (sum === 4) { i += (end - x) * 4; x = end; continue; }
+      for (; x < end; x++, i += 4) {
+        const g = 18 + (data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11) * 0.42;
+        if (!sum) { data[i] = data[i + 1] = data[i + 2] = g; continue; }
+        const fx = (x + 0.5) / S - 0.5 - x0, m = Math.min(1, ((p * (1 - fx) + q * fx) * (1 - fy) + (r * (1 - fx) + s * fx) * fy) * 1.6), dark = g * (1 - m);
+        data[i] = data[i] * m + dark; data[i + 1] = data[i + 1] * m + dark; data[i + 2] = data[i + 2] * m + dark;
+      }
     }
   }
-  return { count, area: keep.reduce((n, v) => n + !!v, 0) / keep.length, keep, cw, cuts };
+  return done;
 }
