@@ -101,7 +101,7 @@ function page(file, { title, desc, h1, lead, tabs, back, body, script, root: at,
 <header><a class="logo" href="${up}">새벽</a><nav class="menu" aria-label="메뉴">${NAV.map(([to, text, icon, hit]) => `<a href="${up}${to}"${hit.test(file) ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${text}</a>`).join("")}</nav><div class="me" id="me">${meBar({ name: "더클라임", color: "파랑" })}</div></header>
 <main id="main" tabindex="-1">${tabs ? `<nav class="tabs" aria-label="보는 방법">${TABS[tabs].map(([to, text]) => `<a href="${up}${to}"${file.startsWith(to) ? ' aria-current="page"' : ""}>${text}</a>`).join("")}</nav>` : back ? `<p class="back"><a href="${up}${back[0]}">${back[1]}</a></p>` : ""}<div class="top"><h1>${h1}</h1><p class="lead">${lead}</p></div>${put(body)}</main>
 <footer>${foot.includes("gyms") ? `<p>${link(`${up}gyms/`, `서울 암장 ${gyms.length}곳 모두 보기`)}</p>` : ""}<p>출처: ${link(`${GR}/c/services-fitness-climbing`, "GenRank.com")}${gen ? ` 실내 클라이밍, ${week(gen.week)}` : ""}</p><p data-late${age.late ? "" : " hidden"}>${age.late ? lateText(age) : ""}</p>${foot.includes("color") ? `<p>난이도 색: ${link(grades.source.url, "클라이머들이 채운 비교표")}, ${dateText(grades.source.checked)} 확인. 암장이 정한 환산이 아니라 대략이에요.</p>` : ""}</footer>
-${script ? `<script type="module" src="${up}${script}"></script><script type="module">document.documentElement.classList.remove("drawing")</script>` : ""}</body></html>`;
+${script ? `<script type="module" src="${up}${script}" onerror="document.documentElement.classList.remove('drawing')"></script><script type="module">document.documentElement.classList.remove("drawing")</script>` : ""}</body></html>`;
   const out = path.join(dist, file);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, html);
@@ -249,7 +249,7 @@ for (const g of gyms) {
 fs.writeFileSync(path.join(dist, "data.js"), `export const { measured, total, dayAsk, grades, gyms, subway, closed, wants } = ${JSON.stringify({ measured: gen?.week ?? null, total, dayAsk: setAsked[0] ? qHref(setAsked[0]) : null, grades: { brands: grades.brands }, gyms, subway, closed: G.closed, wants: WANTS.map(({ key, label }) => ({ key, label })) }).replace(/</g, "\\u003c")};\n`);
 // 휴대폰이 받을 양을 줄이려고, 한 줄을 다 쓰는 설명과 들여쓰기는 배포본에서 뺀다. 코드는 바꾸지 않는다.
 const slim = (s) => s.replace(/^\s*\/\/.*\n/gm, "").replace(/^[ \t]+/gm, "");
-for (const f of ["core.js", "answers.js", "parts.js", "ui.js", "home.js", "color.js", "swap.js", "shade.js", "find.js", "list.js", "photo.js", "ai.js", "crew.js", "gym.js", "vs.js", "lead.js"]) fs.writeFileSync(path.join(dist, f), slim(fs.readFileSync(path.join(root, "src", f), "utf8")));
+for (const f of ["core.js", "names.js", "answers.js", "parts.js", "ui.js", "home.js", "color.js", "swap.js", "shade.js", "find.js", "list.js", "photo.js", "ai.js", "crew.js", "gym.js", "vs.js", "lead.js"]) fs.writeFileSync(path.join(dist, f), slim(fs.readFileSync(path.join(root, "src", f), "utf8")));
 fs.writeFileSync(path.join(dist, "style.css"), fs.readFileSync(path.join(root, "src/style.css"), "utf8").replace(/\/\*[^]*?\*\/\n?/g, "").replace(/^\s+/gm, ""));
 fs.cpSync(path.join(root, "src/font"), path.join(dist, "font"), { recursive: true });
 if (fs.existsSync(path.join(root, "src/og.png"))) fs.copyFileSync(path.join(root, "src/og.png"), path.join(dist, "og.png"));

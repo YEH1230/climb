@@ -1,9 +1,11 @@
 // 브라우저에서 같이 쓰는 것: 이 기기에만 남는 기록, 내 정보, 달력, 복사
-import { convert, dataAge, readSaid, saidOf, answerSaid, turnDay, scoreSaid, colorNames, colorSpot, buildGraph, minutesFrom, wallOn, setsSince, stationOf } from "./core.js";
-import { grades, gyms, subway, measured, total } from "./data.js";
+import { convert, dataAge, readSaid, saidOf, answerSaid, turnDay, scoreSaid, colorNames, colorSpot, buildGraph, minutesFrom, wallOn, setsSince } from "./core.js";
+import { seek, stationOf } from "./names.js";
+import { grades, gyms, closed, subway, measured, total } from "./data.js";
 import { chips, tapes, meBar, lateText, countBy } from "./parts.js";
 export const $ = (s) => document.querySelector(s);
 countBy(total); // 근거의 수에 붙일 분모와 기간
+export const places = [...gyms, ...closed]; // 이름을 읽을 때 쓰는 지점들
 // 자료가 얼마나 묵었는지는 여는 날에 따라 다르므로 볼 때마다 다시 센다
 const age = dataAge(measured);
 for (const e of document.querySelectorAll("[data-late]")) { e.hidden = !age.late; e.textContent = age.late ? lateText(age) : ""; }
@@ -24,7 +26,13 @@ if (!store.get("moved")) try {
   store.set("moved", 1);
 } catch {}
 export const hasColor = (b, c) => !!grades.brands[b] && !!colorSpot(grades.brands[b], c);
-export const station = (s) => stationOf(graph.stations, s); // 줄여 쓰거나 잘못 친 역 이름을 노선도의 이름으로
+// 사람이 적은 이름은 모두 names.js로 읽는다
+export const find = (s) => seek(s, graph.stations, places);
+// 줄여 쓰거나 잘못 친 역 이름을 노선도의 이름으로. 암장 이름을 적었으면("더클 강남") 그 암장의 역으로 읽는다.
+export function station(s) {
+  const st = stationOf(graph.stations, s); if (graph.stations.has(st) || !st) return st;
+  const q = find(s), l = q.brand ? gyms.filter(q.exact) : []; return l.length === 1 ? l[0].station : q.at ?? st;
+}
 
 // 내 정보: 평소 푸는 색과 출발역. 모든 화면이 이 값을 같이 쓴다.
 const DEFAULT = { brand: "theclimb", color: "파랑", known: false, first: false }, saved = store.get("me"), known = Array.isArray(saved) && hasColor(saved[0], saved[1]);
@@ -121,8 +129,6 @@ export function openMe(ask = "") {
     const first = pick.brand === "first";
     setMe({ brand: first ? "theclimb" : pick.brand, color: pick.color, first, station: s });
   };
-  const by = document.activeElement; // 저장하면 화면을 다시 그려 누른 단추가 새것으로 바뀐다. 초점을 잃지 않게 같은 단추를 찾아 준다.
-  sheet.onclose = () => { if (!by?.isConnected || document.activeElement === document.body) (by?.dataset?.v && document.querySelector(`main button[data-v="${CSS.escape(by.dataset.v)}"]`) || $("#me button"))?.focus(); };
   wipe.hidden = !kept(); wipe.textContent = WIPE; armed = false;
   sheet.showModal(); if (ask) input.focus();
 }
@@ -168,3 +174,27 @@ export function tell(text) {
   told = t;
 }
 export const byId = (id) => gyms.find((g) => g.id === id);
+// 화면을 다시 그리면 누른 단추가 사라져 키보드의 자리가 화면 맨 처음으로 돌아간다. 다시 그리는 곳마다 따로 챙기지 않고 여기서 한 번에 되돌린다.
+// 초점이 있던 것이 없어지거나 숨으면 새로 그려진 같은 단추로, 그것도 없으면 있던 자리의 바로 다음 단추로 옮긴다. 부른 쪽이 스스로 초점을 옮겼으면 건드리지 않는다.
+const STOP = "a[href],button:not([disabled]),input,textarea,summary,[tabindex='0']", shown = (e) => e.isConnected && e.getClientRects().length > 0 && getComputedStyle(e).visibility === "visible";
+const trail = []; // 초점이 있던 곳들, 최근 것이 앞. 창을 닫았을 때는 창을 연 단추로 돌아간다
+function sameAs(e) { // 다시 그린 뒤에도 같은 것을 찾을 수 있는 이름
+  if (e.id) return `#${CSS.escape(e.id)}`;
+  const at = [...e.attributes].filter((a) => a.name.startsWith("data-") || a.name === "href" || a.name === "name").map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join("");
+  return at && e.tagName.toLowerCase() + at;
+}
+document.addEventListener("focusin", ({ target: e }) => {
+  if (e === document.body || !e.matches(STOP)) return;
+  const homes = []; for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (p.id) homes.push(p);
+  trail.unshift({ e, same: sameAs(e), homes, modal: !!e.closest("dialog") }); trail.length = Math.min(trail.length, 12);
+});
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest(STOP + ",label")) trail.length = 0; }); // 빈 곳을 눌러 스스로 초점을 뺀 것은 되돌리지 않는다
+new MutationObserver(() => {
+  const now = document.activeElement; if (!trail.length || (now && now !== document.body && shown(now)) || shown(trail[0].e)) return;
+  for (const { e, same, homes, modal } of trail.splice(0)) {
+    if (modal && !shown(e)) continue; // 닫힌 창 안의 것
+    const home = homes.find((h) => h.isConnected), like = same ? [...(home ?? document).querySelectorAll(same)].find(shown) : null, all = [...document.querySelectorAll(STOP)].filter(shown);
+    const to = shown(e) ? e : like ?? (home && (all.find((x) => home.contains(x)) ?? all.find((x) => home.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING))) ?? all[0];
+    return to?.focus({ preventScroll: true });
+  }
+}).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open", "class", "disabled"] });

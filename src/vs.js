@@ -1,8 +1,8 @@
 // 암장 두세 곳을 나란히 놓고, 차이가 나는 점을 먼저 말한다
-import { $, onMe, tell, byId, graph, minutes, startColor, wallOf, visits, sinceOf, sinceText, copy } from "./ui.js";
+import { $, find, onMe, tell, byId, graph, minutes, startColor, wallOf, visits, sinceOf, sinceText, copy } from "./ui.js";
 import { gyms, total, wants } from "./data.js";
-import { minutesFrom, seek, settingDay } from "./core.js";
-import { ago, chips, cited, cycle, hold, josa, link, tape, trip } from "./parts.js";
+import { minutesFrom, nearby, settingDay } from "./core.js";
+import { ago, chips, cited, cycle, hold, josa, link, stop, tape, trip } from "./parts.js";
 const SAID = { learn: "추천한대요", room: "넓대요", endure: "있대요", wash: "있대요" }; // 조건마다 AI의 말을 옮기는 말끝
 const MAX = 3, form = $("#put"), input = $("#gym"), err = form.querySelector(".err"), out = $("#out"), picked = $("#picked"), near = $("#near");
 const read = () => [...new Set(location.hash.slice(1).split(","))].map(byId).filter(Boolean).slice(0, MAX);
@@ -30,13 +30,17 @@ function even(rows) {
   const miss = [["새 문제가 나온 날", (r) => r.wall], ["가는 시간", (r) => r.min != null], ["일일권", (r) => r.g.paid?.v.length === 1]].filter(([, f]) => !rows.every(f)).map(([n]) => n);
   return miss.length ? `${miss.join(", ")}${josa(miss.at(-1), "은", "는")} 한쪽이라도 몰라서 견주지 못했어요. 아래 표에서 아는 것만 보세요.` : "가는 시간과 새 문제, 일일권이 비슷해요. 가까운 곳으로 가도 좋아요.";
 }
-function draw() {
-  picked.hidden = !on.length; form.hidden = on.length >= MAX;
-  picked.innerHTML = on.map((g) => `<li><b>${g.name}</b><button type="button" class="btn sub" data-drop="${g.id}" aria-label="${g.name} 빼기">빼기</button></li>`).join("");
+// 바로 넣을 암장: 고른 곳이나 출발역에서 가까운 곳
+function suggest() {
   const min = minutes(), t = on.length ? minutesFrom(graph, on[0].station) : null;
   const next = gyms.filter((g) => !on.includes(g)).map((g) => [g, t ? t.get(g.station) ?? 999 : min(g) ?? 999 - g.seen]).sort((a, b) => a[1] - b[1] || b[0].seen - a[0].seen).slice(0, 4);
   near.hidden = on.length >= MAX;
   near.innerHTML = `<b>${on.length ? `${on[0].name}에서 가까운 암장` : min(gyms[0]) != null ? "출발역에서 가까운 암장" : "AI 답변에 자주 나온 암장"}</b>${chips(next.map(([g]) => [g.id, g.name]), null, "바로 넣기")}`;
+}
+function draw() {
+  picked.hidden = !on.length; form.hidden = on.length >= MAX;
+  picked.innerHTML = on.map((g) => `<li><b>${g.name}</b><button type="button" class="btn sub" data-drop="${g.id}" aria-label="${g.name} 빼기">빼기</button></li>`).join("");
+  suggest(); const min = minutes();
   if (on.length === 1) { out.innerHTML = `<div class="card"><h2>한 곳만 더 골라 주세요</h2><p>새 문제, 가는 시간, 일일권, 처음 풀 색을 나란히 보여 드려요.</p></div>`; return tell(`${on[0].name} 넣음. 한 곳만 더 골라 주세요`); }
   const demo = !on.length, rows = (demo ? DEMO : on).map((g) => ({ g, wall: wallOf(g), min: min(g), v: visits(g.id)[0], since: sinceOf(g) })), diff = points(rows);
   const line = (name, f) => { const cells = rows.map(f); return cells.some(Boolean) ? `<tr><th scope="row">${name}</th>${cells.map((c) => `<td>${c || `<small>모름</small>`}</td>`).join("")}</tr>` : ""; };
@@ -56,10 +60,13 @@ const save = () => { history.replaceState(null, "", on.length ? `#${on.map((g) =
 const put = (g) => { on = [...on, g].slice(0, MAX); input.value = ""; err.textContent = ""; save(); };
 form.onsubmit = (e) => {
   e.preventDefault();
-  const q = seek(input.value, graph.stations), by = (f) => (q.empty ? [] : gyms.filter(f)), exact = by(q.exact), hit = exact.length ? exact : by(q.hit), g = hit.length === 1 ? hit[0] : null, left = hit.filter((x) => !on.includes(x));
-  err.textContent = q.empty ? "암장 이름을 넣어 주세요." : !hit.length ? "아는 암장이 아니에요. 아래에서 고르거나 역 이름으로 적어 보세요." : g && on.includes(g) ? "이미 넣은 암장이에요." : !g ? `${hit.length}곳이 있어요. 어디인지 골라 주세요.` : "";
+  const q = find(input.value), by = (f) => (q.empty ? [] : gyms.filter(f)), exact = by(q.exact), hit = exact.length ? exact : by(q.hit), g = hit.length === 1 ? hit[0] : null, left = hit.filter((x) => !on.includes(x));
+  err.textContent = q.empty ? "암장 이름을 넣어 주세요." : !hit.length ? `“${input.value.trim()}”${josa(input.value.trim(), "은", "는")} 서울 밖이거나 새벽이 모르는 곳이에요. 아래에서 고르거나 역 이름으로 적어 보세요.` : g && on.includes(g) ? "이미 넣은 암장이에요." : !g ? `${hit.length}곳이 있어요. 어디인지 골라 주세요.` : "";
   if (!err.textContent) return put(g);
-  if (left.length && !g) near.innerHTML = `<b>찾은 암장</b>${chips(left.slice(0, 10).map((x) => [x.id, x.name]), null, "찾은 암장")}`;
+  const hub = !hit.length && q.at ? [...nearby(graph, gyms.filter((x) => q.mine(x) && !on.includes(x)), q.at)].map(([id]) => byId(id)) : []; // 이름에는 없지만 역이면 그 역에서 가까운 암장
+  if (hub.length) err.textContent = `${stop(q.at)}에서 가까운 암장이에요. 어디인지 골라 주세요.`;
+  const show = hub.length ? hub.slice(0, 5) : g ? [] : left.slice(0, 10);
+  if (show.length) near.innerHTML = `<b>${hub.length ? "가까운 암장" : "찾은 암장"}</b>${chips(show.map((x) => [x.id, x.name]), null, "찾은 암장")}`; else suggest();
 };
 input.onchange = () => { if (gyms.some((g) => g.name === input.value)) form.requestSubmit(); }; // 목록에서 고르면 바로 넣는다
 near.onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) put(byId(b.dataset.v)); };

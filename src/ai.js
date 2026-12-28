@@ -1,11 +1,9 @@
-import { readAnswer, spell, unsureShut } from "./answers.js";
-import { $, onMe, tell, minutes, startColor, wallOf } from "./ui.js";
+import { readAnswer, unsureShut } from "./answers.js";
+import { spell, strangers } from "./names.js";
+import { $, graph, places, onMe, tell, minutes, startColor, wallOf } from "./ui.js";
 import { gyms, closed, grades, wants } from "./data.js";
-import { gymRow, dateText, ofAll, tape, dayText, cycle } from "./parts.js";
+import { esc, josa, gymRow, dateText, ofAll, tape, dayText, cycle } from "./parts.js";
 const paste = $("#paste"), out = $("#found");
-// 사람이 손으로 적은 말은 줄임이 많다. "더클 강남 추천"처럼 브랜드 뒤에 지점 이름만 있으면 "점"을 붙여 읽는다.
-const spots = [...gyms, ...closed].map((g) => /\S+(?=점$)/.exec(g.name)?.[0]).filter(Boolean), short = new RegExp(`((?:더클라임|클라이밍파크|피커스|서울숲클라이밍|손상원클라이밍짐)\\s*)(${[...new Set(spots)].join("|")})(?=[\\s,.!?]|(?:이랑|랑|이나|하고|은|이|과|와|도|에)(?![가-힣])|$)`, "g");
-const plain = (s) => spell(s.replace(/클파(?![가-힣])/g, "클라이밍파크").replace(/(?:신촌\s?)?담장(?=[\s,.!?은이가도]|$)/g, "신촌담장").replace(/서울숲(?=\s(?:구로|영등포|잠실|종로)(?:[\s,.!?]|$))/g, "서울숲클라이밍")).replace(short, "$1$2점");
 // 붙여 넣은 답변이 한 말을 GenRank.com 8주치 답변과 견준다: [같은지, 문장]
 function compare(g, facts) {
   const mine = facts.filter((f) => f.gym === g.id), of = (k) => mine.filter((f) => f.kind === k), out = [], days = of("day").map((f) => f.v).sort();
@@ -16,7 +14,7 @@ function compare(g, facts) {
   return out.length ? `<ul class="said">${out.map(([v, t]) => `<li${v < 0 ? ' class="bad"' : ""}>${v < 0 ? "<b>말이 달라요.</b> " : ""}${t}</li>`).join("")}</ul>` : "";
 }
 function check() {
-  const text = paste.value.trim(), r = readAnswer(plain(text) || paste.placeholder.replace("예: ", ""), { gyms, closed }), min = minutes();
+  const text = paste.value.trim(), strange = text ? strangers(text, places, graph.stations) : [], r = readAnswer(spell(text, places) || paste.placeholder.replace("예: ", ""), { gyms, closed }), min = minutes();
   const spot = (x) => closed.find((c) => c.id === x.id), sure = r.closed.filter((x) => !unsureShut(x, r, spot(x))).length, vague = r.closed.length - sure;
   const items = r.closed.map((x) => { const c = spot(x), day = dateText(c.date), near = c.mix && gyms.find((g) => g.id === c.mix.gym); return `<li class="gym plain shut"><p>${unsureShut(x, r, c) ? `<b>${c.name}</b>은 ${day}에 닫았대요. ${near.name}을 말한 것일 수도 있어요.` : `<b>${c.name}</b><br>${day}에 닫았대요. 가기 전에 확인하세요.`}</p></li>`; });
   let open = 0;
@@ -24,14 +22,17 @@ function check() {
     const only = gyms.filter((g) => g.brand === b.id), list = only.length === 1 ? only : gyms.filter((g) => b.gyms.includes(g.id)), // 지점이 하나뿐이면 묻지 않는다
       name = grades.brands[b.id].name, color = startColor(b.id);
     if (!list.length && r.closed.some((x) => spot(x).brand === b.id)) continue;
+    if (!list.length && strange.some((x) => x.startsWith(name))) continue;
     if (!list.length) items.push(`<li class="gym plain"><p><b>${name}</b> 어느 지점인지 답변에 없어요.${color ? ` 난이도 ${tape(color)}부터 풀면 돼요.` : ""}</p></li>`);
     open += list.length;
     items.push(...list.map((g) => gymRow(g, { up: "../", color: startColor(g.key), wall: wallOf(g), min: min(g), more: compare(g, r.facts) })));
   }
-  const head = !items.length ? "아는 암장 이름을 찾지 못했어요" : sure ? `문 닫았다는 곳 ${sure}곳, 갈 만한 곳 ${open}곳` : vague ? "어느 지점인지 확인할 곳이 있어요" : "문 닫았다는 곳은 없어요";
+  if (strange.length) items.push(`<li class="gym plain"><p>${strange.map((x) => `<b>${esc(x)}</b>`).join(", ")}${josa(strange.at(-1), "은", "는")} 서울 밖이거나 새벽이 모르는 곳이에요.</p></li>`);
+  const head = strange.length && items.length === 1 ? "새벽이 모르는 곳이에요" : !items.length ? "아는 암장 이름을 찾지 못했어요" : sure ? `문 닫았다는 곳 ${sure}곳, 갈 만한 곳 ${open}곳` : vague ? "어느 지점인지 확인할 곳이 있어요" : "문 닫았다는 곳은 없어요";
   out.innerHTML = `${text ? "" : `<p class="note">예시 답변을 확인한 결과예요. 받은 답변을 붙여 넣어 보세요.</p>`}<h2>${head}</h2>${items.length ? `<ul class="list">${items.join("")}</ul>${r.facts.some((f) => f.gym) ? `<p class="note">GenRank.com이 모은 최근 8주 답변과 견줬어요. 답변이 같아도 확인된 사실은 아니에요.</p>` : ""}` : `<p>지금은 더클라임, 서울숲클라이밍, 피커스, 클라이밍파크, 손상원, 신촌담장의 서울 지점만 알아요.</p>`}`;
   tell(head);
 }
 $("#chk").onsubmit = (e) => { e.preventDefault(); history.replaceState({ paste: paste.value }, ""); check(); out.scrollIntoView({ block: "nearest" }); };
 if (history.state?.paste) paste.value = history.state.paste; // 다른 화면에 다녀오거나 새로고침해도 이 탭에서는 그대로
+addEventListener("pageshow", () => { const p = history.state?.paste; if (p && paste.value !== p) { paste.value = p; check(); } });
 onMe(check);

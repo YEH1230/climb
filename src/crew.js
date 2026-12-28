@@ -52,7 +52,7 @@ form.onsubmit = (e) => {
   err.textContent = !m.station ? "출발역을 넣어 주세요." : !graph.stations.has(m.station) ? "수도권 노선도에 없는 역이에요. 목록에서 골라 주세요." : !m.color ? "평소 푸는 색을 골라 주세요." : members.length >= 12 ? "한 번에 12명까지 넣을 수 있어요." : "";
   if (err.textContent) return;
   members.push(m); open = members.length === 1; save(); blank();
-  if (open) form.who.focus(); else out.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+  if (open) form.who.focus(); else { const h = out.querySelector("h2"); h.tabIndex = -1; h.focus({ preventScroll: true }); } if (!open) out.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 };
 more.onclick = () => { open = true; blank(); draw(); form.who.focus(); };
 $("#members").onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b) return; const [gone] = members.splice(Number(b.dataset.i), 1); open = members.length === 1; save(); blank(); tell(`${gone.name}님 뺌`); (open ? form.who : more).focus({ preventScroll: true }); };

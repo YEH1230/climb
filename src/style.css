@@ -231,5 +231,7 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
 input:focus-within{outline:3px solid var(--focus);outline-offset:2px}
 .mat .err{color:#ffb9ad}
 .look{display:grid;gap:var(--s2);padding-block:var(--s3)}
-/* 첫 화면은 여는 날과 내 정보에 따라 높이가 다르다. 다 그린 뒤에 보여 주면 글이 밀리지 않는다. 2초가 지나면 그냥 보인다. */
-.drawing main>:not(.top),.drawing footer,.drawing #me{visibility:hidden;animation:show 0s 2s forwards}@keyframes show{to{visibility:visible}}
+/* 답은 여는 날과 내 정보에 따라 다르다. 다 그린 뒤에 보여 주면 다른 답이 먼저 보이지도, 글이 밀리지도 않는다.
+   스크립트가 없거나 받지 못하면 요일로만 말하는 미리 만든 화면이 보인다. 8초는 모듈을 모르는 브라우저를 위한 것이다. */
+.drawing main>:not(.top),.drawing footer,.drawing #me{visibility:hidden;animation:show 0s 8s forwards}@keyframes show{to{visibility:visible}}
+.drawing .top::after{content:"불러오고 있어요";position:absolute;margin-top:var(--s5);color:var(--soft);opacity:0;animation:wait 0s .6s forwards}@keyframes wait{to{opacity:1}}
