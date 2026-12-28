@@ -226,3 +226,9 @@ test("날짜 없이 남긴 예전 답도 읽는다", () => {
   const l = c.answerSaid(old, a, "2026-12-22", 1); assert.deepEqual(c.readSaid(JSON.parse(JSON.stringify(l))), l);
   for (const bad of [null, "x", 3, [null, { g: "a", v: 2, days: [1], d: null }, { g: "a", v: 1, days: [1], d: "어제" }], { a: null }]) assert.deepEqual(c.readSaid(bad), []);
 });
+test("화살표는 홀드에서 홀드로 옮기고, 그쪽에 없으면 그대로 있다", () => {
+  const img = wall({ light: LIGHTS.보통, base: WALLS.나무, seed: 3 }), l = c.holdSpots(img.data, img.w, img.h);
+  assert.ok(l.length > 5 && l.every((p) => p.x < img.w && p.y < img.h));
+  const at = [{ x: 0, y: 0 }, { x: 50, y: 5 }, { x: 20, y: 90 }];
+  assert.deepEqual([c.nextSpot(at, at[0], 1, 0), c.nextSpot(at, at[0], 0, 1), c.nextSpot(at, at[0], -1, 0)], [at[1], at[2], null]);
+});

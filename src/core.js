@@ -293,14 +293,14 @@ export function lightUp(data, w, h, on, out = [], draw = true) {
 }
 // 홀드로 보이는 자리들 { x, y }. 넓게 깔린 색(벽)과 뚜렷이 다른 덩어리의 가운데다. 키보드로 홀드에서 홀드로 옮길 때 쓴다.
 export function holdSpots(data, w, h) {
-  const S = 8, cw = Math.floor(w / S), ch = Math.floor(h / S), wall = mainColors(data).filter((c) => c[3] > 0.07).map(tone), on = new Uint8Array(cw * ch), out = [];
+  const S = 8, cw = Math.floor(w / S), ch = Math.floor(h / S), wall = mainColors(data).filter((c) => c[3] > 0.07).map(tone), on = new Uint8Array(cw * ch), look = [], out = [];
   for (let y = 0, c = 0; y < ch; y++) for (let x = 0; x < cw; x++, c++) {
     const v = [0, 0, 0]; for (const [a, b] of [[2, 2], [5, 2], [2, 5], [5, 5]]) { const i = ((y * S + b) * w + x * S + a) * 4; for (const k of [0, 1, 2]) v[k] += data[i + k] / 4; }
-    const p = tone(v); on[c] = wall.every((q) => gap(p, q) > 16) ? 1 : 0;
+    const p = (look[c] = tone(v)); on[c] = wall.every((q) => gap(p, q) > 16) ? 1 : 0;
   }
   for (let s = 0; s < on.length; s++) if (on[s]) {
     const blob = [s]; on[s] = 0;
-    for (let i = 0; i < blob.length; i++) { const c = blob[i], x = c % cw; for (const q of [x ? c - 1 : -1, x < cw - 1 ? c + 1 : -1, c - cw, c + cw]) if (on[q]) { on[q] = 0; blob.push(q); } }
+    for (let i = 0; i < blob.length; i++) { const c = blob[i], x = c % cw; for (const q of [x ? c - 1 : -1, x < cw - 1 ? c + 1 : -1, c - cw, c + cw]) if (on[q] && gap(look[c], look[q]) < 22) { on[q] = 0; blob.push(q); } } // 맞닿은 다른 색 홀드는 따로 본다
     if (blob.length < 5 || blob.length > on.length / 12) continue;
     const mx = blob.reduce((n, c) => n + (c % cw), 0) / blob.length, my = blob.reduce((n, c) => n + ((c / cw) | 0), 0) / blob.length, off = (c) => ((c % cw) - mx) ** 2 + (((c / cw) | 0) - my) ** 2, mid = blob.reduce((a, c) => (off(c) < off(a) ? c : a)); // 굽은 홀드도 그 위의 점을 고른다
     out.push({ x: ((mid % cw) + 0.5) * S, y: (((mid / cw) | 0) + 0.5) * S });

@@ -153,7 +153,7 @@ cv.onkeydown = (e) => {
   else if (to && (e.shiftKey || !list.length)) { const step = Math.max(base.width, base.height) * (e.shiftKey ? 0.01 : 0.04); hand.x = within(hand.x + to[0] * step, base.width); hand.y = within(hand.y + to[1] * step, base.height); }
   else if (to) Object.assign(hand, nextSpot(list, hand, ...to));
   if (hit) act(Math.round(hand.x), Math.round(hand.y));
-  else if (list.length && !e.shiftKey) { const n = list.findIndex((p) => p.x === hand.x && p.y === hand.y) + 1; if (n) tell(`홀드 ${list.length}개 중 ${n}번째`); }
+  else if (list.length && !e.shiftKey) { const n = list.findIndex((p) => p.x === hand.x && p.y === hand.y) + 1; if (n) tell(`${mode === "practice" ? "홀드" : "홀드로 보이는 자리"} ${list.length}개 중 ${n}번째`); }
   point(hand.x, hand.y, "none"); // 배경이 비어 있어야 아래 홀드가 보인다
 };
 all.onclick = () => { reset(); out.querySelector("h2").tabIndex = -1; out.querySelector("h2").focus({ preventScroll: true }); };
