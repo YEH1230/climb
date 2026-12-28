@@ -177,7 +177,7 @@ export const byId = (id) => gyms.find((g) => g.id === id);
 // 화면을 다시 그리면 누른 단추가 사라져 키보드의 자리가 화면 맨 처음으로 돌아간다. 다시 그리는 곳마다 따로 챙기지 않고 여기서 한 번에 되돌린다.
 // 초점이 있던 것이 없어지거나 숨으면 새로 그려진 같은 단추로, 그것도 없으면 있던 자리의 바로 다음 단추로 옮긴다. 부른 쪽이 스스로 초점을 옮겼으면 건드리지 않는다.
 const STOP = "a[href],button:not([disabled]),input,textarea,summary,[tabindex='0']", shown = (e) => e.isConnected && e.getClientRects().length > 0 && getComputedStyle(e).visibility === "visible";
-const trail = []; // 초점이 있던 곳들, 최근 것이 앞. 창을 닫았을 때는 창을 연 단추로 돌아간다
+const trail = []; // 초점이 있던 곳. 창 안이면 그 뒤에 창을 연 단추도 둔다
 function sameAs(e) { // 다시 그린 뒤에도 같은 것을 찾을 수 있는 이름
   if (e.id) return `#${CSS.escape(e.id)}`;
   const at = [...e.attributes].filter((a) => a.name.startsWith("data-") || a.name === "href" || a.name === "name").map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join("");
@@ -186,7 +186,8 @@ function sameAs(e) { // 다시 그린 뒤에도 같은 것을 찾을 수 있는 
 document.addEventListener("focusin", ({ target: e }) => {
   if (e === document.body || !e.matches(STOP)) return;
   const homes = []; for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (p.id) homes.push(p);
-  trail.unshift({ e, same: sameAs(e), homes, modal: !!e.closest("dialog") }); trail.length = Math.min(trail.length, 12);
+  const modal = !!e.closest("dialog"), out = trail.find((x) => !x.modal);
+  trail.splice(0, 12, { e, same: sameAs(e), homes, modal }, ...(modal && out ? [out] : []));
 });
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest(STOP + ",label")) trail.length = 0; }); // 빈 곳을 눌러 스스로 초점을 뺀 것은 되돌리지 않는다
 new MutationObserver(() => {
