@@ -99,6 +99,7 @@ AI의 말이 틀렸다면 `genrank.json`을 고치지 말고, 읽는 규칙(`src
 - `span`: `from`, `to`(첫 주와 끝 주), `weeks`, `all`(답변 전체의 수)
 - `said(gym, kind, v)`: 그 지점을 두고 그런 말을 한 답변. `n`, `of`(분모), `ais`, `weeks`, `brand`. `kind`는 `day`, `every`, `pass`, `feel`, `learn`, `room`, `endure`, `wash`이고, 그런 말이 없으면 `null`입니다. `of`는 그 지점을 말한 답변의 수이고, 브랜드를 두고 한 말이 섞였으면(`brand: true`) 그 브랜드를 말한 답변의 수입니다.
 - `named(gym)`, `colors()`: 지점 이름을 댄 답변과 색 이름을 말한 답변. 분모는 답변 전체입니다.
+- `shutNews(gen.answers, G.closed).spots`: 닫은 지점마다 닫은 날 뒤에 그 지점을 있다고 한 답변(`n`)과, 닫은 날 뒤에 그 브랜드의 지점을 하나라도 말한 답변(`of`). 기간은 `span`의 주입니다.
 - `leadHours(gen.lead, L.places)`: 산악문화체험센터의 시간을 `wrongHours`로 말한 답변(`n`)과 시간을 말한 답변(`of`).
 
 분모는 "그 이야기를 할 수 있었던 답변"일 뿐이라, 나머지가 아니라고 말한 것은 아닙니다. 비율(%)로 바꿔 적지 않습니다.
