@@ -39,8 +39,6 @@ export const clean = (s) => s
   .replace(/\\([^\w\s])/g, "$1").replace(/\*\*|`|\[강조 표시 (?:시작|끝)\]/g, "")
   .replace(/\(https?:[^\s)]*\)?/g, "").replace(/https?:\S+/g, "")
   .replace(/(?:^|(?<=\s))_?[A-Za-z0-9-]*_[A-Za-z0-9_-]{8,}/g, "").replace(/\[\d+(?:,\s*\d+)*\]/g, "").replace(/\s{2,}/g, " ").trim();
-// 붙여 넣은 글의 줄임말을 원래 이름으로 푼다. GenRank 답변을 정리할 때는 원문 그대로 읽는다.
-export const spell = (s) => s.replace(/손상원(?!\s?클라이밍)/g, "손상원클라이밍짐").replace(/클팍/g, "클라이밍파크").replace(/서울숲(?=\s?(?:구로|영등포|잠실|종로)점)/g, "서울숲클라이밍").replace(/더클(?!라임)/g, "더클라임");
 // 글 제목에서 그 지점을 찾는 식
 export const names = (g) => new RegExp(`(?:${BRANDS.find(([id]) => id === g.brand)[1].source})[^가-힣]{0,3}(?:클라이밍\\s?)?(?:짐\\s?)?(?:${branches(g).join("|") || "$^"})`, "i");
 const brandsIn = (l) => BRANDS.flatMap(([id, re]) => [...l.matchAll(re)].map((m) => ({ id, at: m.index, end: m.index + m[0].length }))).sort((a, b) => a.at - b.at);

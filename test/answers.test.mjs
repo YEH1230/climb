@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { readAnswer, spell, shutNews, readLead, leadNews, leadHours, counter } from "../src/answers.js";
+import { spell } from "../src/names.js";
+import { readAnswer, shutNews, readLead, leadNews, leadHours, counter } from "../src/answers.js";
 const G = JSON.parse(fs.readFileSync(new URL("../data/gyms.json", import.meta.url)));
+const places = [...G.gyms, ...G.closed];
 const read = (t) => readAnswer(t, G);
 const days = (t) => read(t).facts.filter((f) => f.kind === "day");
 test("한 문장에 두 암장의 주기", () => {
@@ -64,8 +66,8 @@ test("체인 자랑, 어렵다는 말, 다른 암장 이야기는 이유가 아�
 });
 test("괄호 안 동네 이름은 지점이 아니다", () => assert.deepEqual(why("더클라임 논현점 (강남/서초): 초보자 프로그램이 체계적입니다."), ["theclimb-nonhyeon learn"]));
 test("붙여 넣은 글의 줄임말", () => {
-  assert.deepEqual(read(spell("더클 신림점, 손상원 강남점, 서울숲 구로점, 클팍 성수점")).brands.flatMap((b) => b.gyms).sort(), ["park-seongsu", "seoulforest-guro", "son-gangnam", "theclimb-sillim"]);
-  assert.equal(spell("더클라임, 손상원클라이밍짐, 서울숲클라이밍 구로점"), "더클라임, 손상원클라이밍짐, 서울숲클라이밍 구로점");
+  assert.deepEqual(read(spell("더클 신림점, 손상원 강남점, 서울숲 구로점, 클팍 성수점", places)).brands.flatMap((b) => b.gyms).sort(), ["park-seongsu", "seoulforest-guro", "son-gangnam", "theclimb-sillim"]);
+  assert.equal(spell("더클라임, 손상원클라이밍짐, 서울숲클라이밍 구로점", places), "더클라임, 손상원클라이밍짐, 서울숲클라이밍 구로점");
 });
 test("다른 암장의 동네 이름과 지점마다 다르다는 말은 그 지점 이야기가 아니다", () => {
   assert.deepEqual(read("- 더클라임 강남점 매주 수요일 세팅\n\n- 클라임원(성수) 교육 프로그램이 체계적이라 입문자에게 추천.").facts.filter((f) => f.kind !== "every").map((f) => f.gym), ["theclimb-gangnam"]);

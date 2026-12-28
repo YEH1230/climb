@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as c from "../src/core.js";
+import * as n from "../src/names.js";
 import { wall, HOLDS, LIGHTS, WALLS } from "./wall.mjs";
-import { readLead } from "../src/answers.js";
+import { readAnswer, readLead } from "../src/answers.js";
 const J = (f) => JSON.parse(fs.readFileSync(new URL(`../data/${f}.json`, import.meta.url)));
-const grades = J("grades"), { gyms } = J("gyms"), graph = c.buildGraph(J("subway"));
+const grades = J("grades"), { gyms, closed } = J("gyms"), places = [...gyms, ...closed], graph = c.buildGraph(J("subway"));
 test("후기와 같은 결과: 더클라임 빨강은 서울숲 보라, 피커스 회색이나 보라", () => {
   const s = c.convert(grades, "theclimb", "빨강", "seoulforest");
   assert.ok([s.match, ...s.also].includes("보라"));
@@ -80,18 +81,30 @@ test("한 문제만 켜기: 뺀 자리의 홀드만 꺼지고, 자리를 지우�
   assert.deepEqual(run([]).d, all.d); assert.equal(run([{ x: 0, y: 0 }]).count, all.count); // 꺼진 곳을 가리켜도 그대로
 });
 test("역 이름: 줄임말, 띄어쓰기, 한글로 바꾸지 않고 친 말을 받는다", () => {
-  const at = (s) => c.stationOf(graph.stations, s);
+  const at = (s) => n.stationOf(graph.stations, s);
   assert.deepEqual(["홍대", "강남역", " 잠실 새내 ", "서울", "서울역", "rkdskadur", "구디"].map(at), ["홍대입구", "강남", "잠실새내", "서울역", "서울역", "강남", "구로디지털단지"]);
   assert.equal(at("종로"), "종로"); // 종로3가와 종로5가 가운데 정할 수 없으면 그대로 둔다
-  assert.deepEqual(["ejzmffkdla", "dlwkd", "Ehr", "abc1!", "qwe"].map(c.unkey), ["더클라임", "이장", "똑", "", ""]);
+  assert.deepEqual(["ejzmffkdla", "dlwkd", "Ehr", "abc1!", "qwe"].map(n.unkey), ["더클라임", "이장", "똑", "", ""]);
 });
 test("암장 찾기: 줄임말, 앞뒤가 바뀐 말, 영문 이름과 오타를 같은 암장으로 읽는다", () => {
-  const find = (s, by = "exact") => { const q = c.seek(s, graph.stations); return gyms.filter(q[by]).map((g) => g.id); };
+  const find = (s, by = "exact") => { const q = n.seek(s, graph.stations, places); return gyms.filter(q[by]).map((g) => g.id); };
   for (const s of ["더클 강남", "더클강남", "강남 더클라임", "더클라이밍 강남점", "The Climb 강남", "ejzmf rkdska"]) assert.deepEqual(find(s), ["theclimb-gangnam"], s);
   assert.deepEqual(find("클팍 성수"), ["park-seongsu"]); assert.deepEqual(find("피커즈 신촌"), ["peakers-sinchon"]); assert.deepEqual(find("서울 숲 잠실"), ["seoulforest-jamsil"]);
   assert.deepEqual(find("홍대", "hit"), ["theclimb-yeonnam"]); // 이름에 없으면 역으로
-  assert.deepEqual(find("서울숲역", "hit"), []); assert.equal(c.seek("서울숲역", graph.stations).at, "서울숲"); // 역이라고 하면 브랜드가 아니다
-  assert.equal(c.seek("  ", graph.stations).empty, true); assert.deepEqual(find("없는암장", "hit"), []); assert.deepEqual(find("ㅋㅋ", "hit"), []);
+  assert.deepEqual(find("서울숲역", "hit"), []); assert.equal(n.seek("서울숲역", graph.stations, places).at, "서울숲"); // 역이라고 하면 브랜드가 아니다
+  assert.equal(n.seek("  ", graph.stations, places).empty, true); assert.deepEqual(find("없는암장", "hit"), []); assert.deepEqual(find("ㅋㅋ", "hit"), []);
+});
+test("찾기와 비교, AI 추천 확인이 줄임말을 똑같이 읽는다", () => {
+  const find = (s) => { const q = n.seek(s, graph.stations, places); return gyms.filter(q.exact).map((g) => g.id); }, ai = (s) => readAnswer(n.spell(s, places), { gyms, closed }).brands.flatMap((b) => b.gyms);
+  for (const [s, id] of [["더클 강남", "theclimb-gangnam"], ["더클강남점", "theclimb-gangnam"], ["클파 성수", "park-seongsu"], ["클파성수", "park-seongsu"], ["클팍 한티", "park-seolleung"], ["peekers 신촌", "peakers-sinchon"], ["피커즈 종로", "peakers-jongno"], ["손상원 강남", "son-gangnam"], ["서울숲 구로", "seoulforest-guro"]]) assert.deepEqual([find(s), ai(s)], [[id], [id]], s);
+  assert.equal(find("클파").length, 5); assert.equal(find("peekers").length, 3); assert.equal(n.seek("서울대", graph.stations, places).at, "서울대입구");
+  assert.equal(n.spell("서울숲역 근처 더클라임 성수점이 좋아요. 더클래식 음악도 나와요", places), "서울숲역 근처 더클라임 성수점이 좋아요. 더클래식 음악도 나와요");
+});
+test("모르는 암장은 이름을 돌려주고, 아는 암장과 보통 말은 돌려주지 않는다", () => {
+  const f = (s) => n.strangers(s, places, graph.stations);
+  assert.deepEqual(f("손상원클라이밍짐 판교점, 볼더프렌즈"), ["손상원클라이밍짐 판교점", "볼더프렌즈"]);
+  assert.deepEqual(f("더클 강남, 온더락"), ["온더락"]); assert.deepEqual(f("더클라임 강남점, 판교점이 좋아요"), ["더클라임 판교점"]);
+  for (const s of ["더클라임 강남점은 볼더링 전문점이에요. 실내 클라이밍장 중에 장점이 많아요.", "클라이밍파크 한티점, 더클라임 홍대점", "강남역 근처 암장 추천", "처음이면 클라이밍을 배우기 좋은 피커스 종로점", "더클 강남이랑 피커스 신촌", ""]) assert.deepEqual(f(s), [], s);
 });
 test("체감 보정은 더 쉬운 색으로 옮긴다", () => {
   assert.equal(c.convert(grades, "theclimb", "빨강", "seoulforest", 4).split.table, "남색");

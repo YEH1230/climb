@@ -1,6 +1,6 @@
 // 한 문제만 켜는 카메라. 카메라, 사진, 연습용 벽이 같은 길을 지난다: 그림 한 장 → 누른 홀드의 색 → 그 색만 남기기. 그림은 기기 밖으로 보내지 않는다.
-import { colorNames, picker, lightUp, mainColors, relight } from "./core.js";
-import { $, onMe, store, toBrand, iso } from "./ui.js";
+import { colorNames, holdSpots, nextSpot, picker, lightUp, mainColors, relight } from "./core.js";
+import { $, tell, onMe, store, toBrand, iso } from "./ui.js";
 import { grades, gyms } from "./data.js";
 import { SHAPES, tape, tapes } from "./parts.js";
 const cv = $("#cv"), dot = $("#dot"), out = $("#verdict"), pal = $("#palette"), level = $("#level"), hereBox = $("#here"), all = $("#all"), cam = $("#cam"), wide = $("#wide"), more = $("#more"), send = $("#send"), cx = cv.getContext("2d", { willReadFrequently: true });
@@ -142,14 +142,18 @@ $("#file").onchange = async (e) => {
 const act = (x, y) => { if (!base) return; wake(); if (!on || !toggle(x, y)) press(x, y); };
 const within = (n, max) => Math.min(max - 1, Math.max(0, Math.round(n)));
 cv.onclick = (e) => { if (!base) return; const r = cv.getBoundingClientRect(); act(within(((e.clientX - r.left) * base.width) / r.width, base.width), within(((e.clientY - r.top) * base.height) / r.height, base.height)); };
-// 키보드: 화살표로 동그라미를 옮기고(Shift를 함께 누르면 조금씩) 엔터나 스페이스로 그 자리를 누른다
-let hand = null;
+// 키보드: 화살표로 홀드에서 홀드로 옮기고, Shift를 함께 누르면 조금씩 옮긴다. 엔터나 스페이스로 그 자리를 누른다.
+let hand = null, spots = null;
+const holds = () => (spots?.of === base ? spots : (spots = { of: base, list: holdSpots(base.data, base.width, base.height) })).list;
 cv.onkeydown = (e) => {
   const to = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], hit = e.key === "Enter" || e.key === " ";
   if (!base || (!to && !hit)) return;
-  e.preventDefault(); hand = hand && hand.w === base.width ? hand : { x: base.width / 2, y: base.height / 2, w: base.width };
-  if (to) { const step = Math.max(base.width, base.height) * (e.shiftKey ? 0.01 : 0.04); hand.x = within(hand.x + to[0] * step, base.width); hand.y = within(hand.y + to[1] * step, base.height); }
-  else act(Math.round(hand.x), Math.round(hand.y));
+  e.preventDefault(); const list = holds(), mid = { x: base.width / 2, y: base.height / 2 }, fresh = !hand || hand.w !== base.width;
+  if (fresh) hand = { ...(list.reduce((m, p) => (m && Math.hypot(m.x - mid.x, m.y - mid.y) <= Math.hypot(p.x - mid.x, p.y - mid.y) ? m : p), null) ?? mid), w: base.width }; // 가운데에서 가장 가까운 홀드부터
+  else if (to && (e.shiftKey || !list.length)) { const step = Math.max(base.width, base.height) * (e.shiftKey ? 0.01 : 0.04); hand.x = within(hand.x + to[0] * step, base.width); hand.y = within(hand.y + to[1] * step, base.height); }
+  else if (to) Object.assign(hand, nextSpot(list, hand, ...to));
+  if (hit) act(Math.round(hand.x), Math.round(hand.y));
+  else if (list.length && !e.shiftKey) { const n = list.findIndex((p) => p.x === hand.x && p.y === hand.y) + 1; if (n) tell(`홀드 ${list.length}개 중 ${n}번째`); }
   point(hand.x, hand.y, "none"); // 배경이 비어 있어야 아래 홀드가 보인다
 };
 all.onclick = () => { reset(); out.querySelector("h2").tabIndex = -1; out.querySelector("h2").focus({ preventScroll: true }); };
@@ -201,9 +205,9 @@ function gym() {
   $("#find").innerHTML = !picked ? "지금 있는 암장을 고르면 찾을 표시의 색을 알려 드려요." : c ? `${tape(c)} 표시가 붙은 시작 홀드를 찾으세요.` : "이 암장에는 내 색보다 쉬운 색만 있어요. 가장 어려운 표시부터 찾아보세요.";
   verdict(); if (mode === "practice") practice();
 }
-hereBox.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; here = picked = b.dataset.v; spot = null; store.set("here", here); gym(); };
+hereBox.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; here = picked = b.dataset.v; spot = null; store.set("here", here); history.replaceState({ mark }, "", `#${here}`); gym(); };
 if (!navigator.mediaDevices?.getUserMedia) cam.hidden = true;
-gym(); onMe(gym);
+tell(""); gym(); onMe(gym);
 // 쉬는 틈에 미리 가르고, 작은 그림으로 한 번 칠해 본다. 그래야 처음 누를 때도 바로 바뀐다.
 const idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 200));
 idle(() => { wake(); idle(() => lightUp(new Uint8ClampedArray(240000).fill(90), 200, 300, (c) => c % 2)); });
