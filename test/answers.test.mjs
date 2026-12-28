@@ -133,6 +133,9 @@ test("문 닫은 지점을 말한 답변 세기", () => {
   assert.deepEqual([n.named, n.wrong, n.via, n.told], [5, 2, 1, 1]);
   assert.deepEqual(n.ais.map((a) => [a.ai, a.wrong, a.named]), [["가", 2, 2], ["나", 0, 3]]);
   assert.deepEqual(n.spots.map((s) => [s.id, s.n, s.days]), [["theclimb-sinsa", 2, 175], ["theclimb-snu", 1, 553], ["theclimb-hongdae-b", 0, 0]]);
+  assert.deepEqual(n.spots.map((s) => s.of), [5, 5, 5]);
+  const of = shutNews([say("가", "2026-06-21", "더클라임 양재점을 추천해요."), say("가", "2026-12-20", "더클라임 신사점을 추천해요."), say("가", "2026-12-20", "피커스 종로점을 추천해요.")], G.closed).spots;
+  assert.deepEqual(Object.fromEntries(of.map((s) => [s.id, [s.n, s.of]])), { "theclimb-sinsa": [1, 1], "theclimb-snu": [0, 2], "theclimb-hongdae-b": [0, 2] }); // 분모는 그 지점이 닫은 뒤의 답변만
 });
 test("홍대점이라고만 쓴 답변은 세지 않고 뺀 수를 돌려준다", () => {
   const n = shutNews(["더클라임 (양재점, 홍대점, 신림점 등)", "더클라임 (양재점, 홍대점, 연남점 등)", "더클라임 B 홍대점을 추천해요.", "더클라임 (홍대점, 신사점 등)"].map((t) => ({ ai: "가", week: "2026-12-20", q: "q", ...read(t) })), G.closed);
