@@ -172,6 +172,7 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
 @media(max-width:899px){.week-grid:not(.all) .board-row:nth-child(n+8){display:none}}
 
 /* AI의 말이 맞았는지 */
+[data-wipe]{border-color:transparent;background:none;color:var(--soft);font-weight:400;text-decoration:underline;text-underline-offset:3px}
 .ask-row{display:flex;align-items:center;gap:var(--s2)}.ask-row p{flex:1;font-size:var(--t1);line-height:1.45}.ask-row .btn{padding-inline:var(--s3)}.my-check{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) 0;font-size:var(--t1);line-height:1.5}.my-check p{flex:1}
 
 /* 색 통역 카드 */

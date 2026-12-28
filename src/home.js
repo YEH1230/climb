@@ -22,7 +22,7 @@ function draw() {
   $("#board-title").textContent = "이번 주 세팅판";
   $("#sorts").innerHTML = sorts([["pick", "추천 순"], ["new", "새 문제 순"], ["near", "가까운 순"]], by());
   $("#why").innerHTML = why || ""; $("#why").hidden = !why;
-  const grid = $("#week"); grid.innerHTML = weekBoard(list, { days: dates, at, on: top.g.id }); grid.classList.toggle("all", all);
+  const grid = $("#week"); grid.innerHTML = weekBoard(list, { days: dates, at, on: top.g.id, to: at ? `#${iso(dates[at])}` : "" }); grid.classList.toggle("all", all);
   $("#all").hidden = list.length <= FEW; $("#all").textContent = all ? "접기" : `${list.length - FEW}곳 더 보기`;
   const near = rest.filter((r) => r.min != null).sort((a, b) => a.min - b.min).slice(0, 3);
   $("#rest").innerHTML = rest.length ? `나머지 ${rest.length}곳은 세팅 요일을 몰라요. ${near.length ? `가까운 곳은 ${near.map((r) => link(`./gym/${r.g.id}/`, r.g.name)).join(", ")}이에요.` : link("./gyms/", "모두 보기")}` : "";
