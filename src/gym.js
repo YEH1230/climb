@@ -6,7 +6,7 @@ const g = byId($("#sum").dataset.id), set = $("#set"), felt = $("#felt");
 const go = goDay(), kor = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일`; // go: 앞 화면에서 고른 날
 function draw() {
   const color = startColor(g.key), wall = wallOf(g, go ?? undefined), min = minutes()(g), last = visits(g.id)[0], since = sinceText(sinceOf(g, go ?? undefined));
-  const news = !wall ? "" : go ? `${kor(go)} ${DAY[go.getDay()]}요일에 가면 ${wall.n ? ago(wall.n) : "그날"} 나온 문제` : ago(wall.n);
+  const news = !wall ? "" : go ? `${kor(go)} ${DAY[go.getDay()]}요일에 가면 ${wall.n ? `${ago(wall.n)} 나온 문제` : "세팅하는 날"}` : wall.n ? ago(wall.n) : "오늘 세팅";
   $("#facts").innerHTML = gymFacts(g, { color, news, split: splitOf(g.key), src: grades.brands[g.key].alt?.url, last: last && `${kor(new Date(`${last.d}T12:00`))}${last.c ? `, ${tape(last.c)}까지` : ""}${since && `<br><small>${since}</small>`}`, by: wall?.mine ? "내가 적은 날짜로 셌어요." : undefined, way: min === null ? "" : min ? `${stop(me.station)}에서 ${trip(min)}쯤` : `${stop(me.station)} 바로 근처` });
   for (const a of document.querySelectorAll("#order a")) a.toggleAttribute("aria-current", a.textContent === color);
   $("#week").innerHTML = dates.map((d, i) => { const w = wallOf(g, d); return `<li class="${w?.n === 0 ? "hot" : ""}"><small>${i ? DAY[d.getDay()] : "오늘"}</small>${hold(color, w?.n ?? 0)}</li>`; }).join("");
@@ -41,10 +41,10 @@ $("#cal").onclick = (e) => {
   const open = $("#cal-day"); e.currentTarget.setAttribute("aria-expanded", !open); if (open) return open.remove();
   const next = dates.find((d) => wallOf(g, d)?.n === 1), form = document.createElement("form"); form.id = "cal-day"; form.noValidate = true;
   form.innerHTML = `<label class="field"><b>언제 갈까요?</b><input type="date" min="${today}" max="${years(1)}" value="${iso(go && wallOf(g, go)?.n !== 0 ? go : next ?? go ?? dates[0])}"></label><p class="note"></p><button class="btn sub wide">달력 파일 받기</button>`;
-  const day = form.querySelector("input"), note = form.querySelector(".note"), look = () => { const w = !dateSlip(day.value, day.min, day.max) && wallOf(g, new Date(`${day.value}T12:00`)); note.textContent = !w ? "" : w.n ? `${ago(w.n)}에 나온 새 문제를 만날 거예요.` : "세팅하는 날이래요. 그 벽은 못 쓸 수 있어요."; };
+  const day = form.querySelector("input"), note = form.querySelector(".note"), look = () => { const d = new Date(`${day.value}T12:00`), w = !dateSlip(day.value, day.min, day.max) && wallOf(g, d); note.textContent = !w ? "" : w.n ? `${kor(d)} ${DAY[d.getDay()]}요일에 가면 ${ago(w.n)}에 나온 문제일 거예요.` : `${kor(d)} ${DAY[d.getDay()]}요일은 세팅하는 날이래요. 못 쓰는 벽이 있을 수 있어요.`; };
   day.onchange = () => { slip(day, {}); look(); };
   form.onsubmit = (x) => { x.preventDefault(); if (slip(day, { none: "갈 날을 골라 주세요.", early: "이미 지난 날이에요.", late: "1년 안의 날짜로 골라 주세요." })) return day.focus(); addCalendar(g, day.value, startColor(g.key)); note.textContent = "달력 파일을 내려받았어요. 파일을 열면 달력에 들어가요."; tell("달력 파일을 내려받았어요"); };
-  look(); e.currentTarget.closest(".acts").after(form); day.focus();
+  look(); e.currentTarget.closest(".pair").after(form); day.focus();
 };
 if (felt) feltBox(felt, g.key, draw); // 색 느낌은 다녀온 기록이 있을 때만 묻는다
 

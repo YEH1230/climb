@@ -68,7 +68,7 @@ export const trip = (min) => (min == null ? "" : min ? `지하철 ${min}분` : "
 export function gymRow(g, { up = "./", color, wall, min, many, day = "오늘", on = "", tags = [], more = "" } = {}) {
   const n = wall?.n;
   return `<li class="gym" data-id="${g.id}"><a class="gym-link" href="${up}gym/${g.id}/${on && `#${on}`}"><span class="tile">${hold(many ? "" : color, n ?? null)}</span><span class="gym-main"><b>${esc(g.name)}</b><span class="gym-at">${many ? "" : color ? `<span>난이도 ${tape(color)}부터</span>` : `<span class="meta">색 자료 없음</span>`}<span class="meta">${g.station}역${min == null ? "" : min ? `까지 ${min}분` : ", 바로 근처"}</span></span>${tags.length ? `<span class="tags">${tags.map((t) => `<i>${t}</i>`).join("")}</span>` : ""}</span>${
-    n == null ? "" : `<span class="gym-new${n < 2 ? " hot" : ""}"><small>새 문제</small><b>${n === 0 ? day : ago(n)}</b></span>`}</a>${more}</li>`;
+    n == null ? "" : `<span class="gym-new${n ? "" : " hot"}"><small>${n ? "새 문제" : day}</small><b>${n ? ago(n) : "세팅"}</b></span>`}</a>${more}</li>`;
 }
 
 // AI가 한 말. 인용, AI 이름, 측정 주, 질문 링크가 늘 같은 순서로 붙는다.

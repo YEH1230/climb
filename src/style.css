@@ -145,15 +145,15 @@ ul,ol{list-style:none;margin:0;padding:0}.list{background:var(--card);border-rad
 .hold::after{content:"";position:absolute;inset:0;border-radius:inherit;opacity:calc(var(--age)*.13);background:radial-gradient(circle at 30% 35%,#fff 0 22%,transparent 46%),radial-gradient(circle at 70% 55%,#fff 0 26%,transparent 52%),radial-gradient(circle at 45% 85%,#fff 0 20%,transparent 50%),#ffffffb0}
 li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:rotate(12deg)}li:nth-child(4n+2) .hold{border-radius:50% 50% 38% 62%/42% 56% 44% 58%;transform:rotate(-20deg)}
 .hold.unk{background:var(--card);box-shadow:inset 0 0 0 3px var(--edge)}
-.week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.week li{display:grid;justify-items:center;gap:var(--s2);padding:var(--s2) 0;border-radius:var(--r1);line-height:1.3}.face .week li:not(.hot) small{background:var(--wall1)}.week .hold{width:30px;height:27px}.week .hold[data-c]::before{height:8px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.week li{display:grid;justify-items:center;gap:var(--s2);padding:var(--s2) 0;border-radius:var(--r1);line-height:1.3}.week .hold{width:30px;height:27px}.week .hold[data-c]::before{height:8px}
 
 /* 첫 화면의 벽 한 장면: 위는 벽, 아래는 매트 */
 .scene{display:grid;grid-template-columns:minmax(0,1fr);margin:var(--s3) calc(-1*var(--s4)) var(--s3);background:var(--wall1);overflow:hidden}.scene svg{display:block;width:100%;height:7.5rem}
 .slim{padding:var(--s1);border:0;border-radius:var(--r1);background:var(--card)}
 /* 고르는 자리도 벽이다. 벽에 붙은 것을 고르고, 아래 매트에서 다음으로 간다. */
-.face{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4);margin-inline:calc(-1*var(--s4));padding:var(--s4);background:radial-gradient(circle,var(--nut) 0 1.4px,transparent 1.8px) 0 0/26px 26px,var(--wall1)}.face>.mat,.face>form>.mat{margin:0 calc(-1*var(--s4)) calc(-1*var(--s4))}
+.face{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4);margin-inline:calc(-1*var(--s4));padding:var(--s4);background:var(--wall1)}.face>.mat,.face>form>.mat{margin:0 calc(-1*var(--s4)) calc(-1*var(--s4))}
 .mat .btn{background:#fff;border-color:#fff;color:#161b20}.mat .btn.sub{background:none;border-color:#8b949a;color:#fff}.mat .btn.sub[aria-pressed=true]{background:#fff;color:#161b20}
-.face :is(.field>b,.note,h2,.ask-row p,.people b,.people span:not(.tape),li>b,.group>li){background:var(--wall1);justify-self:start} /* 글자 뒤에는 벽의 구멍을 그리지 않는다 */
+#day-text{margin-top:calc(-1*var(--s2))}.go{display:grid;gap:var(--s2);padding:0 var(--s4) var(--s3)}.go .pair{row-gap:0}.go .text{margin:0;color:var(--ink)}.go form{display:grid;gap:var(--s2)}
 .scene>.facts-on{padding:var(--s4)}.facts-on .facts>div,.face .people li{border-color:var(--nut)}.side>.scene{margin-block:0}.say{display:grid;gap:var(--s1);padding:var(--s3) var(--s4)}.say h2{font-size:var(--t5);line-height:1.25;letter-spacing:-.03em}.say p{font-size:var(--t3)}.say .why{font-size:var(--t1);color:var(--soft)}.say .tags i{background:var(--card);color:var(--ink);padding:1px var(--s2)}.say .tags{margin-block:-6px}.tags a{display:inline-flex;align-items:center;min-height:44px;font-size:var(--t1);line-height:1.4}
 .p1{fill:var(--wall1)}.p2{fill:var(--wall2)}.p3{fill:var(--wall3)}#nuts circle{fill:var(--nut)}
 .grip{--h:var(--stone)}.grip>path{fill:var(--h);stroke:#161b2026}.grip.mine{--h:var(--lit)}.grip.mine>path{stroke:#161b2066;stroke-width:1.5}.grip.unk>path{fill:var(--card);stroke:var(--h);stroke-width:4}.strip-t{fill:var(--c);stroke:#fff;stroke-width:1.2}.chalk{fill:var(--chalk);stroke:var(--chalk);stroke-width:2;stroke-linecap:round}.bolt{fill:#161b2055}
@@ -174,7 +174,7 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
 @media(min-width:600px) and (max-width:899px){.scene>svg{height:20rem}}
 @media(max-width:899px){.week-grid:not(.all) .board-row:nth-child(n+8){display:none}}
 
-.axis i+i{top:auto;bottom:0}.closed li{display:grid;gap:var(--s1);padding:var(--s3) var(--s4)}.cite>b small{font-weight:400}.halls{display:grid;gap:var(--s6)}.halls>section{display:grid;gap:var(--s3)}.level{margin-top:var(--s6)}.shot .say{gap:var(--s4)}.sign{display:flex;align-items:center;gap:var(--s4)}.sign .hold{margin:var(--s1)}
+.closed li{display:grid;gap:var(--s1);padding:var(--s3) var(--s4)}.cite>b small{font-weight:400}.halls{display:grid;gap:var(--s6)}.halls>section{display:grid;gap:var(--s3)}.level{margin-top:var(--s6)}.shot .say{gap:var(--s4)}.shot .pair{max-width:28rem}.shot .pair .btn{padding-inline:var(--s1)}#cam{scroll-margin-top:var(--s2)}.sign{display:flex;align-items:center;gap:var(--s4)}.sign .hold{margin:var(--s1)}
 /* AI의 말이 맞았는지 */
 [data-wipe]{border-color:transparent;background:none;color:var(--soft);font-weight:400;text-decoration:underline;text-underline-offset:3px}
 .ask-row{display:flex;align-items:center;gap:var(--s2)}.ask-row p{flex:1;font-size:var(--t1);line-height:1.45}.ask-row .btn{padding-inline:var(--s3)}.my-check{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) 0;font-size:var(--t1);line-height:1.5}.my-check p{flex:1}
@@ -184,7 +184,7 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
 
 /* 색 비교 벽: 같은 높이면 비슷한 난이도 */
 .wall{--row:.0625rem;position:relative;display:grid;grid-template-columns:26px repeat(5,1fr);gap:3px;padding:var(--s3) var(--s2)}.col b{display:grid;align-content:center;height:2.5rem;font-size:min(var(--t1),3.6vw);line-height:1.2;text-align:center;white-space:nowrap;letter-spacing:-.04em}
-.strip,.axis{position:relative;height:calc(var(--rows)*var(--row))}.axis{margin-top:40px}.axis i{position:absolute;writing-mode:vertical-rl;top:0;font-style:normal;font-size:var(--t0);line-height:13px;color:var(--soft)}
+.strip,.axis{position:relative;height:calc(var(--rows)*var(--row))}.axis{margin-top:40px}.ends{font-weight:700}
 .block{position:absolute;z-index:1;inset:calc(var(--a)*var(--row)) 0 auto;height:calc(var(--n)*var(--row) - 2px);background:var(--c);color:var(--t);display:grid;place-items:center;text-decoration:none;font-size:var(--t1);font-weight:700;line-height:1;border-radius:2px;}.block[data-c=흰색]{box-shadow:inset 0 0 0 1.5px var(--edge)}
 .on .block:not(.hit){background:color-mix(in srgb,var(--c) 26%,var(--card));color:var(--ink);font-weight:400}.block.me-here{outline:3px solid var(--ink);outline-offset:1px;z-index:2;place-items:center start;padding-left:6px}
 .band{position:absolute;z-index:0;pointer-events:none;left:26px;right:2px;top:calc(52px + var(--a)*var(--row) - 1px);height:calc(var(--n)*var(--row));border-block:2px solid var(--ink);transition:top .2s,height .2s}
