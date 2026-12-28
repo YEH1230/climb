@@ -1,4 +1,4 @@
-import { $, me, onMe, setMe, graded, toBrand, feltOf, feltBox } from "./ui.js";
+import { $, me, onMe, tell, setMe, graded, toBrand, feltOf, feltBox } from "./ui.js";
 import { colorSpot } from "./core.js";
 import { grades } from "./data.js";
 import { swapBox } from "./swap.js";
@@ -23,6 +23,7 @@ function draw() {
   const box = $("#swap"), before = box.querySelector("[aria-pressed=true]")?.dataset.v ?? location.hash.slice(1); // 고른 암장은 색을 바꿔도 그대로
   swapBox(box, { brand: me.brand, color: me.color }, new URL("../", location.href), before);
   out.innerHTML = `<h2>${from.name} ${tape(me.color)}${josa(me.color, "을", "를")} 푼다면</h2>${convTable(graded.filter(([k]) => k !== me.brand).map(([k, b]) => [b.name, res[k], feltOf(k) || feltOf(me.brand)]))}`;
+  tell(`${from.name} ${me.color} 기준으로 바꿨어요`);
 }
 wall.onclick = (e) => { const h = e.target.closest(".block"); if (!h || e.metaKey || e.ctrlKey) return; e.preventDefault(); setMe({ brand: h.dataset.b, color: h.dataset.c }); };
 const drawFelt = () => { for (const x of $("#felt-gym").querySelectorAll("[data-v]")) x.setAttribute("aria-pressed", x.dataset.v === felt); feltBox($("#felt"), felt, draw); };

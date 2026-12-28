@@ -1,5 +1,5 @@
 // 암장 두세 곳을 나란히 놓고, 차이가 나는 점을 먼저 말한다
-import { $, onMe, byId, graph, minutes, startColor, wallOf, visits, sinceOf, sinceText, copy } from "./ui.js";
+import { $, onMe, tell, byId, graph, minutes, startColor, wallOf, visits, sinceOf, sinceText, copy } from "./ui.js";
 import { gyms, wants } from "./data.js";
 import { minutesFrom, seek } from "./core.js";
 import { ago, chips, cycle, hold, tape, trip } from "./parts.js";
@@ -30,7 +30,7 @@ function draw() {
   const next = gyms.filter((g) => !on.includes(g)).map((g) => [g, t ? t.get(g.station) ?? 999 : min(g) ?? 999 - g.seen]).sort((a, b) => a[1] - b[1] || b[0].seen - a[0].seen).slice(0, 4);
   near.hidden = on.length >= MAX;
   near.innerHTML = `<b>${on.length ? `${on[0].name}에서 가까운 암장` : min(gyms[0]) != null ? "출발역에서 가까운 암장" : "AI 답변에 자주 나온 암장"}</b>${chips(next.map(([g]) => [g.id, g.name]), null, "바로 넣기")}`;
-  if (on.length === 1) { out.innerHTML = `<div class="card"><h2>한 곳만 더 골라 주세요</h2><p>새 문제, 가는 시간, 일일권, 처음 풀 색을 나란히 보여 드려요.</p></div>`; return; }
+  if (on.length === 1) { out.innerHTML = `<div class="card"><h2>한 곳만 더 골라 주세요</h2><p>새 문제, 가는 시간, 일일권, 처음 풀 색을 나란히 보여 드려요.</p></div>`; return tell(`${on[0].name} 넣음. 한 곳만 더 골라 주세요`); }
   const demo = !on.length, rows = (demo ? DEMO : on).map((g) => ({ g, wall: wallOf(g), min: min(g), v: visits(g.id)[0], since: sinceOf(g) })), diff = points(rows);
   const line = (name, f) => { const cells = rows.map(f); return cells.some(Boolean) ? `<tr><th scope="row">${name}</th>${cells.map((c) => `<td>${c || `<small>모름</small>`}</td>`).join("")}</tr>` : ""; };
   out.innerHTML = `<h2>${demo ? "예시: AI 답변에 자주 나온 두 곳" : "이런 점이 달라요"}</h2>${demo ? `<p class="note">암장을 하나라도 고르면 예시는 사라져요.</p>` : ""}<div class="card">${diff.length ? `<ul class="group">${diff.map((d) => `<li>${d}</li>`).join("")}</ul>` : `<p>알려진 정보로는 비슷해요. 가까운 곳으로 가도 좋아요.</p>`}</div>
@@ -44,6 +44,7 @@ function draw() {
     line("이름이 나온 답변", ({ g }) => `${g.seen}개`),
     line("다녀온 날", ({ v, since }) => rows.some((r) => r.v) && (!v ? "<small>없음</small>" : `${Number(v.d.slice(5, 7))}월 ${Number(v.d.slice(8))}일${sinceText(since) && `<br><small>${sinceText(since)}</small>`}`))].join("")}</tbody></table>
 ${demo ? "" : `<button type="button" class="btn wide" id="share">비교 링크 복사하기</button>`}<p class="note">“모름”은 AI 답변에 그런 말이 없었다는 뜻이에요. 새 문제, 일일권, 난이도와 답변 수는 AI 답변의 말이라 실제와 다를 수 있어요. 암장 이름을 누르면 근거를 볼 수 있어요.</p>`;
+  tell(demo ? "예시로 돌아왔어요" : `${on.map((g) => g.name).join(", ")} 비교. ${diff.join(" ")}`);
 }
 const save = () => { history.replaceState(null, "", on.length ? `#${on.map((g) => g.id)}` : location.pathname); draw(); };
 const put = (g) => { on = [...on, g].slice(0, MAX); input.value = ""; err.textContent = ""; save(); };
@@ -56,7 +57,7 @@ form.onsubmit = (e) => {
 };
 input.onchange = () => { if (gyms.some((g) => g.name === input.value)) form.requestSubmit(); }; // 목록에서 고르면 바로 넣는다
 near.onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) put(byId(b.dataset.v)); };
-picked.onclick = (e) => { const b = e.target.closest("[data-drop]"); if (!b) return; on = on.filter((g) => g.id !== b.dataset.drop); save(); };
+picked.onclick = (e) => { const b = e.target.closest("[data-drop]"); if (!b) return; const name = byId(b.dataset.drop).name; on = on.filter((g) => g.id !== b.dataset.drop); save(); err.textContent = ""; input.focus({ preventScroll: true }); if (on.length) tell(`${name} 뺌`); };
 out.onclick = (e) => { if (e.target.id === "share") copy(e.target, location.href); };
 addEventListener("hashchange", () => { on = read(); draw(); });
 onMe(draw);
