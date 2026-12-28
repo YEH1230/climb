@@ -1,4 +1,4 @@
-import { $, me, onMe, byId, minutes, startColor, splitOf, wallOf, lastSet, saveSet, addCalendar, feltBox, checked, check, visits, saveVisit, dropVisit, sinceOf, sinceText, setMe, iso, week as dates, goDay } from "./ui.js";
+import { $, me, onMe, tell, byId, minutes, startColor, splitOf, wallOf, lastSet, saveSet, addCalendar, feltBox, checked, check, visits, saveVisit, dropVisit, sinceOf, sinceText, setMe, iso, week as dates, goDay } from "./ui.js";
 import { colorNames, turnDay, wallOn } from "./core.js";
 import { grades } from "./data.js";
 import { DAY, ago, askRow, canAsk, chips, dayText, gymFacts, hold, stop, tape, tapes, trip, wallArt } from "./parts.js";
@@ -11,6 +11,7 @@ function draw() {
   if (color) $("#art").innerHTML = wallArt(color, colorNames(grades.brands[g.key]), wall?.n ?? null);
   for (const a of document.querySelectorAll("#order a")) a.toggleAttribute("aria-current", a.textContent === color);
   $("#week").innerHTML = dates.map((d, i) => { const w = wallOf(g, d); return `<li class="${w?.n === 0 ? "hot" : ""}"><small>${i ? DAY[d.getDay()] : "오늘"}</small>${hold(color, w?.n ?? 0)}</li>`; }).join("");
+  if (color) tell(`처음 풀 색 ${color}${news ? `, ${news}` : ""}`);
   $("#week").hidden = !wall; $("#this-week").hidden = !wall && checked(g) >= 0;
   if (checked(g) < 0 && !wall) $("#week-note").textContent = "이 기기에서는 AI가 말한 요일을 쓰지 않아요. 새 문제가 나온 날을 아래에 적으면 그 날짜로 계산해요.";
   if (wall) $("#week-note").textContent = wall.days ? `${wall.mine ? "내가 적은 날짜" : g.plan.answers ? "AI 답변" : "지점 안내"}대로라면 ${dayText(wall.days)}에 새 문제가 나와요. 홀드에 흰 초크가 많을수록 오래된 문제예요.` : "홀드에 흰 초크가 많을수록 오래된 문제예요.";

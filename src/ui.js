@@ -154,4 +154,12 @@ export function feltBox(host, key, done) {
     feltBox(host, key, done); host.querySelector(`[data-v="${s}"]`).focus(); done();
   };
 }
+// 화면이 바뀐 것을 낭독기에 짧게 알린다. 목록을 통째로 읽게 두지 않으려고 제목 한 줄만 말한다. 화면을 처음 그릴 때(첫 부름)와 같은 말은 알리지 않는다.
+let voice, told = null;
+export function tell(text) {
+  const t = String(text ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(), first = told === null;
+  if (!voice) { voice = document.createElement("p"); voice.setAttribute("role", "status"); voice.style.cssText = "position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"; document.body.append(voice); }
+  if (!first && t !== told) voice.textContent = t;
+  told = t;
+}
 export const byId = (id) => gyms.find((g) => g.id === id);

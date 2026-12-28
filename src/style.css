@@ -191,3 +191,6 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
   .top{margin-top:var(--s5)}.cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--s6);align-items:start}.cols.even{grid-template-columns:repeat(2,minmax(0,1fr))}.cols>.stack{margin-top:0}.cols>.side{position:sticky;top:var(--s4)}.cols.even>.side{position:static}
   .sheet{margin:auto;border-radius:var(--r2);padding:var(--s5)}.wall{--row:.9375rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* 초점이 휴대폰의 아래 메뉴 뒤로 숨지 않게 한다. 날짜 칸은 안쪽 칸에 초점이 가도 테두리를 보인다. */
+@media(max-width:899.98px){html{scroll-padding-bottom:calc(5.25rem + env(safe-area-inset-bottom))}}
+input:focus-within{outline:3px solid var(--focus);outline-offset:2px}

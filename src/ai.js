@@ -1,5 +1,5 @@
 import { readAnswer, spell, unsureShut } from "./answers.js";
-import { $, onMe, minutes, startColor, wallOf } from "./ui.js";
+import { $, onMe, tell, minutes, startColor, wallOf } from "./ui.js";
 import { gyms, closed, grades, wants } from "./data.js";
 import { gymRow, tape, dayText, cycle } from "./parts.js";
 const paste = $("#paste"), out = $("#found");
@@ -26,6 +26,7 @@ function check() {
   }
   const head = !items.length ? "아는 암장 이름을 찾지 못했어요" : sure ? `문 닫은 곳 ${sure}곳, 갈 수 있는 곳 ${open}곳` : vague ? "어느 지점인지 확인할 곳이 있어요" : "문 닫은 곳은 없어요";
   out.innerHTML = `${text ? "" : `<p class="note">예시 답변을 확인한 결과예요. 받은 답변을 붙여 넣어 보세요.</p>`}<h2>${head}</h2>${items.length ? `<ul class="list">${items.join("")}</ul>${r.facts.some((f) => f.gym) ? `<p class="note">GenRank.com이 8주 동안 모은 AI 답변과 견줬어요. 여러 답변이 같아도 확인된 사실은 아니니 암장 공지를 보세요.</p>` : ""}` : `<p>지금은 더클라임, 서울숲클라이밍, 피커스, 클라이밍파크, 손상원, 신촌담장의 서울 지점만 알아요.</p>`}`;
+  tell(head);
 }
 $("#chk").onsubmit = (e) => { e.preventDefault(); history.replaceState({ paste: paste.value }, ""); check(); out.scrollIntoView({ block: "nearest" }); };
 if (history.state?.paste) paste.value = history.state.paste; // 다른 화면에 다녀오거나 새로고침해도 이 탭에서는 그대로
