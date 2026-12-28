@@ -40,7 +40,7 @@ function draw() {
   top = ranked.sort((a, b) => turnOf(news.get(a)) - turnOf(news.get(b)) || late(a) - late(b)).slice(0, 3);
   out.innerHTML = `<h2>${demo() ? "예시: 두 명이 같이 가기 좋은 곳" : "같이 가기 좋은 곳"}</h2>${demo() ? `<p class="note">한 명이라도 넣으면 예시는 사라져요.</p>` : ""}<ul class="picks">${top.map((r, i) => `${gymRow(r.gym, { up: "../", many: true, wall: wallOf(r.gym, when), day: "그날", on: date.value, tags: [`가장 먼 사람 ${r.max}분`, ...(!wallOf(r.gym, when) && r.gym.every ? [`요일은 몰라요. 문제가 ${cycle(r.gym.every.v)} 바뀐대요`] : [])], more: people(r, i) })}`).join("")}</ul>
 ${demo() ? "" : `<button type="button" class="btn wide" id="share">이 모임 링크 복사하기</button><p class="note">받은 사람이 자기 정보를 넣으면 링크가 바뀌어요. 이름과 역은 링크 안에만 있어요.</p>`}
-${fold("시간은 어떻게 셌나요?", `<p>정거장 2분, 환승 5분으로 셈한 대략이에요.${unknown.length ? ` 색 자료가 부족한 ${unknown.map((u) => u.gym.name).join(", ")}은 뺐어요.` : ""}</p>`)}`;
+${fold("시간은 어떻게 셌나요?", `<p>정거장 2분, 환승 5분으로 셈한 대략이에요.${unknown.length ? `</p><p>색 자료가 부족한 ${unknown.map((u) => u.gym.name).join(", ")}은 뺐어요.` : ""}</p>`)}`;
   tell(`${demo() ? "예시: " : ""}같이 가기 좋은 곳 ${top.map((r) => r.gym.name).join(", ")}`);
 }
 const people = (r, i) => `<ul class="people">${team().map((m, j) => { const f = r.fits[j]; return `<li><b>${esc(m.name)}</b><span class="meta">${r.minutes[j] ? `${r.minutes[j]}분` : "바로 근처"}</span><span>${f.match || f.start ? `${tape(f.match ?? f.start)}부터` : "풀 색 부족"}</span></li>`; }).join("")}</ul>${r.short.length ? `<p class="note">${esc(r.short.join(", "))}님은 풀 색이 적어요.</p>` : ""}${demo() ? "" : `<div class="acts"><button type="button" class="btn sub" data-copy="${i}">단톡방 글 복사</button><button type="button" class="btn sub" data-cal="${i}">달력에 넣기</button></div>`}`;

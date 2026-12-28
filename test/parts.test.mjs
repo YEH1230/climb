@@ -43,7 +43,7 @@ test("첫 화면의 답은 근거의 수를 밝히고, 분모와 기간, 브랜�
   const { scene, swapText, countBy } = await import("../src/parts.js"), g = { id: "a", name: "가", plan: { answers: 1, heard: { n: 1, of: 64, brand: true }, days: [3], said: { href: "https://www.genrank.com/ko-kr/q/x" } }, days: [3] };
   countBy({ n: 223, weeks: 8 });
   const today = scene(g, { color: "파랑", colors: ["파랑"], wall: { n: 0 }, when: "오늘" }), past = scene(g, { color: "파랑", wall: { n: 3 }, when: "오늘" });
-  assert.match(past, /이 브랜드를 말한 AI 답변 64개 중 1개, 최근 8주/); assert.match(past, /<a href="https:\/\/www\.genrank\.com\/ko-kr\/q\/x"[^>]*>근거/); assert.match(past, /3일 전에 .*나왔을 거예요/); assert.match(past, /그림이에요/);
+  assert.match(past, /이 브랜드를 말한 AI 답변 64개\s중\s1개, 최근\s8주/); assert.match(past, /<a href="https:\/\/www\.genrank\.com\/ko-kr\/q\/x"[^>]*>근거/); assert.match(past, /3일 전에 .*나왔을 거예요/); assert.match(past, /그림이에요/);
   assert.match(today, /오늘 세팅하는 날이래요/); assert.match(scene({ id: "b", name: "나" }), /아직 몰라요/);
   assert.equal(swapText("더클라임", "파랑", "서울숲", { match: "남색", also: [] }), "더클라임 파랑은 서울숲에서 남색");
 });
