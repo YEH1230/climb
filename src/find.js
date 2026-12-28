@@ -55,5 +55,5 @@ out.onclick = (e) => {
   if (b.dataset.v === "near" && !me.station) { wantNear = true; return openMe("출발역을 넣으면 가까운 곳부터 보여 드려요. 색은 나중에 골라도 돼요."); }
   sort = b.dataset.v; store.set("find-sort", sort === "near" ? "near" : "new"); draw(); out.querySelector(".sorts [aria-pressed=true]").focus();
 };
-addEventListener("pageshow", () => { const was = word.value; read(); if (word.value !== was) draw(); }); // 사파리는 뒤로 돌아오면 스크립트가 넣은 말을 나중에 지운다
+addEventListener("pageshow", () => setTimeout(() => { const was = word.value; read(); if (word.value !== was) draw(); })); // 사파리는 뒤로 돌아오면 스크립트가 넣은 말을 나중에 지운다
 read(); onMe(() => { if (wantNear && me.station) store.set("find-sort", (sort = "near")); wantNear = false; draw(); });

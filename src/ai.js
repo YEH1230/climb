@@ -34,5 +34,5 @@ function check() {
 }
 $("#chk").onsubmit = (e) => { e.preventDefault(); history.replaceState({ paste: paste.value }, ""); check(); out.scrollIntoView({ block: "nearest" }); };
 if (history.state?.paste) paste.value = history.state.paste; // 다른 화면에 다녀오거나 새로고침해도 이 탭에서는 그대로
-addEventListener("pageshow", () => { const p = history.state?.paste; if (p && paste.value !== p) { paste.value = p; check(); } });
+addEventListener("pageshow", () => setTimeout(() => { const p = history.state?.paste; if (p && paste.value !== p) { paste.value = p; check(); } })); // 웹킷은 pageshow가 끝난 뒤에 칸을 비운다
 onMe(check);
