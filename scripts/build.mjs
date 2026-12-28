@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { readGenrank, tellErrors } from "./io.mjs";
 import { convert, dataAge, colorNames, colorSpot, foil, gradeKey, mid, setDays, cycleOf, dayNews, firstSaid, weigh } from "../src/core.js";
 import { esc, lateText, link, btn, tape, josa, DAY, dayText, chips, tapes, gymRow, cite, fold, hold, facts as factList, gymFacts, convTable, scene, swapCard, meBar, mapUrl, heard, cycle, wallArt, weekBoard, dayBy, sorts, rungs, countBy, ofAll, dateText } from "../src/parts.js";
-import { shutNews, leadNews } from "../src/answers.js";
+import { shutNews, leadNews, leadHours, counter } from "../src/answers.js";
 tellErrors();
 const root = fileURLToPath(new URL("..", import.meta.url));
 const J = (f) => JSON.parse(fs.readFileSync(path.join(root, "data", f)));
@@ -63,14 +63,16 @@ const why = Object.fromEntries(G.gyms.map((g) => {
   }))];
 }));
 const passOf = (g) => { const v = [...new Set(facts.filter((f) => f.kind === "pass" && f.gym === g.id).map((f) => f.v))].sort((a, b) => a - b); return v.length ? v.map(won).join(", ") : ""; };
+const count = gen && counter(gen.answers, G.gyms), heardOf = (g, kind, v) => count?.said(g, kind, v) ?? {}; // 화면에 적는 수와 그 분모
+for (const g of G.gyms) for (const [k, w] of Object.entries(why[g.id])) Object.assign(w, heardOf(g, k));
 const age = dataAge(gen?.week);
 
 // 모든 화면이 같이 쓰는 암장 자료. dist/data.js 하나로 나간다.
 const gyms = G.gyms.map((g) => {
   const p = planOf(g), feel = facts.filter((f) => f.kind === "feel" && f.gym === g.id && !f.group), pass = facts.filter((f) => f.kind === "pass" && f.gym === g.id);
   const c = cycleOf(facts, g), seen = gen?.answers.filter((a) => a.brands.some((x) => x.gyms.includes(g.id) || (only[x.id] === g.id))).length ?? 0;
-  return { id: g.id, name: g.name, brand: g.brand, key: gradeKey(g), station: g.station, addr: g.addr, aka: g.aka, days: p?.days ?? null, plan: p, ...(!p && { notice: noticeOf(g)[1] }), why: why[g.id], pass: passOf(g), seen, every: c && { v: c.v, whole: c.whole, n: c.n, ...asCite(c.said) },
-    feel: feel.length ? { v: feel[0].v, ...weigh(feel), ...asCite(feel[0]) } : null, paid: pass.length ? { ...weigh(pass), v: [...new Set(pass.map((f) => f.v))], ...asCite(pass[0]) } : null };
+  return { id: g.id, name: g.name, brand: g.brand, key: gradeKey(g), station: g.station, addr: g.addr, aka: g.aka, days: p?.days ?? null, plan: p && { ...p, ...(p.answers && { heard: heardOf(g, "day", p.days) }) }, ...(!p && { notice: noticeOf(g)[1] }), why: why[g.id], pass: passOf(g), seen, every: c && { v: c.v, whole: c.whole, n: c.n, ...asCite(c.said), ...heardOf(g, "every", c.v) },
+    feel: feel.length ? { v: feel[0].v, ...weigh(feel), ...asCite(feel[0]), ...heardOf(g, "feel", feel[0].v) } : null, paid: pass.length ? { ...weigh(pass), v: [...new Set(pass.map((f) => f.v))], ...asCite(pass[0]), ...heardOf(g, "pass") } : null };
 });
 const plan = gyms.filter((g) => g.days), known = (l) => l.map((g) => g.name).join(", ");
 const said = ofAll;
@@ -107,12 +109,12 @@ ${script ? `<script type="module" src="${up}${script}"></script>` : ""}</body></
 const cols = (side, main, even = "") => `<div class="cols ${even}"><div class="side">${side}</div><div class="stack">${main}</div></div>`;
 const start = (g) => { const l = grades.brands[g.key].colors; if (!l.length) return null; if (g.key === "theclimb") return "파랑"; const r = convert(grades, "theclimb", "파랑", g.key); return r.match ?? r.start; };
 const wants = (g) => WANTS.filter((w) => g.why[w.key]);
-const reasonList = (g, keys) => keys.map((k) => [g.why[k], `${WANTS.find((w) => w.key === k).label}, ${heard(g.why[k])}`]);
+const reasonList = (g, keys) => keys.map((k) => [g.why[k], `${WANTS.find((w) => w.key === k).label}<br><small>${heard(g.why[k])}</small>`]);
 // 같은 문장이 여러 이유로 뽑혔으면 한 번만 보여 준다
 const citeList = (list) => [...Map.groupBy(list, ([f]) => f.quote + f.week + f.ai)].map(([, l]) => cite(l[0][0], l.map((x) => x[1]).join("<br>")));
 const cites = (list) => citeList(list).join("");
 const reasons = (g, keys) => cites(reasonList(g, keys));
-const dayReason = (g) => [g.plan.said, `새 문제 매주 ${dayText(g.days)}${g.plan.answers ? `, ${said(g.plan.answers)}` : ""}${g.plan.whole ? "(브랜드 전체 이야기)" : ""}`];
+const dayReason = (g) => [g.plan.said, `새 문제 매주 ${dayText(g.days)}${g.plan.answers ? `<br><small>${heard(g.plan.heard)}</small>` : ""}`];
 const dayCite = (g) => cites([dayReason(g)]);
 const links = (list) => `<ul class="links">${list.map(([href, text]) => `<li><a href="${href}">${text}</a></li>`).join("")}</ul>`;
 
@@ -160,7 +162,8 @@ for (const w of WANTS.filter((x) => x.slug)) {
 // 리드벽: 우리 암장 25곳은 볼더링장이라, 리드벽을 물은 질문의 답변에서 자주 나온 시설을 따로 모은다. 이용 안내는 운영하는 쪽의 글에서 옮겼다.
 const ropeAsk = gen?.questions.find((q) => /리드/.test(q.text)), ropeAll = gen?.answers.filter((a) => a.q === ropeAsk?.slug).length ?? 0;
 const ropes = L.places.map((p) => { const l = gen?.lead?.filter((x) => x.id === p.id) ?? []; return { p, l, h: weigh(l) }; }).sort((a, b) => !!a.p.far - !!b.p.far || b.h.n - a.h.n);
-const differ = ({ p, l }) => { const hours = l.filter((x) => p.wrongHours && x.h === p.wrongHours); return hours.length ? [`${said(hours.length)}는 ${p.wrongHours.replace("금", "금 ")}라고 했지만 ${p.srcName}와 달라요. 위에 적은 시간이 안내에 나온 시간이에요.`] : []; };
+const offHours = gen?.lead ? leadHours(gen.lead, L.places) : [];
+const differ = ({ p }) => { const h = offHours.find((x) => x.id === p.id); return h?.n ? [`시간을 말한 AI 답변 ${h.of}개 중 ${h.n}개가 ${p.wrongHours.replace("금", "금 ")}라고 했어요. 위의 시간이 ${p.srcName}에 나온 시간이에요. 최근 ${weeks}주 답변에서 셌어요.`] : []; };
 // AI의 말과 시설 안내를 맞댄 줄. 수는 leadNews에서 읽고, 시설마다 따로 적는다. 틀린 말을 한 AI가 몇 종류인지도 같이 밝힌다.
 const ELSE = { 15: "15m는 실외벽 높이예요.", 마두: "마두역은 3호선 역이에요. 그 말대로 가면 인천이 아니라 고양시로 가요." };
 const leadRow = (r) => {
@@ -188,6 +191,7 @@ page("ai/index.html", { title: "AI가 추천한 암장, 가도 될까? | 새벽"
     `<section id="found" class="wait" aria-live="polite"></section><section id="closed"><h2>${shut?.wrong ? shutLine : "문 닫았다는 지점"}</h2><p class="note">${gen ? `최근 ${weeks}주 답변에서 셌어요. ` : ""}닫은 날은 AI가 옮긴 ${link(G.closedSource, "더클라임 안내")}에서 봤고, 직접 확인한 것은 아니에요.</p><ul class="list closed">${G.closed.map((c) => { const s = shut?.spots.find((x) => x.id === c.id); return `<li><b>${c.name}</b><span>${dateText(c.date)}에 닫았대요${sure && s?.n ? `<br><small>그 뒤로 답변 ${s.n}개가 있다고 했어요</small>` : ""}</span></li>`; }).join("")}</ul>${sure ? `<div class="folds">${fold("어떻게 셌나요?", `<p>다른 글이나 순위를 옮긴 답변 ${shut.via}개는 뺐어요. 닫았다고 알려 준 답변은 ${shut.told}개였어요.${shut.vague ? ` 어느 지점인지 분명하지 않은 ${shut.vague}개도 뺐어요.` : ""}</p>${[...Map.groupBy(shut.spots.filter((s) => s.last), (s) => s.last.quote)].map(([, l]) => cite(asCite(l[0].last), `가장 최근 답변: ${l.map((s) => G.closed.find((c) => c.id === s.id).name).join(", ")}`)).join("")}`)}</div>` : ""}</section>`), script: "ai.js" });
 
 // 색 비교
+const sign = `<p class="sign">${hold("파랑")}<span><b>시작 홀드 옆에 붙은 표시</b>가 난이도예요.<br>홀드의 색과는 상관없어요.</span></p>`; // "표시"가 벽의 무엇인지 그림으로 가리킨다
 const Y = rungs(graded.map(([, b]) => b));
 const climber = `<svg class="climber" viewBox="0 0 40 60" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22 8 13 9 3M22 22l10-6 1-11M20 22v16M20 38l-10 4 1 13M20 38l9 5-2 14"/></g><circle cx="21" cy="13" r="6" fill="currentColor"/><path d="M14 33h12v6H14z" fill="var(--c,#fff)"/></svg>`;
 const wall = `<div class="wall card" style="--rows:${Y.at(-1)}"><div class="axis" aria-hidden="true"><i>어려움</i><i>쉬움</i></div>${graded.map(([k, b]) =>
@@ -199,7 +203,7 @@ const noData = Object.values(grades.brands).filter((b) => !b.colors.length).map(
 page("color/index.html", {
   title: "더클라임 파랑은 피커스에서 무슨 색? 암장 색 비교표 | 새벽", desc: "서울 클라이밍장의 난이도 색을 같은 높이에 맞춰 보여 드려요. 평소 푸는 색을 누르면 다른 암장에서 처음 풀 색이 나와요.",
   h1: "처음 가는 암장, 무슨 색부터 풀까요?", lead: "같은 높이의 색이 비슷한 난이도예요. 칸을 누르면 내 색이 바뀌어요.", tabs: "color",
-  body: cols(`${wall}<p class="note" id="split"></p>`, `<section id="result"><h2>더클라임 ${tape("파랑")}을 푼다면</h2>${convTable(convRows("theclimb", "파랑"))}</section><section><h2>친구에게 알려 줄 색</h2><div class="card" id="swap">${swapOf("theclimb", "파랑")}</div></section><div class="folds">${fold("이 표는 어떻게 만들었나요?", `<p>${link(grades.source.url, "클라이머들이 채운 비교표")}(${dateText(grades.source.checked)} 확인)로 맞춘 대략이에요. 암장이 정한 환산이 아니에요.</p>${gen ? `<p>최근 ${weeks}주 AI 답변 ${gen.answers.length}개 가운데 색 이름을 말한 것은 ${gen.answers.filter((a) => a.color).length}개뿐이라 AI의 말로는 맞출 수 없었어요.</p>` : ""}<p>손상원과 신촌담장은 색 순서 자료가 아직 부족해요.</p>${noData}`)}</div>`, "even"), script: "color.js", foot: "gyms" });
+  body: cols(`${sign}${wall}<p class="note" id="split"></p>`, `<section id="result"><h2>더클라임 ${tape("파랑")}을 푼다면</h2>${convTable(convRows("theclimb", "파랑"))}</section><section><h2>친구에게 알려 줄 색</h2><div class="card" id="swap">${swapOf("theclimb", "파랑")}</div></section><div class="folds">${fold("이 표는 어떻게 만들었나요?", `<p>${link(grades.source.url, "클라이머들이 채운 비교표")}(${dateText(grades.source.checked)} 확인)로 맞춘 대략이에요. 암장이 정한 환산이 아니에요.</p>${gen ? `<p>최근 ${weeks}주 AI 답변 ${gen.answers.length}개 가운데 색 이름을 말한 것은 ${gen.answers.filter((a) => a.color).length}개뿐이라 AI의 말로는 맞출 수 없었어요.</p>` : ""}<p>손상원과 신촌담장은 색 순서 자료가 아직 부족해요.</p>${noData}`)}</div>`, "even"), script: "color.js", foot: "gyms" });
 for (const [k, b] of graded) for (const c of colorNames(b)) {
   const col = colorSpot(b, c), listed = b.colors.includes(col);
   page(`color/${k}-${c}/index.html`, { title: `${b.name} ${c}${josa(c, "은", "는")} 다른 암장에서 무슨 색?`, desc: `${b.name} ${c} 문제를 푸는 사람이 서울숲, 피커스, 클라이밍파크 등에서 처음 풀어 볼 색이에요.`,
@@ -231,13 +235,13 @@ for (const g of gyms) {
   const b = grades.brands[g.key], src = G.gyms.find((x) => x.id === g.id), p = g.plan, notice = p?.origin ?? noticeOf(src)[1];
   const mine = gen?.answers.filter((a) => a.brands.some((x) => x.gyms.includes(g.id) || only[x.id] === g.id)) ?? [], read = gen?.cites?.[g.id] ?? [], told = wants(g);
   const byWeek = gen ? [...new Set(gen.answers.map((a) => a.week))].sort().map((w) => [w, mine.filter((a) => a.week === w).length]) : [], top = Math.max(1, ...byWeek.map((x) => x[1]));
-  const evidence = citeList([p && dayReason(g), !p && g.every && [g.every, `문제가 ${cycle(g.every.v)} 바뀜, ${said(g.every.n)}${g.every.whole ? "(브랜드 전체 이야기)" : ""}`], g.feel && [g.feel, `${g.feel.v < 0 ? "쉬운" : "어려운"} 난이도, ${heard(g.feel)}`], g.paid && [g.paid, `일일권, ${heard(g.paid)}`], ...reasonList(g, told.map((w) => w.key))].filter(Boolean));
+  const evidence = citeList([p && dayReason(g), !p && g.every && [g.every, `문제가 ${cycle(g.every.v)} 바뀜<br><small>${heard(g.every)}</small>`], g.feel && [g.feel, `${g.feel.v < 0 ? "쉬운" : "어려운"} 난이도<br><small>${heard(g.feel)}</small>`], g.paid && [g.paid, `일일권<br><small>${heard(g.paid)}</small>`], ...reasonList(g, told.map((w) => w.key))].filter(Boolean));
   page(`gym/${g.id}/index.html`, { title: `${g.name} 난이도 색과 새 문제 나오는 날 | 새벽`, desc: `${g.name}의 난이도 색 순서, ${g.station}역에서 가는 길, 새 문제 나오는 날.`,
     back: ["find/", "암장 찾기"], h1: g.name, lead: `${g.station}역 근처${g.addr ? `, ${g.addr}` : ". 자세한 주소는 지도에서 확인하세요"}. ${link(srcUrl(src), "지점 안내")}`,
     body: cols(`<section class="scene" id="sum" data-id="${g.id}"><div class="facts-on" id="facts">${gymFacts(g, { color: start(g), news: p && `매주 ${dayText(p.days)}` })}</div><div class="mat"><div class="acts">${btn(mapUrl(g.name), "길 찾기", "btn")}${btn(notice, "공지 보기")}<button type="button" class="btn sub" id="cal">달력에 넣기</button>${btn(`{up}vs/#${g.id}`, "암장 비교하기")}${b.colors.length ? btn(`{up}photo/#${g.id}`, "한 문제만 켜기", "btn sub") : ""}</div></div></section>
 <section class="face" id="this-week"><div class="field"><b>이번 주 벽</b><ul class="week" id="week">${Array(7).fill().map(() => `<li><small>&nbsp;</small>${hold(start(g))}</li>`).join("")}</ul></div><p class="note" id="week-note">흰 가루(초크)가 많을수록 오래된 문제예요.</p></section>`,
-    `<section><h2>쉬운 색부터 어려운 색까지</h2><div class="card">${b.colors.length ? `<div class="tapes" id="order">${colorNames(b).reverse().map((c) => `<a href="{up}color/${g.key}-${encodeURIComponent(c)}/">${tape(c)}</a>`).join("")}</div><p class="note">테두리가 있는 색이 내가 처음 풀 색이에요. 누르면 다른 암장의 색이 나와요.${b.caveat ? `<br>${b.caveat}` : ""}</p>` : `<p>색 순서 자료가 아직 부족해요. ${link(b.hintUrl, b.hint)}</p>`}</div></section>
-<section><h2>AI가 이 암장을 두고 한 말</h2>${evidence.length ? `<div class="card">${p?.older ? `<p>${p.older} 말이 바뀌었으니 공지를 확인하세요.</p>` : ""}${evidence.slice(0, SHOW).join("")}</div>` : `<p>최근 ${weeks}주 답변에서 이 지점을 설명한 말은 없었어요.</p>`}${gen ? `<div class="folds">${evidence.length > SHOW ? fold(`AI가 한 말 ${evidence.length - SHOW}개 더 보기`, evidence.slice(SHOW).join("")) : ""}${fold(`${said(mine.length)}에 이름이 나왔어요`, `<ul class="bars">${byWeek.map(([w, n]) => `<li><b>${n}</b><i style="--v:${n / top}"></i><small>${Number(w.slice(5, 7))}월<wbr> ${Number(w.slice(8))}일</small></li>`).join("")}</ul><p class="note">${link(`${GR}/c/${gen.category}`, "GenRank.com")}이 매주 물은 답변 ${gen.answers.length}개 가운데 이 지점 이름이 나온 수예요. 암장의 순위나 품질이 아니에요.</p>`)}${read.length ? fold(`AI가 근거로 든 글 ${read.length}개`, `<p class="note">제목에 이 지점 이름이 있는 글이에요. 오래된 글일 수 있으니 날짜를 확인하세요.</p>${read.map((c) => `<p>${link(c.url, esc(c.title))}<br><small>${esc(c.ai)}, ${week(c.week)}, ${link(`${GR}/q/${c.q}`, `질문 “${esc(qText(c.q))}”`)}</small></p>`).join("")}`) : ""}</div>` : ""}</section>
+    `<section><h2>쉬운 색부터 어려운 색까지</h2><div class="card">${b.colors.length ? `${sign}<div class="tapes" id="order">${colorNames(b).reverse().map((c) => `<a href="{up}color/${g.key}-${encodeURIComponent(c)}/">${tape(c)}</a>`).join("")}</div><p class="note">테두리가 있는 색이 내가 처음 풀 색이에요. 누르면 다른 암장의 색이 나와요.${b.caveat ? `<br>${b.caveat}` : ""}</p>` : `<p>색 순서 자료가 아직 부족해요. ${link(b.hintUrl, b.hint)}</p>`}</div></section>
+<section><h2>AI가 이 암장을 두고 한 말</h2>${evidence.length ? `<div class="card">${p?.older ? `<p>${p.older} 말이 바뀌었으니 공지를 확인하세요.</p>` : ""}${evidence.slice(0, SHOW).join("")}</div>` : `<p>최근 ${weeks}주 답변에서 이 지점을 설명한 말은 없었어요.</p>`}${gen ? `<div class="folds">${evidence.length > SHOW ? fold(`AI가 한 말 ${evidence.length - SHOW}개 더 보기`, evidence.slice(SHOW).join("")) : ""}${fold(`최근 ${weeks}주 AI 답변 ${gen.answers.length}개 중 ${mine.length}개에 이름이 나왔어요`, `<ul class="bars">${byWeek.map(([w, n]) => `<li><b>${n}</b><i style="--v:${n / top}"></i><small>${Number(w.slice(5, 7))}월<wbr> ${Number(w.slice(8))}일</small></li>`).join("")}</ul><p class="note">${link(`${GR}/c/${gen.category}`, "GenRank.com")}이 매주 물은 답변 ${gen.answers.length}개 가운데 이 지점 이름이 나온 수예요. 암장의 순위나 품질이 아니에요.</p>`)}${read.length ? fold(`AI가 근거로 든 글 ${read.length}개`, `<p class="note">제목에 이 지점 이름이 있는 글이에요. 오래된 글일 수 있으니 날짜를 확인하세요.</p>${read.map((c) => `<p>${link(c.url, esc(c.title))}<br><small>${esc(c.ai)}, ${week(c.week)}, ${link(`${GR}/q/${c.q}`, `질문 “${esc(qText(c.q))}”`)}</small></p>`).join("")}`) : ""}</div>` : ""}</section>
 <section><h2>다녀왔다면 알려 주세요</h2><div id="ask"></div><div class="card parts"><div id="visit" class="group"></div><div class="group"><label class="field"><b>새 문제가 나온 날</b><input type="date" id="set"></label><p class="note">${p ? "벽에 붙은 날짜를 적으면 이 날짜로 계산해요." : "벽에 붙은 날짜를 적으면 세팅판에도 나와요."}</p></div>${b.colors.length ? `<div id="felt" class="group"></div>` : ""}</div></section>`, "even"), script: "gym.js" });
 }
 

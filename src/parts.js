@@ -6,7 +6,8 @@ export const dateText = (s) => { const [y, m, d] = s.split("-").map(Number); ret
 // 근거의 수에는 늘 분모와 기간을 붙인다. total: { n: 모은 답변 수, weeks: 몇 주치인지 }. 빌드와 브라우저가 처음에 한 번 넣는다.
 let total = null;
 export const countBy = (t) => { total = t; };
-export const ofAll = (n) => (total ? `최근 ${total.weeks}주 AI 답변 ${total.n}개 중 ${n}개` : `AI 답변 ${n}개`);
+// h: 수(분모는 모은 답변 전체) 또는 { n, of, brand } (분모는 그 지점, brand면 그 브랜드를 말한 답변). 나머지가 아니라고 말한 것은 아니므로 비율로 바꾸지 않는다.
+export const ofAll = (h) => { const { n, of = total?.n, brand } = typeof h === "number" ? { n: h } : h; return `${h.of ? `이 ${brand ? "브랜드를" : "지점을"} 말한 ` : ""}AI 답변 ${of ? `${of}개 중 ` : ""}${n}개${total ? `, 최근 ${total.weeks}주` : ""}`; };
 export const josa = (w, a, b) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? a : b);
 export const mapUrl = (name) => `https://map.naver.com/p/search/${encodeURIComponent(name)}`;
 const out = (href) => (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : "");
@@ -19,7 +20,7 @@ export const tape = (c) => `<span class="tape" data-c="${c}">${c}</span>`;
 export const hold = (color, n = 0) => `<i class="hold${n == null ? " unk" : ""}"${color ? ` data-c="${color}"` : ""} style="--age:${Math.min(n ?? 0, 6)}" aria-hidden="true"></i>`;
 
 // 새 문제가 나오는 날을 누가 말했는지. 줄마다, 그리고 첫 화면의 답 바로 옆에 붙인다.
-export const basis = (g, mine) => (mine ? "내가 적은 날짜" : g.plan ? `${g.plan.answers ? ofAll(g.plan.answers) : "지점 안내에서 확인"}${g.plan.whole ? ", 브랜드 전체 이야기" : ""}` : g.every ? `${ofAll(g.every.n)}${g.every.whole ? ", 브랜드 전체 이야기" : ""}` : "");
+export const basis = (g, mine) => (mine ? "내가 적은 날짜" : g.plan ? g.plan.answers ? ofAll(g.plan.heard ?? g.plan.answers) : "지점 안내에서 확인" : g.every ? ofAll(g.every) : "");
 
 // 첫 화면의 벽 한 장면. 요일로 셈한 날수만큼 홀드에 흰 초크를 묻힌 그림이고, 실제 벽이 아니다.
 export const SHAPES = ["M-15-6C-12-16 8-17 14-8S13 13 2 14-18 5-15-6Z", "M-17 2C-17-9-5-10 3-11S18-4 16 5 4 11-4 11-17 11-17 2Z", "M-9-13C0-18 9-12 12-3S9 15-1 14-13 5-13-3-13-10-9-13Z", "M-18 6C-14-7-5-13 5-11S20 2 16 8-20 15-18 6Z"];
@@ -73,7 +74,7 @@ export function gymRow(g, { up = "./", color, wall, min, many, day = "오늘", o
 // AI가 한 말. 인용, AI 이름, 측정 주, 질문 링크가 늘 같은 순서로 붙는다.
 export const cite = (f, head = "") => `<figure class="cite">${head ? `<b>${head}</b>` : ""}<blockquote>“${esc(f.quote)}”</blockquote><figcaption>${esc(f.ai)}${f.week ? `, ${f.week}` : ""}<br>${link(f.href, f.q ? `질문 “${esc(f.q)}”` : "안내 보기")}</figcaption></figure>`;
 // 한 번 나온 말인지, 여러 AI가 되풀이한 말인지. h: weigh 결과
-export const heard = (h) => `${ofAll(h.n)}${h.weeks > 1 ? `, AI ${h.ais}종류` : ""}`;
+export const heard = (h) => `${ofAll(h)}${h.ais > 1 ? `, AI ${h.ais}종류` : ""}`;
 export const cycle = (v) => (v === 1 ? "매주" : `${v}주마다`);
 export const fold = (title, body, open = false) => `<details class="fold"${open ? " open" : ""}><summary>${title}</summary><div>${body}</div></details>`;
 export const facts = (rows) => `<dl class="facts">${rows.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
@@ -101,11 +102,11 @@ export const meBar = ({ name, color, station, first }) => `<button type="button"
 // 암장 화면의 정보표. 빌드가 그린 것과 브라우저가 고쳐 그린 것의 줄 수가 같아야 화면이 흔들리지 않는다.
 export const gymFacts = (g, { color, news, by, way, last, split, src }) => facts([
   ["처음 풀 색", color ? `${tape(color)} 표시부터${split ? `<br><small>${splitText(split, src)}</small>` : ""}` : "색 자료가 부족해요"],
-  ["새 문제", news ? `<b>${news}</b><br><small>${by ?? `${g.plan.answers ? `${ofAll(g.plan.answers)}가 ${g.plan.whole ? "브랜드 전체를 두고 " : ""}매주 ${dayText(g.plan.days)}이라고 했어요.` : `지점 안내에 매주 ${dayText(g.plan.days)}이라고 나와요.`}`}</small>` : g.every ? `요일은 몰라요<br><small>${ofAll(g.every.n)}가 ${cycle(g.every.v)} 바뀐다고 했어요. <a href="#set">새 문제가 나온 날 적기</a></small>` : `나오는 요일을 아직 몰라요<br><small>공지를 보거나, 다녀왔다면 <a href="#set">나온 날을 적어 주세요</a></small>`],
+  ["새 문제", news ? `<b>${news}</b><br><small>${by ?? `${g.plan.answers ? `AI가 말한 요일이에요. ${ofAll(g.plan.heard ?? g.plan.answers)}` : `지점 안내에 매주 ${dayText(g.plan.days)}이라고 나와요.`}`}</small>` : g.every ? `요일은 몰라요<br><small>${cycle(g.every.v)} 바뀐대요. ${ofAll(g.every)}<br><a href="#set">새 문제가 나온 날 적기</a></small>` : `나오는 요일을 아직 몰라요<br><small>공지를 보거나, 다녀왔다면 <a href="#set">나온 날을 적어 주세요</a></small>`],
   ["지난번", last ?? ""],
-  ["난이도", g.feel ? `${g.feel.v < 0 ? "쉬운 편" : "어려운 편"}<br><small>AI의 말이에요. ${ofAll(g.feel.n)}</small>` : ""],
+  ["난이도", g.feel ? `${g.feel.v < 0 ? "쉬운 편" : "어려운 편"}<br><small>AI의 말이에요. ${ofAll(g.feel)}</small>` : ""],
   ["가는 시간", way ?? ""],
-  ["일일권", g.pass ? `${g.pass}<br><small>AI의 말이에요. ${ofAll(g.paid.n)}</small>` : ""],
+  ["일일권", g.pass ? `${g.pass}<br><small>AI의 말이에요. ${ofAll(g.paid)}</small>` : ""],
 ].filter(([, v]) => v));
 
 // 색 비교표의 높이. 같은 높이가 비슷한 난이도라는 약속은 지키면서, 한 칸짜리 색도 손가락으로 누를 수 있게(44) 줄마다 높이를 늘린다. rungs(brands)[줄] = 위에서부터의 거리

@@ -1,7 +1,7 @@
 import { recommend, encodeCrew, decodeCrew, newsAge } from "./core.js";
 import { $, tell, me, hasColor, graph, picker, station, stationList, wallOf, iso, addCalendar, copy } from "./ui.js";
 import { gyms, grades } from "./data.js";
-import { cycle, esc, gymRow, stop, tape } from "./parts.js";
+import { cycle, esc, fold, gymRow, stop, tape } from "./parts.js";
 const form = $("#add"), date = $("#date"), out = $("#out"), err = form.querySelector(".err"), more = $("#more");
 const sat = new Date(); sat.setDate(sat.getDate() + ((6 - sat.getDay() + 7) % 7)); date.value = iso(sat);
 let members = [], open = false, pick = {}, top = [];
@@ -33,12 +33,12 @@ function draw() {
   // 새 문제 나오는 날을 아는 곳은 최근일수록 앞으로 당긴다(하루에 2분꼴).
   const fresh = (g) => { const w = wallOf(g, when); return w ? Math.max(0, 7 - newsAge(w)) * 2 : g.every ? 4 / g.every.v : 0; }; // 요일을 모르면 주기만큼만
   top = ranked.sort((a, b) => a.score - fresh(a.gym) - (b.score - fresh(b.gym))).slice(0, 3);
-  out.innerHTML = `<h2>${demo() ? "예시: 두 명이 같이 가기 좋은 곳" : "같이 가기 좋은 곳"}</h2>${demo() ? `<p class="note">한 명이라도 넣으면 예시는 사라져요.</p>` : ""}<ul class="picks">${top.map((r, i) => `${gymRow(r.gym, { up: "../", many: true, wall: wallOf(r.gym, when), day: "그날", on: date.value, tags: [`가장 먼 사람 ${r.max}분`, ...(!wallOf(r.gym, when) && r.gym.every ? [`요일 모름, AI 답변 ${r.gym.every.n}개가 ${cycle(r.gym.every.v)} 바뀐대요`] : [])], more: people(r, i) })}`).join("")}</ul>
-${demo() ? "" : `<button type="button" class="btn wide" id="share">이 모임 링크 복사하기</button><p class="note">받은 사람이 자기 정보를 넣으면 링크가 바뀌어요. 바뀐 링크를 다시 보내 주세요. 이름과 역은 링크 안에만 있고 서버로 가지 않아요.</p>`}
-<p class="note">시간은 정거장 2분, 환승 5분으로 셈한 대략이에요. ${unknown.length ? `색 자료가 부족한 ${unknown.map((u) => u.gym.name).join(", ")}은 뺐어요.` : ""}</p>`;
+  out.innerHTML = `<h2>${demo() ? "예시: 두 명이 같이 가기 좋은 곳" : "같이 가기 좋은 곳"}</h2>${demo() ? `<p class="note">한 명이라도 넣으면 예시는 사라져요.</p>` : ""}<ul class="picks">${top.map((r, i) => `${gymRow(r.gym, { up: "../", many: true, wall: wallOf(r.gym, when), day: "그날", on: date.value, tags: [`가장 먼 사람 ${r.max}분`, ...(!wallOf(r.gym, when) && r.gym.every ? [`요일은 몰라요. 문제가 ${cycle(r.gym.every.v)} 바뀐대요`] : [])], more: people(r, i) })}`).join("")}</ul>
+${demo() ? "" : `<button type="button" class="btn wide" id="share">이 모임 링크 복사하기</button><p class="note">받은 사람이 자기 정보를 넣으면 링크가 바뀌어요. 이름과 역은 링크 안에만 있어요.</p>`}
+${fold("시간은 어떻게 셌나요?", `<p>정거장 2분, 환승 5분으로 셈한 대략이에요.${unknown.length ? ` 색 자료가 부족한 ${unknown.map((u) => u.gym.name).join(", ")}은 뺐어요.` : ""}</p>`)}`;
   tell(`${demo() ? "예시: " : ""}같이 가기 좋은 곳 ${top.map((r) => r.gym.name).join(", ")}`);
 }
-const people = (r, i) => `<ul class="people">${team().map((m, j) => { const f = r.fits[j]; return `<li><b>${esc(m.name)}</b><span class="meta">${r.minutes[j] ? `${r.minutes[j]}분` : "바로 근처"}</span><span>${f.match || f.start ? `${tape(f.match ?? f.start)}부터` : "풀 색 부족"}</span></li>`; }).join("")}</ul>${r.short.length ? `<p class="note">${esc(r.short.join(", "))}님은 몸풀기나 도전할 색이 적어요.</p>` : ""}${demo() ? "" : `<div class="acts"><button type="button" class="btn sub" data-copy="${i}">단톡방 글 복사</button><button type="button" class="btn sub" data-cal="${i}">달력에 넣기</button></div>`}`;
+const people = (r, i) => `<ul class="people">${team().map((m, j) => { const f = r.fits[j]; return `<li><b>${esc(m.name)}</b><span class="meta">${r.minutes[j] ? `${r.minutes[j]}분` : "바로 근처"}</span><span>${f.match || f.start ? `${tape(f.match ?? f.start)}부터` : "풀 색 부족"}</span></li>`; }).join("")}</ul>${r.short.length ? `<p class="note">${esc(r.short.join(", "))}님은 풀 색이 적어요.</p>` : ""}${demo() ? "" : `<div class="acts"><button type="button" class="btn sub" data-copy="${i}">단톡방 글 복사</button><button type="button" class="btn sub" data-cal="${i}">달력에 넣기</button></div>`}`;
 
 form.onsubmit = (e) => {
   e.preventDefault();
@@ -46,7 +46,7 @@ form.onsubmit = (e) => {
   err.textContent = !m.name ? "이름을 넣어 주세요." : !m.station ? "출발역을 넣어 주세요." : !graph.stations.has(m.station) ? "수도권 노선도에 없는 역이에요. 목록에서 골라 주세요." : !m.color ? "평소 푸는 색을 골라 주세요." : members.length >= 12 ? "한 번에 12명까지 넣을 수 있어요." : "";
   if (err.textContent) return;
   members.push(m); open = members.length === 1; save(); blank();
-  if (open) form.who.focus(); else out.scrollIntoView({ block: "start", behavior: "smooth" });
+  if (open) form.who.focus(); else out.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 };
 more.onclick = () => { open = true; blank(); draw(); form.who.focus(); };
 $("#members").onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b) return; const [gone] = members.splice(Number(b.dataset.i), 1); open = members.length === 1; save(); blank(); tell(`${gone.name}님 뺌`); (open ? form.who : more).focus({ preventScroll: true }); };
