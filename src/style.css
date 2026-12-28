@@ -173,6 +173,7 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
 .no-day{grid-column:1/-1;display:flex;align-items:center;gap:var(--s4);font-size:var(--t1)}.no-day .cell{display:flex;align-items:center;justify-content:start;gap:var(--s3);width:auto;padding-inline:var(--s3)}.no-day a{display:flex;align-items:center;min-height:44px}
 .instead{display:grid;justify-items:start;justify-content:start;gap:0;margin-top:var(--s2);text-align:left;font-weight:400}.instead small{font-size:var(--t1);color:var(--soft)}
 .fact{display:flex;align-items:center;gap:var(--s4);margin-top:var(--s6);padding-block:var(--s4);border-block:2px solid var(--ink);text-decoration:none}.fact b{font-size:var(--t5);line-height:1;white-space:nowrap}.fact small{font-size:var(--t3)}.more{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s6);margin-top:var(--s6)}.more>section{display:grid;gap:var(--s3);align-content:start;grid-template-columns:minmax(0,1fr)}
+.more>.fact{margin:0}.at-wall>div{display:grid;gap:var(--s3);padding-bottom:var(--s4);background:var(--card);border-radius:var(--r1);overflow:hidden}.at-wall svg{width:100%;height:8rem}.at-wall .grip:not(.mine){opacity:.4}.at-wall :is(p,.btn){margin-inline:var(--s4)}
 @container(min-width:35.5em) and (max-width:53.24em){.scene>svg{height:20rem}}
 @container(max-width:53.24em){.week-grid:not(.all) .board-row:nth-child(n+8){display:none}}
 
@@ -221,10 +222,10 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
   .answer .scene{grid-template-columns:minmax(0,1fr);border-radius:var(--r2)}.answer .scene>svg{height:10rem}.no-day{grid-column:2/-1}.answer .say{padding:var(--s4)}.answer .mat{grid-template-columns:minmax(0,1fr);padding:var(--s4)}
   .week-grid{margin:0;padding:0 var(--s4) var(--s2);border-radius:var(--r2)}.board-days,.board-row{grid-template-columns:minmax(11rem,1.6fr) repeat(7,minmax(0,1fr))}.board-name{grid-column:auto}.board-days .board-name{position:static;opacity:1;display:grid;align-items:center;font-size:var(--t1);color:var(--soft)}.board-row{padding:0}.board-name a{display:grid;align-content:center;justify-content:start;height:100%;font-size:var(--t2);line-height:1.4}.cell{min-height:3.75rem}.cell .hold{width:36px;height:32px}
   .halls .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--s5)}
-  .fact b{font-size:var(--t5)}.fact span{font-size:var(--t4);font-weight:700}.more{grid-template-columns:repeat(3,minmax(0,1fr))}.more>:last-child,.more>#log{grid-column:1/-1}}
+  .fact b{font-size:var(--t5)}.fact span{font-size:var(--t4);font-weight:700}.more{grid-template-columns:repeat(3,minmax(0,1fr))}.more>:last-child,.more>:is(#log,.fact){grid-column:1/-1}.at-wall{grid-column:span 2}.at-wall>div{flex:1;grid-template-columns:3fr 2fr;align-content:center;padding:0;gap:var(--s3) 0}.at-wall svg{grid-row:1/3;height:100%;min-height:10.5rem}.at-wall p{align-self:end}.at-wall .btn{align-self:start}}
 @media(min-width:56.25em){.sheet{margin:auto;border-radius:var(--r2);padding:var(--s5)}}
 @media(min-width:100em){html{font-size:112.5%}}
-@container(min-width:53.25em) and (max-width:65.75em){.home{grid-template-columns:minmax(0,1fr) 20rem;gap:var(--s5)}}
+@container(min-width:53.25em) and (max-width:65.75em){.at-wall br{display:none}.home{grid-template-columns:minmax(0,1fr) 20rem;gap:var(--s5)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* 초점이 휴대폰의 아래 메뉴 뒤로 숨지 않게 한다. 날짜 칸은 안쪽 칸에 초점이 가도 테두리를 보인다. */
 @media(max-width:56.24em){html{scroll-padding-bottom:calc(5.25rem + env(safe-area-inset-bottom))}}

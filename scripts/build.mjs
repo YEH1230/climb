@@ -130,6 +130,8 @@ const news = dayNews(facts, G.gyms, gen?.week).map(({ id, now, was }) => {
 const KIND = { every: (f) => `문제가 ${cycle(f.v)} 바뀜`, pass: (f) => `일일권 ${won(f.v)}`, feel: (f) => `${f.v < 0 ? "쉬운" : "어려운"} 난이도`, ...Object.fromEntries(WANTS.filter((w) => w.slug).map((w) => [w.key, () => w.label])) };
 const fresh = firstSaid(facts, G.gyms, gen?.week).filter((f) => KIND[f.kind]).map((f) => [asCite(f), `${G.gyms.find((g) => g.id === f.gym).name}: ${KIND[f.kind](f)}`]);
 const first = [...plan].sort((a, b) => b.plan.answers - a.plan.answers)[0];
+// 첫 화면의 벽 그림을 그대로 쓰되 난이도 표시와 사람은 빼고 한 문제의 홀드만 남긴다. 나사 무늬(#nuts)는 위의 그림에 있는 것을 같이 쓴다.
+const oneLit = wallArt("", [], 0).replace(/<defs>.*?<\/defs>/, "").replace(/<g class="body">.*?<\/g>/, "");
 page("index.html", {
   title: "새벽: 오늘 새 문제가 나온 서울 클라이밍장", desc: "오늘 가면 어느 암장에 새 문제가 있을까요? AI 답변에서 새 문제 나오는 요일을 모아 오늘 갈 암장과 내가 처음 풀 색을 알려 드려요.",
   h1: "오늘 어느 암장에 갈까요?", lead: "클라이밍하러 갈 암장을 고를 때 보세요. <br>새 문제와 처음 풀 색을 알려 드려요.",
@@ -139,10 +141,11 @@ page("index.html", {
 <section class="board" id="board"><div class="head"><h2 id="board-title">이번 주 세팅판</h2><div id="sorts">${sorts([["pick", "추천 순"], ["near", "가까운 순"]], "pick")}</div></div><p class="legend">${hold("", 0)}세팅해 문제를 새로 바꾼 날 <br>${hold("", 6)}6일 뒤, 흰 가루(초크)가 묻은 문제</p><p class="legend">새벽이 ${setAsked[0] ? link(qHref(setAsked[0]), "GenRank.com의 AI 답변") : "AI 답변"}으로 셈한 날짜라 <br>확인된 일정이 아니에요.</p><p id="why" hidden></p>
 <div class="face week-grid" id="week" role="grid" aria-labelledby="board-title">${weekBoard(plan.map((g) => ({ g, color: start(g) })), { up: "{up}" })}</div><button type="button" class="btn sub wide" id="all" hidden></button>
 <p class="note" id="rest"></p></section></div>
-${shut?.wrong ? `<a class="fact" href="{up}ai/#closed"><b>${shut.wrong}<small>/${shut.named}</small></b><span>${sure ? `최근 ${weeks}주, ` : ""}${shutLine}</span></a>` : ""}
 <div class="more">
-<section id="log" hidden></section>
+<section class="at-wall"><h2>벽 앞에 섰다면</h2><div>${oneLit}<p>카메라로 벽을 비추고 홀드를 누르면 <br>같은 색 홀드만 남아요.</p>${btn("{up}photo/", "한 문제만 켜기", "btn sub")}</div></section>
 <section><h2>다른 방법으로 찾기</h2>${links([["{up}find/", "조건으로 찾기"], ["{up}vs/", "암장 비교하기"], ["{up}ai/", "AI 추천 확인하기"]])}</section>
+<section id="log" hidden></section>
+${shut?.wrong ? `<a class="fact" href="{up}ai/#closed"><b>${shut.wrong}<small>/${shut.named}</small></b><span>${sure ? `최근 ${weeks}주, ` : ""}${shutLine}</span></a>` : ""}
 <section><h2>근거가 궁금하다면</h2><div class="folds">${fold("요일은 어디서 알았나요?", gen ? `<p>${link(qHref(setAsked[0]), "GenRank.com")}이 매주 AI에게 묻는 “문제 세팅 자주 바꾸는 볼더링장 추천해 줘”의 답변에서 찾았어요.</p><p>${weeks}주 동안 나온 답변 ${setAsked.length}개 가운데 ${setAnswered.length}개만 요일까지 말했어요.</p><p>${speakers}</p><p class="note">${week(gen.week)}까지. 확인된 일정이 아니니 암장 공지를 보세요.</p>${dayLinks()}<p>${gyms.length - plan.length}곳은 요일을 아직 몰라요. 암장 화면에서 새 문제가 나온 날을 적으면 세팅판에도 나와요.</p>` : `<p>GenRank.com 답변을 아직 받지 못해 지점 안내로 확인한 곳만 보여 드려요.</p>`)}${gen ? fold("가장 최근 측정에서 AI의 말이 달라진 곳", (news.join("") || `<p>요일 이야기는 그 앞 주와 같아요.</p>`) + (fresh.length ? `<p><b>이 측정에서 처음 나온 말</b></p>${cites(fresh)}` : "") + `<p class="note">GenRank.com은 일요일마다 새로 물어봐요. 다음 주에 다시 확인해 보세요.</p>`) : ""}</div></section></div>`, script: "home.js" });
 for (const [d, l] of dayPages) page(`day/${DAY[d]}/index.html`, { title: `${DAY[d]}요일에 새 문제가 나오는 서울 암장 ${l.length}곳 | 새벽`, desc: `${known(l)}. AI 답변이 말한 ${DAY[d]}요일 세팅과 그 근거를 모았어요.`,
   back: ["", "오늘"], h1: `${DAY[d]}요일에 새 문제가 나오는 암장`, lead: "AI 답변이 말한 요일이에요. 가기 전에 공지를 보세요.",
