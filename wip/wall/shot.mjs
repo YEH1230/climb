@@ -1,0 +1,4 @@
+import { chromium } from "/root/tools/node_modules/playwright-core/index.mjs";const b=await chromium.launch({executablePath:"/usr/bin/google-chrome"});let i=0;
+for(const [w,h,act,c] of [[1280,900],[1280,900,"gone"],[390,844],[390,844,"firm"],[390,844,"gone"]]){const p=await b.newPage({viewport:{width:w,height:h},locale:"ko-KR",timezoneId:"Asia/Seoul",colorScheme:c??"light"});p.on("pageerror",e=>console.log("ERR",e.message));await p.goto("http://localhost:8000/w12/");await p.waitForTimeout(700);
+if(act){await p.evaluate(a=>{const k=wall.list.map((x,i)=>[x,i]).filter(([x])=>x.is===a);wall.grab(k[Math.floor(k.length/2)][1])},act);await p.waitForTimeout(act==="gone"?3200:900)}
+console.log(w,act,await p.evaluate(()=>[document.documentElement.scrollWidth-innerWidth,document.querySelector("#crag").offsetHeight,document.querySelector("#say").getBoundingClientRect().bottom]));await p.screenshot({path:`/tmp/q${i++}.png`});await p.close()}await b.close();
