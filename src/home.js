@@ -1,4 +1,4 @@
-import { $, me, onMe, openMe, minutes, startColor, wallOf, visits, sinceOf, sinceText, checked, check, score, store, week as dates, goDay, iso } from "./ui.js";
+import { $, tell, me, onMe, openMe, minutes, startColor, wallOf, visits, sinceOf, sinceText, checked, check, score, store, week as dates, goDay, iso } from "./ui.js";
 import { gyms, grades } from "./data.js";
 import { colorNames, byNews, byPick, daysBetween, settingDay, turnDay } from "./core.js";
 import { DAY, canAsk, dayButton, josa, link, sorts, gymRow, scene, weekBoard } from "./parts.js";
@@ -17,7 +17,7 @@ function draw() {
   const list = rows.filter((r, i) => r.wall || (by() !== "new" && i < 3)).map((r) => ({ ...r, color: startColor(r.g.key), week: dates.map((d) => wallOf(r.g, d)) })), rest = rows.filter((r) => !list.some((x) => x.g === r.g)); // 요일을 모르는 곳은 세 손가락에 들 때만 판에 올린다
   const top = list.find((r) => r.g.id === on) ?? list[0], wall = top.week[at];
   $("#scene").innerHTML = scene(top.g, { color: top.color, colors: colorNames(grades.brands[top.g.key]), wall, when: name(at), on: at ? iso(dates[at]) : "", instead: top.g.id === on && settingDay(wall) && rows.map((r) => ({ ...r, wall: r.g === top.g ? null : wallOf(r.g, dates[at]) })).find((r) => r.wall && !settingDay(r.wall)), ask: canAsk(top.g, wall, !at) ? checked(top.g, turnDay(top.g.days, dates[0])) : null });
-  shown = { ...top, wall }; drawSaid();
+  shown = { ...top, wall }; drawSaid(); tell(`${name(at)} ${top.g.name}${wall ? (settingDay(wall) ? ", 세팅하는 날" : `, ${wall.n}일 된 문제`) : ""}`);
   const why = by() === "pick" && top === list[0] && reason(rows);
   $("#sorts").innerHTML = sorts([["pick", "추천 순"], ["near", "가까운 순"]], sort === "near" && me.station ? "near" : "pick");
   $("#why").innerHTML = why || ""; $("#why").hidden = !why;

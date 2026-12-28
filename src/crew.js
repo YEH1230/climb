@@ -44,10 +44,11 @@ ${fold("시간은 어떻게 셌나요?", `<p>정거장 2분, 환승 5분으로 �
 }
 const people = (r, i) => `<ul class="people">${team().map((m, j) => { const f = r.fits[j]; return `<li><b>${esc(m.name)}</b><span class="meta">${r.minutes[j] ? `${r.minutes[j]}분` : "바로 근처"}</span><span>${f.match || f.start ? `${tape(f.match ?? f.start)}부터` : "풀 색 부족"}</span></li>`; }).join("")}</ul>${r.short.length ? `<p class="note">${esc(r.short.join(", "))}님은 풀 색이 적어요.</p>` : ""}${demo() ? "" : `<div class="acts"><button type="button" class="btn sub" data-copy="${i}">단톡방 글 복사</button><button type="button" class="btn sub" data-cal="${i}">달력에 넣기</button></div>`}`;
 
+const nobody = () => { let n = 1; while (members.some((m) => m.name === `친구 ${n}`)) n++; return `친구 ${n}`; }; // 이름을 비웠을 때 부르는 말
 form.onsubmit = (e) => {
   e.preventDefault();
-  const m = { name: form.who.value.trim(), station: station(form.station.value), brand: pick.brand, color: pick.color };
-  err.textContent = !m.name ? "이름을 넣어 주세요." : !m.station ? "출발역을 넣어 주세요." : !graph.stations.has(m.station) ? "수도권 노선도에 없는 역이에요. 목록에서 골라 주세요." : !m.color ? "평소 푸는 색을 골라 주세요." : members.length >= 12 ? "한 번에 12명까지 넣을 수 있어요." : "";
+  const m = { name: form.who.value.trim() || nobody(), station: station(form.station.value), brand: pick.brand, color: pick.color };
+  err.textContent = !m.station ? "출발역을 넣어 주세요." : !graph.stations.has(m.station) ? "수도권 노선도에 없는 역이에요. 목록에서 골라 주세요." : !m.color ? "평소 푸는 색을 골라 주세요." : members.length >= 12 ? "한 번에 12명까지 넣을 수 있어요." : "";
   if (err.textContent) return;
   members.push(m); open = members.length === 1; save(); blank();
   if (open) form.who.focus(); else out.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
