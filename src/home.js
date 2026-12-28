@@ -1,9 +1,9 @@
-import { $, me, onMe, openMe, minutes, startColor, splitOf, wallOf, visits, sinceOf, sinceText, checked, check, score, store, week as dates, goDay, iso } from "./ui.js";
+import { $, me, onMe, openMe, minutes, startColor, wallOf, visits, sinceOf, sinceText, checked, check, score, store, week as dates, goDay, iso } from "./ui.js";
 import { gyms, grades } from "./data.js";
 import { colorNames, pickScore, daysBetween, settingDay, newsAge, turnDay } from "./core.js";
 import { DAY, canAsk, dayButton, link, sorts, gymRow, scene, weekBoard } from "./parts.js";
 const board = $("#board"), daysBox = $("#days"), FEW = 6;
-let at = Math.max(0, dates.findIndex((d) => iso(d) === iso(goDay() ?? dates[0]))), on = location.hash.split(",")[1] ?? "", rows = [], all = !!history.state?.all, sort = ["near", "new"].includes(store.get("sort")) ? store.get("sort") : "pick", want = "", cut = null; // on: 세팅판에서 고른 암장, cut: 방금 "달랐어요"를 눌러 뺀 암장
+let at = Math.max(0, dates.findIndex((d) => iso(d) === iso(goDay() ?? dates[0]))), on = location.hash.split(",")[1] ?? "", rows = [], all = !!history.state?.all, sort = store.get("sort") === "near" ? "near" : "pick", want = "", cut = null; // on: 세팅판에서 고른 암장, cut: 방금 "달랐어요"를 눌러 뺀 암장
 const name = (i) => (i === 0 ? "오늘" : i === 1 ? "내일" : `${DAY[dates[i].getDay()]}요일`), by = () => (me.station ? sort : "new");
 
 // 고른 날에 맞춰 줄을 세운다. 칸을 누를 때는 부르지 않는다. 누른 줄이 다른 데로 가면 안 된다.
@@ -16,11 +16,10 @@ function draw() {
   daysBox.innerHTML = dates.map((d, i) => dayButton(d, i, at)).join("");
   const list = rows.filter((r, i) => r.wall || (by() !== "new" && i < 3)).map((r) => ({ ...r, color: startColor(r.g.key), week: dates.map((d) => wallOf(r.g, d)) })), rest = rows.filter((r) => !list.some((x) => x.g === r.g)); // 요일을 모르는 곳은 세 손가락에 들 때만 판에 올린다
   const top = list.find((r) => r.g.id === on) ?? list[0], wall = top.week[at];
-  $("#scene").innerHTML = scene(top.g, { color: top.color, split: splitOf(top.g.key), colors: colorNames(grades.brands[top.g.key]), wall, when: name(at), on: at ? iso(dates[at]) : "", instead: settingDay(wall) && rows.find((r) => r.wall && !settingDay(r.wall)), ask: canAsk(top.g, wall, !at) ? checked(top.g, turnDay(top.g.days, dates[0])) : null });
+  $("#scene").innerHTML = scene(top.g, { color: top.color, colors: colorNames(grades.brands[top.g.key]), wall, when: name(at), on: at ? iso(dates[at]) : "", instead: top.g.id === on && settingDay(wall) && rows.find((r) => r.wall && !settingDay(r.wall)), ask: canAsk(top.g, wall, !at) ? checked(top.g, turnDay(top.g.days, dates[0])) : null });
   shown = { ...top, wall }; drawSaid();
   const why = by() === "pick" && top === list[0] && reason(rows);
-  $("#board-title").textContent = "이번 주 세팅판";
-  $("#sorts").innerHTML = sorts([["pick", "추천 순"], ["new", "새 문제 순"], ["near", "가까운 순"]], by());
+  $("#sorts").innerHTML = sorts([["pick", "추천 순"], ["near", "가까운 순"]], sort === "near" && me.station ? "near" : "pick");
   $("#why").innerHTML = why || ""; $("#why").hidden = !why;
   const grid = $("#week"); grid.innerHTML = weekBoard(list, { days: dates, at, on: top.g.id, to: at ? `#${iso(dates[at])}` : "" }); grid.classList.toggle("all", all);
   $("#all").hidden = list.length <= FEW; $("#all").textContent = all ? "접기" : `${list.length - FEW}곳 더 보기`;
@@ -31,8 +30,8 @@ let shown;
 const dayName = (s) => { const d = new Date(`${s}T12:00`); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${DAY[d.getDay()]}요일`; };
 // 벽 위의 한 줄: 방금 뺀 암장을 되돌리는 단추, 아니면 내가 확인한 기록과 다음에 확인할 날. 기록이 없으면 보이지 않는다.
 function drawSaid() {
-  const box = $("#said"), first = $("#next"), { n, ok, next } = score(), to = next && link(`./gym/${next.g.id}/#${next.day}`, `${dayName(next.day)}, ${next.g.name}`);
-  box.hidden = !cut && !n; first.hidden = !!n || !next; first.innerHTML = first.hidden ? "" : `AI의 말이 맞는지 직접 확인해 보세요. 가장 먼저 확인할 수 있는 곳은 ${to}이에요.`;
+  const box = $("#said"), { n, ok, next } = score(), to = next && link(`./gym/${next.g.id}/#${next.day}`, `${dayName(next.day)}, ${next.g.name}`);
+  box.hidden = !cut && !n;
   box.innerHTML = cut ? `<p><b>${cut.g.name}</b>의 요일을 빼고 다시 계산했어요.</p><button type="button" class="btn sub" data-check="0">되돌리기</button>`
     : n ? `<p><b>내가 확인한 AI의 말 ${n}번 중 ${ok}번 맞음</b> (이 기기의 기록)${to ? `<br>다음에 확인할 날: ${to}` : ""}</p>` : "";
 }
@@ -46,8 +45,9 @@ $("#said").onclick = $("#scene").onclick = answer;
 // 맨 위에 둔 까닭을 가장 새 문제인 곳, 가장 가까운 곳과 견주어 말한다
 function reason([top, ...rest]) {
   const all = [top, ...rest], fresh = all.filter((r) => r.wall && !settingDay(r.wall)).sort((a, b) => a.wall.n - b.wall.n || a.min - b.min)[0], near = [...all].sort((a, b) => a.min - b.min)[0];
-  if (fresh && top.g !== fresh.g && fresh.min - top.min >= 5) return settingDay(top.wall) ? `가까운 ${top.g.name}을 먼저 보여 드려요.` : `${top.g.name}이 문제가 가장 새로운 ${fresh.g.name}보다 ${fresh.min - top.min}분 가까워요.`;
-  if (top.wall && !settingDay(top.wall) && near.wall && top.g !== near.g && near.wall.n > top.wall.n) return `${top.g.name}은 가장 가까운 ${near.g.name}보다 ${top.min - near.min}분 멀지만 문제가 ${near.wall.n - top.wall.n}일 더 새로워요.`;
+  if (settingDay(top.wall)) return "";
+  if (fresh && top.g !== fresh.g && fresh.min - top.min >= 5) return `${top.g.name}이 문제가 가장 새로운 ${fresh.g.name}보다 ${fresh.min - top.min}분 가까워요.`;
+  if (top.wall && near.wall && top.g !== near.g && near.wall.n > top.wall.n) return `${top.g.name}은 가장 가까운 ${near.g.name}보다 ${top.min - near.min}분 멀지만 문제가 ${near.wall.n - top.wall.n}일 더 새로워요.`;
   return "";
 }
 // 다녀온 암장: 그 뒤로 새 문제가 많이 나온 곳부터
@@ -74,7 +74,7 @@ $("#week").onkeydown = (e) => {
 $("#all").onclick = () => { all = !all; keep(); draw(); };
 $("#sorts").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.v !== "new" && !me.station) { want = b.dataset.v; return openMe("출발역을 넣으면 가는 시간까지 따져 드려요. 색은 나중에 골라도 돼요."); } // 출발역을 먼저 묻는다
+  if (b.dataset.v === "near" && !me.station) { want = b.dataset.v; return openMe("출발역을 넣으면 가는 시간까지 따져 드려요. 색은 나중에 골라도 돼요."); } // 출발역을 먼저 묻는다
   sort = b.dataset.v; store.set("sort", sort); goTo(at); $("#sorts [aria-pressed=true]").focus();
 };
 $("#scene").addEventListener("click", (e) => { const b = e.target.closest("[data-instead]"); if (b) { goTo(at, b.dataset.instead); $("#scene h2").tabIndex = -1; $("#scene h2").focus({ preventScroll: true }); } });

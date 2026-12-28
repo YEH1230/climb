@@ -1,10 +1,9 @@
-import { $, me, onMe, tell, setMe, graded, toBrand, feltOf, feltBox } from "./ui.js";
+import { $, me, onMe, tell, setMe, graded, toBrand, feltOf } from "./ui.js";
 import { colorSpot } from "./core.js";
 import { grades } from "./data.js";
 import { swapBox } from "./swap.js";
 import { convTable, josa, rungs, splitText, tape } from "./parts.js";
 const wall = $(".wall"), band = $(".band"), man = $(".climber"), out = $("#result");
-let felt = grades.brands[history.state?.felt]?.colors.length ? history.state.felt : "seoulforest";
 const Y = rungs(graded.map(([, b]) => b)); // 줄마다의 높이
 function draw() {
   const from = grades.brands[me.brand], c = colorSpot(from, me.color), res = Object.fromEntries(graded.map(([k]) => [k, toBrand(k)]));
@@ -26,6 +25,4 @@ function draw() {
   tell(`${from.name} ${me.color} 기준으로 바꿨어요`);
 }
 wall.onclick = (e) => { const h = e.target.closest(".block"); if (!h || e.metaKey || e.ctrlKey) return; e.preventDefault(); setMe({ brand: h.dataset.b, color: h.dataset.c }); };
-const drawFelt = () => { for (const x of $("#felt-gym").querySelectorAll("[data-v]")) x.setAttribute("aria-pressed", x.dataset.v === felt); feltBox($("#felt"), felt, draw); };
-$("#felt-gym").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; felt = b.dataset.v; history.replaceState({ felt }, ""); drawFelt(); };
-drawFelt(); onMe(draw); addEventListener("resize", draw);
+onMe(draw); addEventListener("resize", draw);

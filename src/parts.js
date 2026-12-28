@@ -1,7 +1,12 @@
 // 화면 조각. 만드는 쪽(scripts/build.mjs)과 브라우저가 같은 함수를 써서 모든 화면이 같은 모양이 된다.
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const DAY = "일월화수목금토";
-export const dayText = (days) => `${days.map((d) => DAY[d]).join("·")}요일`;
+export const dayText = (days) => days.map((d) => `${DAY[d]}요일`).join(", ");
+export const dateText = (s) => { const [y, m, d] = s.split("-").map(Number); return `${y}년 ${m}월 ${d}일`; }; // 날짜는 어디서나 이 모양
+// 근거의 수에는 늘 분모와 기간을 붙인다. total: { n: 모은 답변 수, weeks: 몇 주치인지 }. 빌드와 브라우저가 처음에 한 번 넣는다.
+let total = null;
+export const countBy = (t) => { total = t; };
+export const ofAll = (n) => (total ? `최근 ${total.weeks}주 AI 답변 ${total.n}개 중 ${n}개` : `AI 답변 ${n}개`);
 export const josa = (w, a, b) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? a : b);
 export const mapUrl = (name) => `https://map.naver.com/p/search/${encodeURIComponent(name)}`;
 const out = (href) => (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : "");
@@ -14,7 +19,7 @@ export const tape = (c) => `<span class="tape" data-c="${c}">${c}</span>`;
 export const hold = (color, n = 0) => `<i class="hold${n == null ? " unk" : ""}"${color ? ` data-c="${color}"` : ""} style="--age:${Math.min(n ?? 0, 6)}" aria-hidden="true"></i>`;
 
 // 새 문제가 나오는 날을 누가 말했는지. 줄마다, 그리고 첫 화면의 답 바로 옆에 붙인다.
-export const basis = (g, mine) => (mine ? "내가 적은 날짜" : g.plan ? `${g.plan.answers ? `AI 답변 ${g.plan.answers}개${g.plan.answers === 1 ? ", 한 번만 나온 말" : ""}` : "지점 안내에서 확인"}${g.plan.whole ? ", 브랜드 전체를 두고 한 말" : ""}` : g.every ? `AI 답변 ${g.every.n}개${g.every.n === 1 ? ", 한 번만 나온 말" : ""}` : "");
+export const basis = (g, mine) => (mine ? "내가 적은 날짜" : g.plan ? `${g.plan.answers ? ofAll(g.plan.answers) : "지점 안내에서 확인"}${g.plan.whole ? ", 브랜드 전체 이야기" : ""}` : g.every ? `${ofAll(g.every.n)}${g.every.whole ? ", 브랜드 전체 이야기" : ""}` : "");
 
 // 첫 화면의 벽 한 장면. 요일로 셈한 날수만큼 홀드에 흰 초크를 묻힌 그림이고, 실제 벽이 아니다.
 export const SHAPES = ["M-15-6C-12-16 8-17 14-8S13 13 2 14-18 5-15-6Z", "M-17 2C-17-9-5-10 3-11S18-4 16 5 4 11-4 11-17 11-17 2Z", "M-9-13C0-18 9-12 12-3S9 15-1 14-13 5-13-3-13-10-9-13Z", "M-18 6C-14-7-5-13 5-11S20 2 16 8-20 15-18 6Z"];
@@ -30,14 +35,14 @@ ${REST.map((p, i) => grip(p, i, n) + (i % 3 ? "" : strip([p[0], p[1] + 19], rest
 // 날짜와 순서를 무엇으로 셈했는지. href: 요일을 물은 GenRank.com 질문. 목록마다 그 위에 한 번만 붙인다.
 export const dayBy = (what, href) => `${what} ${href ? `${link(href, "GenRank.com 질문")}에 AI가 답한` : "AI 답변 속"} 요일로 새벽이 셈했어요.`;
 // AI가 말한 요일이 맞았는지 묻는 한 줄. v: 이 기기에 남긴 답(1 맞음, -1 다름, 0 아직). 첫 화면의 벽과 암장 화면이 같이 쓴다.
-export const askRow = (v = 0) => `<div class="ask-row" role="group" aria-label="AI의 말이 맞았는지">${v ? `<p><b>${v > 0 ? "AI의 말이 맞았어요" : "AI의 말과 달랐어요"}</b><br>내가 확인함, 이 기기의 기록</p><button type="button" class="btn sub" data-check="0">되돌리기</button>` : `<p>다녀왔다면<br><b>AI의 말이 맞았나요?</b></p><button type="button" class="btn sub" data-check="1">맞았어요</button><button type="button" class="btn sub" data-check="-1">달랐어요</button>`}</div>`;
+export const askRow = (v = 0) => `<div class="ask-row" role="group" aria-label="AI의 말이 맞았는지">${v ? `<p><b>${v > 0 ? "AI의 말이 맞았어요" : "AI의 말과 달랐어요"}</b><br>내가 확인함, 이 기기의 기록</p><button type="button" class="btn sub" data-check="0">되돌리기</button>` : `<p>오늘 다녀왔다면<br><b>AI의 말이 맞았나요?</b></p><button type="button" class="btn sub" data-check="1">맞았어요</button><button type="button" class="btn sub" data-check="-1">달랐어요</button>`}</div>`;
 // 물어볼 수 있는 때: 오늘을 보고 있고, 세팅하는 날이 아니고, 요일을 AI가 말했을 때. 내가 적은 날짜로 셌으면 묻지 않는다.
 export const canAsk = (g, wall, today = true) => today && !!g.plan?.answers && !!wall && !wall.mine && wall.n > 0;
 // color: 처음 풀 색, colors: 그 암장의 색, wall: wallOn 결과(없으면 요일로 말한다), when: 가는 날을 부르는 말, on: 주소에 이을 날짜
-export function scene(g, { up = "./", color, colors = [], wall, when = "", on = "", split, ask = null, instead } = {}) {
+export function scene(g, { up = "./", color, colors = [], wall, when = "", on = "", ask = null, instead } = {}) {
   const n = wall?.n ?? null, day = /^(오늘|내일)$/.test(when) ? when : `${when}에`, set = `<b>새 문제</b>`;
-  const news = n === 0 ? `${when === "오늘" || when === "내일" ? when : `${when}은`} 세팅하는 날이래요. 그 벽은 못 쓸 수 있으니 공지를 보세요.` : n != null ? (when === "오늘" ? `${ago(n)}에 ${set}가 나왔을 거예요.` : `${day} 가면 ${ago(n)}에 나온 ${set}일 거예요.`) : !when && g.days ? `매주 ${dayText(g.days)}에 ${set}가 나온다고 해요.` : g.every ? `${cycle(g.every.v)} ${set}가 나온대요. 나온 날은 몰라요.` : `${set}가 나온 날은 아직 몰라요.`, from = n != null || (!when && g.days) ? g : { every: g.every }, by = basis(from, wall?.mine), src = !wall?.mine && (from.plan?.said ?? from.every)?.href; // 요일을 쓰지 않을 때는 요일의 근거도 적지 않는다
-  return `<div class="say"><h2>${esc(g.name)}</h2><p>${news}${color ? `<br>${tape(color)} 표시가 붙은 문제부터 풀어 보세요.` : ""}</p>${split ? `<p class="why">${splitText(split)}</p>` : ""}${by ? `<p class="tags">${src ? link(src, `${from.plan ? "요일" : "주기"} 근거: ${by}`) : `<i>${by}</i>`}</p>` : ""}${instead ? `<button type="button" class="btn sub instead" data-instead="${instead.g.id}"><span>대신 <b>${esc(instead.g.name)}</b> 보기</span><small>${ago(instead.wall.n)} 새 문제${instead.min ? `, 지하철 ${instead.min}분` : ""}</small></button>` : ""}</div>${wallArt(color, colors, n)}<div class="mat"><p>${n == null ? "그림이에요. 실제 벽이 아니에요." : "실제 벽이 아니에요. 초크가 많을수록 오래된 문제예요."}</p>${ask == null ? "" : askRow(ask)}<div class="acts">${btn(`${up}gym/${g.id}/${on && `#${on}`}`, `<span class="sr">${esc(g.name)} </span>자세히 보기`, "btn")}${color ? btn(`${up}photo/#${g.id}`, "벽 앞에서 문제 찾기", "btn sub") : ""}</div></div>`;
+  const news = n === 0 ? `${when === "오늘" || when === "내일" ? when : `${when}은`} 세팅하는 날이래요. 못 쓰는 벽이 있을 수 있어요.` : n != null ? (when === "오늘" ? `${ago(n)}에 ${set}가 나왔을 거예요.` : `${day} 가면 ${ago(n)}에 나온 ${set}일 거예요.`) : !when && g.days ? `매주 ${dayText(g.days)}에 ${set}가 나온다고 해요.` : g.every ? `${cycle(g.every.v)} ${set}가 나온대요. 나온 날은 몰라요.` : `${set}가 나온 날은 아직 몰라요.`, from = n != null || (!when && g.days) ? g : { every: g.every }, by = basis(from, wall?.mine), src = !wall?.mine && (from.plan?.said ?? from.every)?.href; // 요일을 쓰지 않을 때는 요일의 근거도 적지 않는다
+  return `<div class="say"><h2>${esc(g.name)}</h2><p>${news}${color ? `<br>${tape(color)} 표시부터 풀어 보세요.` : ""}</p>${by ? `<p class="tags">${src ? link(src, `근거: ${by}`) : `<i>${by}</i>`}</p>` : ""}${instead ? `<button type="button" class="btn sub instead" data-instead="${instead.g.id}"><span>대신 <b>${esc(instead.g.name)}</b> 보기</span><small>${ago(instead.wall.n)} 새 문제${instead.min ? `, 지하철 ${instead.min}분` : ""}</small></button>` : ""}</div>${wallArt(color, colors, n)}<div class="mat"><p>${n == null ? "그림이에요. 실제 벽이 아니에요." : "그림이에요. 흰 가루(초크)가 많을수록 오래된 문제예요."}</p>${ask == null ? "" : askRow(ask)}<div class="acts">${btn(`${up}gym/${g.id}/${on && `#${on}`}`, `<span class="sr">${esc(g.name)} </span>자세히 보기`, "btn")}</div></div>`;
 }
 
 // 색 통역 카드. r: convert 결과. 받은 사람도 같은 답을 보도록 내 체감은 넣지 않는다.
@@ -45,7 +50,7 @@ export const swapText = (a, c, b, r) => (r.match ? `${a} ${c}${josa(c, "은", "�
 // 오래된 자료를 보여 줄 때 알리는 말. 아무 화면에나 <p data-late hidden></p>를 두면 ui.js가 채우고 보여 준다.
 export const lateText = ({ days }) => `새 주를 아직 받지 못해 ${days}일 전 자료예요.`;
 // 무엇을 보고 맞춘 색인지
-export const matchBy = (r) => (r.only ? "비교표에 없는 색이라 방문 후기만 보고 맞췄어요." : r.split ? "비교표와 방문 후기가 달라서 더 쉬운 색을 골랐어요." : "클라이머들이 함께 채운 비교표로 맞춘 대략이에요.");
+export const matchBy = (r) => (r.only ? "비교표에 없는 색이라 방문 후기만 보고 맞췄어요." : r.split ? "비교표와 방문 후기가 달라서 더 쉬운 색을 골랐어요." : "클라이머들이 채운 비교표로 맞춘 대략이에요.");
 export const swapCard = (a, c, b, r) => `<div class="swap" role="img" aria-label="${esc(swapText(a, c, b, r))}"><p data-c="${c}"><small>${a}</small><b>${c}</b></p>${(r.match ? [r.match, ...r.also] : [r.start]).map((x) => (x ? `<p data-c="${x}"><small>${b}</small><b>${x}</b>${r.match ? "" : "<small>가장 쉬운 색보다 아래</small>"}</p>` : `<p><small>${b}</small><b>없음</b><small>가장 어려운 색보다 위</small></p>`)).join("")}</div>`;
 
 // 고르기 단추 묶음. items: [값, 글자(HTML)]. 순서처럼 보기만 바꾸는 것은 sorts, 내용을 고르는 것은 chips를 쓴다.
@@ -68,13 +73,13 @@ export function gymRow(g, { up = "./", color, wall, min, many, day = "오늘", o
 // AI가 한 말. 인용, AI 이름, 측정 주, 질문 링크가 늘 같은 순서로 붙는다.
 export const cite = (f, head = "") => `<figure class="cite">${head ? `<b>${head}</b>` : ""}<blockquote>“${esc(f.quote)}”</blockquote><figcaption>${esc(f.ai)}${f.week ? `, ${f.week}` : ""}<br>${link(f.href, f.q ? `질문 “${esc(f.q)}”` : "안내 보기")}</figcaption></figure>`;
 // 한 번 나온 말인지, 여러 AI가 되풀이한 말인지. h: weigh 결과
-export const heard = (h) => `AI 답변 ${h.n}개${h.n === 1 ? ", 한 번만 나온 말" : h.weeks > 1 ? `, AI ${h.ais}종류가 ${h.weeks}주에 걸쳐` : ""}`;
+export const heard = (h) => `${ofAll(h.n)}${h.weeks > 1 ? `, AI ${h.ais}종류` : ""}`;
 export const cycle = (v) => (v === 1 ? "매주" : `${v}주마다`);
 export const fold = (title, body, open = false) => `<details class="fold"${open ? " open" : ""}><summary>${title}</summary><div>${body}</div></details>`;
 export const facts = (rows) => `<dl class="facts">${rows.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
 
 // 색 비교 결과 표. rows: [암장 이름, convert 결과, 내 체감을 넣었는지]
-export const convTable = (rows) => `<table class="conv"><thead><tr><th scope="col">암장</th><th scope="col">몸풀기</th><th scope="col">이 색부터</th><th scope="col">도전</th></tr></thead><tbody>${rows.map(([name, r, felt]) => `<tr><th scope="row">${name}${felt ? "<small>내 체감 반영</small>" : ""}</th>${
+export const convTable = (rows) => `<table class="conv"><thead><tr><th scope="col">암장</th><th scope="col">더 쉬운 색</th><th scope="col">처음 풀 색</th><th scope="col">더 어려운 색</th></tr></thead><tbody>${rows.map(([name, r, felt]) => `<tr><th scope="row">${name}${felt ? "<small>내 체감 반영</small>" : ""}</th>${
   r.match ? `<td>${r.warmup ? tape(r.warmup) : "–"}</td><td>${[r.match, ...r.also].map(tape).join(" ")}</td><td>${r.project ? tape(r.project) : "–"}</td>`
     : `<td colspan="3">${r.beyond === "hard" ? "가장 어려운 색보다 위예요" : `가장 쉬운 ${tape(r.start)}부터`}</td>`}</tr>`).join("")}</tbody></table>`;
 
@@ -95,12 +100,12 @@ function boardRow({ g, color, min, week = [] }, { up, days, at, on, to }) {
 export const meBar = ({ name, color, station, first }) => `<button type="button">${first ? "<span>처음이에요</span>" : `<span class="me-gym">${name}</span>${tape(color)}`}${station ? `<b>${stop(station)}</b>` : ""}<u>바꾸기</u></button>`;
 // 암장 화면의 정보표. 빌드가 그린 것과 브라우저가 고쳐 그린 것의 줄 수가 같아야 화면이 흔들리지 않는다.
 export const gymFacts = (g, { color, news, by, way, last, split, src }) => facts([
-  ["처음 풀 색", color ? `${tape(color)} 표시가 붙은 문제부터${split ? `<br><small>${splitText(split, src)}</small>` : ""}` : "색 자료가 부족해요"],
-  ["새 문제", news ? `<b>${news}</b><br><small>${by ?? `${g.plan.answers ? `AI 답변 ${g.plan.answers}개가 ${g.plan.whole ? "브랜드 전체를 두고 " : ""}매주 ${dayText(g.plan.days)}이라고 했어요.` : `지점 안내에 매주 ${dayText(g.plan.days)}이라고 나와요.`}`}</small>` : g.every ? `요일은 몰라요<br><small>AI 답변 ${g.every.n}개가 ${g.every.whole ? "브랜드 전체를 두고 " : ""}${cycle(g.every.v)} 바뀐다고 했어요. 새 문제가 <a href="#set">나온 날을 한 번 적으면</a> 그 뒤도 계산해 드려요.</small>` : `나오는 요일을 아직 몰라요<br><small>아래 공지를 보거나, 다녀왔다면 <a href="#set">나온 날을 적어 주세요</a></small>`],
+  ["처음 풀 색", color ? `${tape(color)} 표시부터${split ? `<br><small>${splitText(split, src)}</small>` : ""}` : "색 자료가 부족해요"],
+  ["새 문제", news ? `<b>${news}</b><br><small>${by ?? `${g.plan.answers ? `${ofAll(g.plan.answers)}가 ${g.plan.whole ? "브랜드 전체를 두고 " : ""}매주 ${dayText(g.plan.days)}이라고 했어요.` : `지점 안내에 매주 ${dayText(g.plan.days)}이라고 나와요.`}`}</small>` : g.every ? `요일은 몰라요<br><small>${ofAll(g.every.n)}가 ${cycle(g.every.v)} 바뀐다고 했어요. <a href="#set">새 문제가 나온 날 적기</a></small>` : `나오는 요일을 아직 몰라요<br><small>공지를 보거나, 다녀왔다면 <a href="#set">나온 날을 적어 주세요</a></small>`],
   ["지난번", last ?? ""],
-  ["난이도", g.feel ? `${g.feel.v < 0 ? "쉬운 편" : "어려운 편"}<br><small>AI 답변 ${g.feel.n}개 기준. ${g.feel.v < 0 ? "한 단계 위도 노려 보세요." : "한 단계 아래로 몸을 풀고 시작하세요."}</small>` : ""],
+  ["난이도", g.feel ? `${g.feel.v < 0 ? "쉬운 편" : "어려운 편"}<br><small>AI의 말이에요. ${ofAll(g.feel.n)}</small>` : ""],
   ["가는 시간", way ?? ""],
-  ["일일권", g.pass ? `${g.pass}<br><small>AI 답변 ${g.paid.n}개 기준. 바뀌었을 수 있어요.</small>` : ""],
+  ["일일권", g.pass ? `${g.pass}<br><small>AI의 말이에요. ${ofAll(g.paid.n)}</small>` : ""],
 ].filter(([, v]) => v));
 
 // 색 비교표의 높이. 같은 높이가 비슷한 난이도라는 약속은 지키면서, 한 칸짜리 색도 손가락으로 누를 수 있게(44) 줄마다 높이를 늘린다. rungs(brands)[줄] = 위에서부터의 거리

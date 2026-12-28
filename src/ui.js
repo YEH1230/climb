@@ -1,8 +1,9 @@
 // 브라우저에서 같이 쓰는 것: 이 기기에만 남는 기록, 내 정보, 달력, 복사
 import { convert, dataAge, readSaid, saidOf, answerSaid, turnDay, scoreSaid, colorNames, colorSpot, buildGraph, minutesFrom, wallOn, setsSince, stationOf } from "./core.js";
-import { grades, gyms, subway, measured } from "./data.js";
-import { chips, tapes, meBar, lateText } from "./parts.js";
+import { grades, gyms, subway, measured, total } from "./data.js";
+import { chips, tapes, meBar, lateText, countBy } from "./parts.js";
 export const $ = (s) => document.querySelector(s);
+countBy(total); // 근거의 수에 붙일 분모와 기간
 // 자료가 얼마나 묵었는지는 여는 날에 따라 다르므로 볼 때마다 다시 센다
 const age = dataAge(measured);
 for (const e of document.querySelectorAll("[data-late]")) { e.hidden = !age.late; e.textContent = age.late ? lateText(age) : ""; }
