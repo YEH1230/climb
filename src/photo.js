@@ -37,12 +37,13 @@ function practice() {
   draw((c) => c); mode = "practice"; base = cx.getImageData(0, 0, cv.width, cv.height); reset();
   const s = starts.find((q) => q.m === mine()); if (!s) return;
   const my = marks.indexOf(s.m), i = (Math.round(s.y) * cv.width + Math.round(s.x)) * 4, rgb = [...base.data.slice(i, i + 3)]; // 처음부터 한 문제를 켜 둔다
-  draw((c, i) => (i === my ? c : dim(c))); taps = [{ rgb, back: null, now: rgb, at: null }]; asleep = true; all.hidden = send.hidden = false;
+  draw((c, i) => (i === my ? c : dim(c))); taps = [{ rgb, back: null, now: rgb, at: null }]; asleep = true; all.hidden = false; send.hidden = true;
   lit = s.m;
   say(`연습용 벽에서 ${tape(s.m)} 문제만 켰어요`, "다른 홀드도 눌러 보세요. 누른 것과 같은 색만 남아요.");
 }
 function wake() { if (!asleep) return; asleep = false; on = pick(around()); seen = lightUp(base.data, base.width, base.height, on, [], false); }
-const sticker = ({ x, y, m }) => { cx.save(); cx.translate(x + 26, y - 46); cx.rotate(-0.24); cx.fillStyle = "#fff"; cx.fillRect(-42, -16, 84, 32); cx.fillStyle = PAINT[m]; cx.fillRect(-38, -12, 76, 24); cx.restore(); };
+const sticker = ({ x, y, m }) => { cx.save(); cx.translate(x + 26, y - 46); cx.rotate(-0.24); cx.fillStyle = "#fff"; cx.fillRect(-50, -22, 100, 44); cx.fillStyle = PAINT[m]; cx.fillRect(-46, -18, 92, 36);
+  cx.fillStyle = ["흰색", "노랑", "주황"].includes(m) ? "#161b20" : "#fff"; cx.font = "700 28px Pretendard, Early, sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillText(m, 0, 1); cx.restore(); }; // 색을 가리기 어려워도 읽을 수 있게 이름을 적는다
 
 // 누른 홀드는 taps에 { rgb: 누른 색, back: 그때 가장 넓던 색, now: 지금 밝기로 옮긴 색, at: 멈춘 그림에서 누른 자리 }으로 쌓는다. 보통은 하나이고, "빠진 홀드 더하기"로 넷까지 는다.
 const MOST = 4, WALL = 0.3; // 한 번 눌러 그림의 30%가 넘게 켜지면 홀드가 아니라 벽을 누른 것으로 본다
@@ -73,8 +74,8 @@ const pick = (list) => picker(taps.map((t) => t.now), list, Number(wide.value));
 function add(v) { adding = v; more.setAttribute("aria-pressed", v); }
 function light() {
   on = pick(around());
-  const r = paint(); all.hidden = send.hidden = false; $("#width").hidden = more.hidden = mode === "practice"; more.disabled = taps.length >= MOST;
-  say(`${taps.length > 1 ? "비슷한" : "같은"} 색 홀드 ${r.count}개를 켰어요`, "색으로만 골랐어요. 옆 문제의 같은 색 홀드도 켜질 수 있으니 벽의 표시도 확인하세요.");
+  const r = paint(); all.hidden = false; send.hidden = mode === "practice"; $("#width").hidden = more.hidden = mode === "practice"; more.disabled = taps.length >= MOST;
+  say(`${taps.length > 1 ? "비슷한" : "같은"} 색 홀드 ${r.count}개를 켰어요`, "옆 문제의 같은 색 홀드도 켜질 수 있어요. 벽의 표시도 확인하세요.");
   return r.area;
 }
 function reset() {
@@ -190,7 +191,7 @@ function verdict() {
   pal.innerHTML = picked ? tapes(colors(), mark, "난이도 표시의 색") : `<p class="note">지금 있는 암장을 먼저 고르면 그 암장의 색이 나와요.</p>`;
   if (!mark || !picked) { level.innerHTML = ""; return; }
   const list = colors(), r = toBrand(here), at = list.indexOf(mark), mineAt = r.match ? list.indexOf(r.match) : r.beyond === "hard" ? -1 : list.length, gap = mineAt - at; // 양수면 이 표시가 내 색보다 어렵다
-  const [head, tip] = gap === 0 ? ["딱 내 수준이에요", "바로 풀어 보세요."] : gap === 1 ? ["한 단계 위예요", "도전할 만해요."] : gap > 1 ? [`${gap}단계 위예요`, "오늘은 구경만 하세요."] : gap === -1 ? ["한 단계 아래예요", "몸풀기로 좋아요."] : [`${-gap}단계 아래예요`, "가볍게 풀 수 있어요."];
+  const [head, tip] = gap === 0 ? ["딱 내 수준이에요", "바로 풀어 보세요."] : gap === 1 ? ["한 단계 위예요", "도전할 만해요."] : gap > 1 ? [`${gap}단계 위예요`, "오늘은 구경만 하세요."] : gap === -1 ? ["한 단계 아래예요", "먼저 풀기 좋아요."] : [`${-gap}단계 아래예요`, "가볍게 풀 수 있어요."];
   level.innerHTML = `<p><b>${tape(mark)} 표시는 ${head}.</b> ${tip}</p>`;
 }
 pal.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; mark = b.dataset.v; history.replaceState({ mark }, ""); verdict(); pal.querySelector("[aria-pressed=true]").focus(); };

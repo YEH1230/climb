@@ -1,10 +1,9 @@
-import { $, me, onMe, tell, setMe, graded, toBrand, feltOf, feltBox } from "./ui.js";
+import { $, me, onMe, tell, setMe, graded, toBrand, feltOf } from "./ui.js";
 import { colorSpot } from "./core.js";
 import { grades } from "./data.js";
 import { swapBox } from "./swap.js";
 import { convTable, josa, rungs, splitText, tape } from "./parts.js";
 const wall = $(".wall"), band = $(".band"), man = $(".climber"), out = $("#result");
-let felt = grades.brands[history.state?.felt]?.colors.length ? history.state.felt : "seoulforest";
 const bar = document.createElement("div"); bar.className = "look"; $("#split").before(bar);
 let look = Object.hasOwn(grades.brands, history.state?.look?.brand) && colorSpot(grades.brands[history.state.look.brand], history.state.look.color) ? history.state.look : null; // 눌러서 견주어 보는 색. 없으면 내 색
 const Y = rungs(graded.map(([, b]) => b)); // 줄마다의 높이
@@ -30,10 +29,8 @@ function draw() {
   bar.hidden = !look; bar.innerHTML = look ? `<p>${from.name} ${tape(at.color)}${josa(at.color, "으로", "로")} 보고 있어요.</p><div class="acts"><button type="button" class="btn sub" data-keep="1">내 색으로 저장하기</button><button type="button" class="btn sub" data-keep="">${me.known ? `내 색 ${me.color}${josa(me.color, "으로", "로")} 돌아가기` : "처음 색으로 돌아가기"}</button></div>` : "";
   tell(`${from.name} ${at.color} 기준으로 바꿨어요`);
 }
-const keepState = () => history.replaceState({ felt, look }, "");
+const keepState = () => history.replaceState({ look }, "");
 // 표의 칸을 누르면 그 색으로 견주어 보기만 한다. 저장된 내 색은 "내 색으로 저장하기"를 눌러야 바뀐다.
 wall.onclick = (e) => { const h = e.target.closest(".block"); if (!h || e.metaKey || e.ctrlKey) return; e.preventDefault(); look = { brand: h.dataset.b, color: h.dataset.c }; draw(); keepState(); };
 bar.onclick = (e) => { const b = e.target.closest("[data-keep]"); if (!b) return; if (b.dataset.keep) setMe({ ...look, first: false }); else { look = null; draw(); } keepState(); out.querySelector("h2").tabIndex = -1; out.querySelector("h2").focus({ preventScroll: true }); };
-const drawFelt = () => { for (const x of $("#felt-gym").querySelectorAll("[data-v]")) x.setAttribute("aria-pressed", x.dataset.v === felt); feltBox($("#felt"), felt, draw); };
-$("#felt-gym").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; felt = b.dataset.v; keepState(); drawFelt(); };
-drawFelt(); onMe(draw); addEventListener("resize", draw);
+onMe(draw); addEventListener("resize", draw);

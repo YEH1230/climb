@@ -1,7 +1,7 @@
 import { $, graph, tell, me, onMe, openMe, minutes, startColor, wallOf, store } from "./ui.js";
 import { gyms, wants, closed, dayAsk } from "./data.js";
 import { seek, nearby, byNews } from "./core.js";
-import { dayBy, sorts, cite, stop, fold, gymRow, dayText } from "./parts.js";
+import { dayBy, sorts, cite, stop, fold, gymRow, dayText, ofAll, dateText } from "./parts.js";
 const box = $("#wants"), word = $("#word"), out = $("#found"), FEW = 8, up = location.pathname.replace(/\/$/, "").endsWith("/find") ? "../" : "../../";
 const preset = [...box.querySelectorAll("[aria-pressed=true]")].map((b) => b.dataset.v), on = new Set();
 const label = (k) => wants.find((w) => w.key === k).label;
@@ -20,15 +20,15 @@ function draw() {
     return { g, wall, hit, min: hub ? hub.get(g.id) ?? null : min(g), n: hit.reduce((s, k) => s + (g.why[k]?.n ?? 0), 0) };
   }).filter((r) => !on.size || r.hit.length).sort((a, b) => b.hit.length - a.hit.length || (sort === "near" || hub ? far(a) - far(b) : b.n - a.n || byNews(a.wall, b.wall)));
   const full = list.filter((r) => r.hit.length === on.size), use = full.length ? full : list;
-  out.innerHTML = `<div class="head"><h2>${!use.length ? "맞는 암장이 없어요" : full.length ? (hub ? `${stop(at)}에서 가까운 암장` : `암장 ${use.length}곳`) : "조건에 모두 맞는 곳은 없어요"}</h2>${use.length && !hub ? sorts([["many", on.size ? "많이 말한 순" : "새 문제 순"], ["near", "가까운 순"]], sort) : ""}</div>${shut.map((c) => `<p><b>${c.name}</b>은 ${c.date.replaceAll("-", ".")}에 문을 닫았어요.</p>`).join("")}
-${use.length ? `<p class="note">${dayBy(on.size || hub || sort === "near" ? "새 문제 날짜는" : "새 문제 날짜와 순서는", dayAsk)} 줄을 누르면 근거가 나와요.</p>` : ""}${use.length && !full.length ? `<p>가장 많이 맞는 곳부터 보여 드려요.</p>` : ""}${use.length ? `<ul class="list">${(all ? use : use.slice(0, FEW)).map(row).join("")}</ul>` : `<p>${shut.length ? "가까운 역 이름을 적으면 다른 암장을 찾아 드려요." : word.value ? "철자를 확인하거나 역 이름으로 찾아보세요." : "조건을 하나 빼 보세요."}</p><button type="button" class="btn sub wide" id="reset">모두 지우고 다시 찾기</button>`}
+  out.innerHTML = `<div class="head"><h2>${!use.length ? "맞는 암장이 없어요" : full.length ? (hub ? `${stop(at)}에서 가까운 암장` : `암장 ${use.length}곳`) : "조건에 모두 맞는 곳은 없어요"}</h2>${use.length && !hub ? sorts([["many", on.size ? "많이 말한 순" : "새 문제 순"], ["near", "가까운 순"]], sort) : ""}</div>${shut.map((c) => `<p><b>${c.name}</b>은 ${dateText(c.date)}에 문을 닫았다고 AI가 옮긴 안내에 나와요.</p>`).join("")}
+${use.length ? `<p class="note">${dayBy(on.size || hub || sort === "near" ? "새 문제 날짜는" : "새 문제 날짜와 순서는", dayAsk)} </p>` : ""}${use.length && !full.length ? `<p>가장 많이 맞는 곳부터 보여 드려요.</p>` : ""}${use.length ? `<ul class="list">${(all ? use : use.slice(0, FEW)).map(row).join("")}</ul>` : `<p>${shut.length ? "가까운 역 이름을 적으면 다른 암장을 찾아 드려요." : word.value ? "철자를 확인하거나 역 이름으로 찾아보세요." : "조건을 하나 빼 보세요."}</p><button type="button" class="btn sub wide" id="reset">모두 지우고 다시 찾기</button>`}
 ${use.length > FEW ? `<button type="button" class="btn sub wide" id="all">${all ? "접기" : `${use.length - FEW}곳 더 보기`}</button>` : ""}
-${on.size && use.length ? `<p class="note">AI 답변이 그렇게 말했다는 뜻이고, 시설을 직접 확인한 것은 아니에요.</p>` : ""}`;
+${on.size && use.length ? `<p class="note">AI 답변의 말이고, 시설을 직접 확인한 것은 아니에요.</p>` : ""}`;
   tell(out.querySelector("h2").textContent);
 }
 function row({ g, wall, hit, min }) {
   const said = hit.filter((k) => k !== "fresh");
-  return gymRow(g, { up, wall, min, color: startColor(g.key), tags: hit.map((k) => (k === "fresh" ? `${wall.days ? `${dayText(wall.days)} ` : ""}새 문제` : `${label(k)}, AI 답변 ${g.why[k].n}개`)),
+  return gymRow(g, { up, wall, min, color: startColor(g.key), tags: hit.map((k) => (k === "fresh" ? `${wall.days ? `${dayText(wall.days)} ` : ""}새 문제` : `${label(k)}: ${ofAll(g.why[k])}`)),
     more: said.length ? fold("AI가 한 말 보기", said.map((k) => cite(g.why[k], label(k))).join("")) : "" });
 }
 box.onclick = (e) => {

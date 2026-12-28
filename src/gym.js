@@ -1,20 +1,19 @@
 import { $, me, onMe, tell, byId, minutes, startColor, splitOf, wallOf, lastSet, saveSet, addCalendar, feltBox, checked, check, visits, saveVisit, dropVisit, sinceOf, sinceText, setMe, keeps, iso, week as dates, goDay } from "./ui.js";
 import { colorNames, dateSlip, turnDay, wallOn } from "./core.js";
 import { grades } from "./data.js";
-import { DAY, ago, askRow, canAsk, chips, cycle, dayText, gymFacts, hold, stop, tape, tapes, trip, wallArt } from "./parts.js";
+import { DAY, ago, askRow, canAsk, chips, cycle, dayText, gymFacts, hold, stop, tape, tapes, trip } from "./parts.js";
 const g = byId($("#sum").dataset.id), set = $("#set"), felt = $("#felt");
 const go = goDay(), kor = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일`; // go: 앞 화면에서 고른 날
 function draw() {
   const color = startColor(g.key), wall = wallOf(g, go ?? undefined), min = minutes()(g), last = visits(g.id)[0], since = sinceText(sinceOf(g, go ?? undefined));
   const news = !wall ? "" : go ? `${kor(go)} ${DAY[go.getDay()]}요일에 가면 ${wall.n ? ago(wall.n) : "그날"} 나온 문제` : ago(wall.n);
   $("#facts").innerHTML = gymFacts(g, { color, news, split: splitOf(g.key), src: grades.brands[g.key].alt?.url, last: last && `${kor(new Date(`${last.d}T12:00`))}${last.c ? `, ${tape(last.c)}까지` : ""}${since && `<br><small>${since}</small>`}`, by: wall?.mine ? "내가 적은 날짜로 셌어요." : undefined, way: min === null ? "" : min ? `${stop(me.station)}에서 ${trip(min)}쯤` : `${stop(me.station)} 바로 근처` });
-  if (color) $("#art").innerHTML = wallArt(color, colorNames(grades.brands[g.key]), wall?.n ?? null);
   for (const a of document.querySelectorAll("#order a")) a.toggleAttribute("aria-current", a.textContent === color);
   $("#week").innerHTML = dates.map((d, i) => { const w = wallOf(g, d); return `<li class="${w?.n === 0 ? "hot" : ""}"><small>${i ? DAY[d.getDay()] : "오늘"}</small>${hold(color, w?.n ?? 0)}</li>`; }).join("");
   if (color) tell(`처음 풀 색 ${color}${news ? `, ${news}` : ""}`);
   $("#week").hidden = !wall; $("#this-week").hidden = !wall && checked(g) >= 0;
-  if (checked(g) < 0 && !wall) $("#week-note").textContent = "이 기기에서는 AI가 말한 요일을 쓰지 않아요. 새 문제가 나온 날을 아래에 적으면 그 날짜로 계산해요.";
-  if (wall) $("#week-note").textContent = `${wall.mine ? (g.days && wall.days ? `내가 적은 날짜에, 매주 바뀐다는 ${g.plan.answers ? "AI의 말" : "지점 안내"}을 더해 셌어요.` : g.every ? `내가 적은 날짜에, ${cycle(g.every.v)} 바뀐다는 AI의 말을 더해 셌어요.` : "내가 적은 날짜부터 센 날수예요. 다음에 언제 바뀌는지는 몰라요.") : `${g.plan.answers ? "AI 답변" : "지점 안내"}대로라면 ${dayText(wall.days)}에 새 문제가 나와요.`} 흰 초크가 많을수록 오래된 문제예요.`;
+  if (checked(g) < 0 && !wall) $("#week-note").textContent = "달랐다고 해서 AI가 말한 요일을 쓰지 않아요. 새 문제가 나온 날을 적어 주세요.";
+  if (wall) $("#week-note").textContent = `${wall.mine ? (g.days && wall.days ? `내가 적은 날짜에, 매주 바뀐다는 ${g.plan.answers ? "AI의 말" : "지점 안내"}을 더해 셌어요.` : g.every ? `내가 적은 날짜에, ${cycle(g.every.v)} 바뀐다는 AI의 말을 더해 셌어요.` : "내가 적은 날짜부터 센 날수예요. 다음에 언제 바뀌는지는 몰라요.") : `${g.plan.answers ? "AI 답변" : "지점 안내"}대로라면 ${dayText(wall.days)}에 새 문제가 나와요.`} 흰 가루(초크)가 많을수록 오래된 문제예요.`;
 }
 // AI가 말한 요일이 맞았는지. 다르다고 하면 그 요일을 쓰지 않으니, 되돌릴 수 있게 물어본 날을 들고 있는다.
 let asked = "";
@@ -47,7 +46,7 @@ $("#cal").onclick = (e) => {
   form.onsubmit = (x) => { x.preventDefault(); if (slip(day, { none: "갈 날을 골라 주세요.", early: "이미 지난 날이에요.", late: "1년 안의 날짜로 골라 주세요." })) return day.focus(); addCalendar(g, day.value, startColor(g.key)); note.textContent = "달력 파일을 내려받았어요. 파일을 열면 달력에 들어가요."; tell("달력 파일을 내려받았어요"); };
   look(); e.currentTarget.closest(".acts").after(form); day.focus();
 };
-if (felt) feltBox(felt, g.key, draw);
+if (felt) feltBox(felt, g.key, draw); // 색 느낌은 다녀온 기록이 있을 때만 묻는다
 
 // 다녀온 기록. 날짜를 남기면 푼 색과, AI가 말한 요일이 맞았는지를 묻는다.
 const box = $("#visit"), order = colorNames(grades.brands[g.key]);
@@ -55,9 +54,10 @@ let adding = !visits(g.id).length, gone = null; // gone: 방금 지운 기록. �
 function drawVisit(focus) {
   const list = visits(g.id), v = list[0], now = startColor(g.key), up = v?.c && order.indexOf(v.c) < order.indexOf(now);
   box.innerHTML = `${gone ? `<div class="ask-row"><p>${kor(new Date(`${gone.d}T12:00`))} 기록을 지웠어요.</p><button type="button" class="btn sub" data-act="undo">되돌리기</button></div>` : ""}${list.length ? `<ul class="people">${list.slice(0, 5).map((x, i) => `<li><b>${kor(new Date(`${x.d}T12:00`))}</b>${x.c ? `<span>${tape(x.c)}까지</span>` : ""}<button type="button" class="btn sub" data-drop="${i}" aria-label="${kor(new Date(`${x.d}T12:00`))} 기록 지우기">지우기</button></li>`).join("")}</ul>` : ""}
-${adding ? `<label class="field"><b>다녀온 날</b><input type="date" id="went" min="${years(-3)}" max="${today}" value="${today}"></label><button type="button" class="btn sub wide" data-act="save">다녀왔어요</button>${list.length ? "" : `<p class="note">남겨 두면 그 뒤로 새 문제가 몇 번 나왔는지 “오늘” 화면에서 알려 드려요. ${keeps()}</p>`}`
+${adding ? `<label class="field"><b>다녀온 날</b><input type="date" id="went" min="${years(-3)}" max="${today}" value="${today}"></label><button type="button" class="btn sub wide" data-act="save">다녀왔어요</button>${list.length ? "" : `<p class="note">그 뒤로 새 문제가 몇 번 나왔는지 알려 드려요. ${keeps()}</p>`}`
     : `${order.length ? `<div class="field" data-ask="color"><b>푼 문제 가운데 가장 어려운 색</b>${tapes(order, v.c, "푼 색")}</div>` : ""}${up ? `<button type="button" class="btn sub wide" data-act="up">내 정보도 ${grades.brands[g.key].name} ${v.c}${/[가-힣]$/.test(v.c) && (v.c.charCodeAt(v.c.length - 1) - 0xac00) % 28 ? "으로" : "로"} 바꾸기</button>` : ""}
 <button type="button" class="btn sub wide" data-act="more">또 다녀왔어요</button>`}`;
+  if (felt) felt.hidden = !list.length;
   if (focus) box.querySelector(focus)?.focus();
 }
 box.onclick = (e) => {
