@@ -101,6 +101,8 @@ AI의 말이 틀렸다면 `genrank.json`을 고치지 말고, 읽는 규칙(`src
 - `said(gym, kind, v)`: 그 지점을 두고 그런 말을 한 답변. `n`, `of`(분모), `ais`, `weeks`, `brand`. `kind`는 `day`, `every`, `pass`, `feel`, `learn`, `room`, `endure`, `wash`이고, 그런 말이 없으면 `null`입니다. `of`는 그 지점을 말한 답변의 수이고, 브랜드를 두고 한 말이 섞였으면(`brand: true`) 그 브랜드를 말한 답변의 수입니다.
 - `named(gym)`, `colors()`: 지점 이름을 댄 답변과 색 이름을 말한 답변. 분모는 답변 전체입니다.
 - `shutNews(gen.answers, G.closed).spots`: 닫은 지점마다 닫은 날 뒤에 그 지점을 있다고 한 답변(`n`)과, 닫은 날 뒤에 그 브랜드의 지점을 하나라도 말한 답변(`of`). 기간은 `span`의 주입니다.
+- `shutWall(gen.answers, G.closed)`: 문 닫은 지점이 있는 브랜드의 지점을 말한 답변마다 한 칸(최신 주부터). `ai`, `week`, `q`, `href`(GenRank.com의 그 질문), `is`, `shut`(그렇게 말한 문 닫은 지점), `gyms`(함께 말한 여는 지점), `quote`. `is`는 `wrong`, `via`, `told`, `vague`, `ok` 가운데 하나입니다. `shutNews`가 이 칸을 세므로 둘의 수는 늘 같습니다. `ok`인 답변은 읽어 둔 말이 없으면 `quote`가 빈 글자입니다.
+- `askNews(gen, G.closed)`: 질문마다 한 칸. `text`, `path`(우리 주소에 쓸 이름), `href`(원래 질문), `n`(받은 답변), `from`, `to`, `weeks`, `ais`(AI마다 받은 답변 수, 이름순), `facts`(읽은 말의 종류마다 그런 말을 한 답변 `n`, `gyms`, 인용이 든 `list`), `lead`, `shut`. 인용은 저장된 것뿐이고 전문은 없습니다.
 - `leadHours(gen.lead, L.places)`: 산악문화체험센터의 시간을 `wrongHours`로 말한 답변(`n`)과 시간을 말한 답변(`of`).
 
 분모는 "그 이야기를 할 수 있었던 답변"일 뿐이라, 나머지가 아니라고 말한 것은 아닙니다. 비율(%)로 바꿔 적지 않습니다.
