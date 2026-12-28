@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { readAnswer, spell, shutNews, readLead, leadNews } from "../src/answers.js";
+import { readAnswer, spell, shutNews, readLead, leadNews, leadHours, counter } from "../src/answers.js";
 const G = JSON.parse(fs.readFileSync(new URL("../data/gyms.json", import.meta.url)));
 const read = (t) => readAnswer(t, G);
 const days = (t) => read(t).facts.filter((f) => f.kind === "day");
@@ -149,4 +149,23 @@ test("리드 시설의 실내벽 높이와 내리는 역을 안내와 맞댄다"
   ].flatMap(([ai, week, t]) => readLead(t, places).map((x) => ({ ai, week, q: "q", ...x })));
   const n = leadNews(lead, places).map((r) => [r.id, r.kind, r.said, r.right, r.wrong, r.mixed, r.values, r.ais, r.last?.week]);
   assert.deepEqual(n, [["bukhansan", "height", 3, 1, 1, 1, [15], ["가"], "2026-12-20"], ["icn", "stop", 2, 1, 1, 0, ["마두"], ["다"], "2026-12-20"]]);
+});
+test("다른 시설의 위치를 설명하느라 이름만 나온 줄은 그 시설 이야기로 읽지 않는다", () => {
+  const { places } = JSON.parse(fs.readFileSync(new URL("../data/lead.json", import.meta.url)));
+  const r = readLead("* **북한산 국제 클라이밍 센터 (서울 은평구)**\n  * **특징:** 서울시 산악문화체험센터 또는 북한산 인근에 있는 공공 시설입니다. 높이 15m의 벽을 포함한 실내 리드벽이 있습니다.\n* **서울특별시 산악문화체험센터 (서울 마포구 상암동)**\n  * **특징:** 실내에 12m 리드벽을 갖춘 복합 문화 공간입니다.", places);
+  assert.deepEqual(r.map((x) => [x.id, x.m]), [["bukhansan", [15]], ["mcc", [12]]]);
+  assert.match(r[1].quote, /12m/);
+});
+test("산악문화체험센터의 시간은 시간을 말한 답변을 분모로 센다", () => {
+  const x = (week, h) => ({ week, q: "q", ai: "가", id: "mcc", h });
+  assert.deepEqual(leadHours([x("2026-12-20", "화~금10:00~21:00"), x("2026-12-13", "수~금12:00~21:00"), x("2026-12-06", "")], [{ id: "mcc", wrongHours: "화~금10:00~21:00" }]), [{ id: "mcc", n: 1, of: 2, ais: 1, weeks: 1 }]);
+});
+test("화면의 숫자마다 분모와 기간을 준다", () => {
+  const a = (week, ai, t) => ({ week, ai, q: "q", ...read(t) });
+  const c = counter([a("2026-12-20", "가", "더클라임 강남점은 매주 수요일에 새 문제를 세팅해요."), a("2026-12-13", "나", "더클라임 강남점과 더클라임 양재점이 좋아요."), a("2026-12-13", "가", "피커스는 매주 월요일에 새 문제를 세팅해요."), a("2026-12-13", "다", "피커스 종로점을 추천해요.")], G.gyms), g = (id) => G.gyms.find((x) => x.id === id);
+  assert.deepEqual(c.span, { from: "2026-12-13", to: "2026-12-20", weeks: 2, all: 4 });
+  assert.deepEqual(c.named(g("theclimb-gangnam")), { n: 2, ais: 2, weeks: 2, of: 4 });
+  assert.deepEqual(c.said(g("theclimb-gangnam"), "day", [3]), { n: 1, ais: 1, weeks: 1, of: 2, brand: false });
+  assert.deepEqual(c.said(g("peakers-jongno"), "day"), { n: 1, ais: 1, weeks: 1, of: 2, brand: true });
+  assert.equal(c.said(g("theclimb-yangjae"), "day"), null);
 });
