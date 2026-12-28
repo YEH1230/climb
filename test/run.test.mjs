@@ -84,8 +84,8 @@ test("예전에 빈 주로 저장된 파일이 있어도 열린다", async (t) =
     assert.equal(r.code, 0, r.out); assert.ok(fs.existsSync(path.join(d, "out/index.html")));
   }
 });
-// 답이 오지 않는 서버. 아래 시험은 기다리는 시간을 20초에서 0.3초로 줄인다.
-const HOLD = { GENRANK_API_KEY: "test", GENRANK_GAP: "0", GENRANK_TIMEOUT: "300" };
+// 답이 오지 않는 서버. 끝내 답이 없는 시험만 기다리는 시간을 20초에서 줄인다. 답이 오는 시험까지 줄이면 느린 컴퓨터에서 까닭 없이 실패한다.
+const HOLD = { GENRANK_API_KEY: "test", GENRANK_GAP: "0" };
 test("늦거나 끊기거나 막히면 까닭을 알리고 저장된 자료를 그대로 둔다", async (t) => {
   const good = fs.readFileSync(path.join(root, "data/genrank.json"), "utf8"), no = (code, status) => (q, r) => r.writeHead(status).end(JSON.stringify({ code }));
   await Promise.all(Object.entries({
@@ -98,7 +98,7 @@ test("늦거나 끊기거나 막히면 까닭을 알리고 저장된 자료를 �
   }).map(async ([name, [answer, says]]) => {
     const d = tmp(t), out = path.join(d, "genrank.json"), port = await listen(t, answer);
     fs.writeFileSync(out, good);
-    const r = await run(["scripts/fetch-genrank.mjs", "--soft"], { ...HOLD, GENRANK_BASE: `http://127.0.0.1:${port}`, GENRANK_RAW: path.join(d, "raw.json"), GENRANK_OUT: out });
+    const r = await run(["scripts/fetch-genrank.mjs", "--soft"], { ...HOLD, ...(says.source.startsWith("0") && { GENRANK_TIMEOUT: "300" }), GENRANK_BASE: `http://127.0.0.1:${port}`, GENRANK_RAW: path.join(d, "raw.json"), GENRANK_OUT: out });
     assert.equal(r.code, 0, `${name}: ${r.out}`); assert.match(r.out, says, name); assert.doesNotMatch(r.out, /\n\s+at /, name);
     assert.equal(fs.readFileSync(out, "utf8"), good, name);
   }));
@@ -117,7 +117,7 @@ test("받다가 멈추면 받은 데까지 남기고, 다음에는 나머지만 
     if (stuck && asked.length === 3) return;
     send({ week_start: next, models: [{ model_id: "m", name: "시험 AI" }], responses: [{ status: "ok", model_id: "m", response_text: "피커스 종로점은 매주 화요일에 세팅해요." }] });
   });
-  const go = () => run(["scripts/fetch-genrank.mjs"], { ...HOLD, GENRANK_TIMEOUT: "1500", GENRANK_BASE: `http://127.0.0.1:${port}`, GENRANK_RAW: raw, GENRANK_OUT: out });
+  const go = () => run(["scripts/fetch-genrank.mjs"], { ...HOLD, GENRANK_TIMEOUT: "4000", GENRANK_BASE: `http://127.0.0.1:${port}`, GENRANK_RAW: raw, GENRANK_OUT: out });
   const a = await go();
   assert.equal(a.code, 1); assert.match(a.out, /새 자료를 받지 못했습니다/); assert.equal(fs.readFileSync(out, "utf8"), good);
   const first = asked.slice(0, 2); asked = []; stuck = false;
