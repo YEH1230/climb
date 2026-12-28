@@ -3,6 +3,9 @@ import { $, onMe, tell, minutes, startColor, wallOf } from "./ui.js";
 import { gyms, closed, grades, wants } from "./data.js";
 import { gymRow, dateText, ofAll, tape, dayText, cycle } from "./parts.js";
 const paste = $("#paste"), out = $("#found");
+// 사람이 손으로 적은 말은 줄임이 많다. "더클 강남 추천"처럼 브랜드 뒤에 지점 이름만 있으면 "점"을 붙여 읽는다.
+const spots = [...gyms, ...closed].map((g) => /\S+(?=점$)/.exec(g.name)?.[0]).filter(Boolean), short = new RegExp(`((?:더클라임|클라이밍파크|피커스|서울숲클라이밍|손상원클라이밍짐)\\s*)(${[...new Set(spots)].join("|")})(?=[\\s,.!?]|(?:이랑|랑|이나|하고|은|이|과|와|도|에)(?![가-힣])|$)`, "g");
+const plain = (s) => spell(s.replace(/클파(?![가-힣])/g, "클라이밍파크").replace(/(?:신촌\s?)?담장(?=[\s,.!?은이가도]|$)/g, "신촌담장").replace(/서울숲(?=\s(?:구로|영등포|잠실|종로)(?:[\s,.!?]|$))/g, "서울숲클라이밍")).replace(short, "$1$2점");
 // 붙여 넣은 답변이 한 말을 GenRank.com 8주치 답변과 견준다: [같은지, 문장]
 function compare(g, facts) {
   const mine = facts.filter((f) => f.gym === g.id), of = (k) => mine.filter((f) => f.kind === k), out = [], days = of("day").map((f) => f.v).sort();
@@ -13,12 +16,13 @@ function compare(g, facts) {
   return out.length ? `<ul class="said">${out.map(([v, t]) => `<li${v < 0 ? ' class="bad"' : ""}>${v < 0 ? "<b>말이 달라요.</b> " : ""}${t}</li>`).join("")}</ul>` : "";
 }
 function check() {
-  const text = paste.value.trim(), r = readAnswer(spell(text) || paste.placeholder.replace("예: ", ""), { gyms, closed }), min = minutes();
+  const text = paste.value.trim(), r = readAnswer(plain(text) || paste.placeholder.replace("예: ", ""), { gyms, closed }), min = minutes();
   const spot = (x) => closed.find((c) => c.id === x.id), sure = r.closed.filter((x) => !unsureShut(x, r, spot(x))).length, vague = r.closed.length - sure;
   const items = r.closed.map((x) => { const c = spot(x), day = dateText(c.date), near = c.mix && gyms.find((g) => g.id === c.mix.gym); return `<li class="gym plain shut"><p>${unsureShut(x, r, c) ? `<b>${c.name}</b>은 ${day}에 닫았대요. ${near.name}을 말한 것일 수도 있어요.` : `<b>${c.name}</b><br>${day}에 닫았대요. 가기 전에 확인하세요.`}</p></li>`; });
   let open = 0;
   for (const b of r.brands) {
-    const list = gyms.filter((g) => b.gyms.includes(g.id)), name = grades.brands[b.id].name, color = startColor(b.id);
+    const only = gyms.filter((g) => g.brand === b.id), list = only.length === 1 ? only : gyms.filter((g) => b.gyms.includes(g.id)), // 지점이 하나뿐이면 묻지 않는다
+      name = grades.brands[b.id].name, color = startColor(b.id);
     if (!list.length && r.closed.some((x) => spot(x).brand === b.id)) continue;
     if (!list.length) items.push(`<li class="gym plain"><p><b>${name}</b> 어느 지점인지 답변에 없어요.${color ? ` 난이도 ${tape(color)}부터 풀면 돼요.` : ""}</p></li>`);
     open += list.length;
