@@ -145,7 +145,7 @@ ul,ol{list-style:none;margin:0;padding:0}.list{background:var(--card);border-rad
 .hold::after{content:"";position:absolute;inset:0;border-radius:inherit;opacity:calc(var(--age)*.13);background:radial-gradient(circle at 30% 35%,#fff 0 22%,transparent 46%),radial-gradient(circle at 70% 55%,#fff 0 26%,transparent 52%),radial-gradient(circle at 45% 85%,#fff 0 20%,transparent 50%),#ffffffb0}
 li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:rotate(12deg)}li:nth-child(4n+2) .hold{border-radius:50% 50% 38% 62%/42% 56% 44% 58%;transform:rotate(-20deg)}
 .hold.unk{background:var(--card);box-shadow:inset 0 0 0 3px var(--edge)}
-.week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.week li{display:grid;justify-items:center;gap:var(--s2);padding:var(--s2) 0;border-radius:var(--r1);line-height:1.3}.week .hold{width:30px;height:27px}.week .hold[data-c]::before{height:8px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.week li{display:grid;justify-items:center;gap:var(--s2);padding:var(--s2) 0;border-radius:var(--r1);line-height:1.3}.face .week li:not(.hot) small{background:var(--wall1)}.week .hold{width:30px;height:27px}.week .hold[data-c]::before{height:8px}
 
 /* 첫 화면의 벽 한 장면: 위는 벽, 아래는 매트 */
 .scene{display:grid;grid-template-columns:minmax(0,1fr);margin:var(--s3) calc(-1*var(--s4)) var(--s3);background:var(--wall1);overflow:hidden}.scene svg{display:block;width:100%;height:7.5rem}
@@ -153,12 +153,12 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
 /* 고르는 자리도 벽이다. 벽에 붙은 것을 고르고, 아래 매트에서 다음으로 간다. */
 .face{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4);margin-inline:calc(-1*var(--s4));padding:var(--s4);background:radial-gradient(circle,var(--nut) 0 1.4px,transparent 1.8px) 0 0/26px 26px,var(--wall1)}.face>.mat,.face>form>.mat{margin:0 calc(-1*var(--s4)) calc(-1*var(--s4))}
 .mat .btn{background:#fff;border-color:#fff;color:#161b20}.mat .btn.sub{background:none;border-color:#8b949a;color:#fff}.mat .btn.sub[aria-pressed=true]{background:#fff;color:#161b20}
-.face :is(.field>b,.note,h2,.ask-row p,.people b,.people span:not(.tape),.week li:not(.hot) small,li>b,.group>li){background:var(--wall1);justify-self:start} /* 글자 뒤에는 벽의 구멍을 그리지 않는다 */
+.face :is(.field>b,.note,h2,.ask-row p,.people b,.people span:not(.tape),li>b,.group>li){background:var(--wall1);justify-self:start} /* 글자 뒤에는 벽의 구멍을 그리지 않는다 */
 .scene>.facts-on{padding:var(--s4)}.facts-on .facts>div,.face .people li{border-color:var(--nut)}.side>.scene{margin-block:0}.say{display:grid;gap:var(--s1);padding:var(--s3) var(--s4)}.say h2{font-size:var(--t5);line-height:1.25;letter-spacing:-.03em}.say p{font-size:var(--t3)}.say .why{font-size:var(--t1);color:var(--soft)}.say .tags i{background:var(--card);color:var(--ink);padding:1px var(--s2)}.say .tags{margin-block:-6px}.tags a{display:inline-flex;align-items:center;min-height:44px;font-size:var(--t1);line-height:1.4}
 .p1{fill:var(--wall1)}.p2{fill:var(--wall2)}.p3{fill:var(--wall3)}#nuts circle{fill:var(--nut)}
 .grip{--h:var(--stone)}.grip>path{fill:var(--h);stroke:#161b2026}.grip.mine{--h:var(--lit)}.grip.mine>path{stroke:#161b2066;stroke-width:1.5}.grip.unk>path{fill:var(--card);stroke:var(--h);stroke-width:4}.strip-t{fill:var(--c);stroke:#fff;stroke-width:1.2}.chalk{fill:var(--chalk);stroke:var(--chalk);stroke-width:2;stroke-linecap:round}.bolt{fill:#161b2055}
 .body path{fill:none;stroke:var(--ink);stroke-width:12;stroke-linecap:round;stroke-linejoin:round}.body circle{fill:var(--ink)}
-.mat{display:grid;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4);background:var(--mat);color:var(--on-mat)}.mat p{font-size:var(--t1)}.mat h2{font-size:var(--t3)}#more[hidden]+#all{grid-column:1/-1}.shot{scroll-margin-top:var(--s2)}.shot .say p{font-size:var(--t4);font-weight:700;line-height:1.4}.shot .field span{font-size:var(--t1)}input[type=range]{width:100%;height:var(--tap);accent-color:var(--lit)}
+.mat{display:grid;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4);background:var(--mat);color:var(--on-mat)}.mat p{font-size:var(--t1);color:inherit}.mat form{display:grid;gap:var(--s2)}.mat h2{font-size:var(--t3)}#more[hidden]+#all{grid-column:1/-1}.shot{scroll-margin-top:var(--s2)}.shot .say p{font-size:var(--t4);font-weight:700;line-height:1.4}.shot .field span{font-size:var(--t1)}input[type=range]{width:100%;height:var(--tap);accent-color:var(--lit)}
 
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* 이번 주 세팅판: 휴대폰은 암장 이름 아래에 홀드 일곱 개, 넓은 화면은 이름 옆에 붙는다 */
@@ -174,7 +174,7 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
 @media(min-width:600px) and (max-width:899px){.scene>svg{height:20rem}}
 @media(max-width:899px){.week-grid:not(.all) .board-row:nth-child(n+8){display:none}}
 
-.axis i+i{top:auto;bottom:0}.closed li{display:grid;gap:var(--s1);padding:var(--s3) var(--s4)}.cite>b small{font-weight:400}.halls{display:grid;gap:var(--s6)}.halls>section{display:grid;gap:var(--s3)}.level{margin-top:var(--s6)}.sign{display:flex;align-items:center;gap:var(--s4)}.sign .hold{margin:var(--s1)}
+.axis i+i{top:auto;bottom:0}.closed li{display:grid;gap:var(--s1);padding:var(--s3) var(--s4)}.cite>b small{font-weight:400}.halls{display:grid;gap:var(--s6)}.halls>section{display:grid;gap:var(--s3)}.level{margin-top:var(--s6)}.shot .say{gap:var(--s4)}.sign{display:flex;align-items:center;gap:var(--s4)}.sign .hold{margin:var(--s1)}
 /* AI의 말이 맞았는지 */
 [data-wipe]{border-color:transparent;background:none;color:var(--soft);font-weight:400;text-decoration:underline;text-underline-offset:3px}
 .ask-row{display:flex;align-items:center;gap:var(--s2)}.ask-row p{flex:1;font-size:var(--t1);line-height:1.45}.ask-row .btn{padding-inline:var(--s3)}.my-check{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) 0;font-size:var(--t1);line-height:1.5}.my-check p{flex:1}
@@ -224,3 +224,5 @@ li:nth-child(3n) .hold{border-radius:44% 56% 40% 60%/55% 62% 38% 45%;transform:r
 /* 초점이 휴대폰의 아래 메뉴 뒤로 숨지 않게 한다. 날짜 칸은 안쪽 칸에 초점이 가도 테두리를 보인다. */
 @media(max-width:899.98px){html{scroll-padding-bottom:calc(5.25rem + env(safe-area-inset-bottom))}}
 input:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.mat .err{color:#ffb9ad}
+.look{display:grid;gap:var(--s2);padding-block:var(--s3)}

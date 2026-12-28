@@ -1,22 +1,22 @@
 import { $, me, onMe, openMe, minutes, startColor, wallOf, visits, sinceOf, sinceText, checked, check, score, store, week as dates, goDay, iso } from "./ui.js";
 import { gyms, grades } from "./data.js";
-import { colorNames, pickScore, daysBetween, settingDay, newsAge, turnDay } from "./core.js";
-import { DAY, canAsk, dayButton, link, sorts, gymRow, scene, weekBoard } from "./parts.js";
+import { colorNames, byNews, byPick, daysBetween, settingDay, turnDay } from "./core.js";
+import { DAY, canAsk, dayButton, josa, link, sorts, gymRow, scene, weekBoard } from "./parts.js";
 const board = $("#board"), daysBox = $("#days"), FEW = 6;
 let at = Math.max(0, dates.findIndex((d) => iso(d) === iso(goDay() ?? dates[0]))), on = location.hash.split(",")[1] ?? "", rows = [], all = !!history.state?.all, sort = store.get("sort") === "near" ? "near" : "pick", want = "", cut = null; // on: 세팅판에서 고른 암장, cut: 방금 "달랐어요"를 눌러 뺀 암장
 const name = (i) => (i === 0 ? "오늘" : i === 1 ? "내일" : `${DAY[dates[i].getDay()]}요일`), by = () => (me.station ? sort : "new");
 
 // 고른 날에 맞춰 줄을 세운다. 칸을 누를 때는 부르지 않는다. 누른 줄이 다른 데로 가면 안 된다.
 function order() {
-  const min = minutes(), far = (r) => r.min ?? 999, old = (r) => newsAge(r.wall);
-  rows = gyms.map((g) => { const r = { g, wall: wallOf(g, dates[at]), min: min(g), every: g.every?.v, since: sinceOf(g, dates[at]) }; return { ...r, score: pickScore(r) }; })
-    .sort((a, b) => (by() === "pick" ? a.score - b.score : by() === "near" ? far(a) - far(b) || old(a) - old(b) : old(a) - old(b) || far(a) - far(b)) || (b.g.plan?.answers ?? 0) - (a.g.plan?.answers ?? 0));
+  const min = minutes(), far = (r) => r.min ?? 999;
+  rows = gyms.map((g) => ({ g, wall: wallOf(g, dates[at]), min: min(g), every: g.every?.v, since: sinceOf(g, dates[at]) }))
+    .sort((a, b) => (by() === "pick" ? byPick(a, b) : by() === "near" ? far(a) - far(b) : byNews(a.wall, b.wall) || far(a) - far(b)) || (b.g.plan?.answers ?? 0) - (a.g.plan?.answers ?? 0));
 }
 function draw() {
   daysBox.innerHTML = dates.map((d, i) => dayButton(d, i, at)).join("");
   const list = rows.filter((r, i) => r.wall || (by() !== "new" && i < 3)).map((r) => ({ ...r, color: startColor(r.g.key), week: dates.map((d) => wallOf(r.g, d)) })), rest = rows.filter((r) => !list.some((x) => x.g === r.g)); // 요일을 모르는 곳은 세 손가락에 들 때만 판에 올린다
   const top = list.find((r) => r.g.id === on) ?? list[0], wall = top.week[at];
-  $("#scene").innerHTML = scene(top.g, { color: top.color, colors: colorNames(grades.brands[top.g.key]), wall, when: name(at), on: at ? iso(dates[at]) : "", instead: top.g.id === on && settingDay(wall) && rows.find((r) => r.wall && !settingDay(r.wall)), ask: canAsk(top.g, wall, !at) ? checked(top.g, turnDay(top.g.days, dates[0])) : null });
+  $("#scene").innerHTML = scene(top.g, { color: top.color, colors: colorNames(grades.brands[top.g.key]), wall, when: name(at), on: at ? iso(dates[at]) : "", instead: top.g.id === on && settingDay(wall) && rows.map((r) => ({ ...r, wall: r.g === top.g ? null : wallOf(r.g, dates[at]) })).find((r) => r.wall && !settingDay(r.wall)), ask: canAsk(top.g, wall, !at) ? checked(top.g, turnDay(top.g.days, dates[0])) : null });
   shown = { ...top, wall }; drawSaid();
   const why = by() === "pick" && top === list[0] && reason(rows);
   $("#sorts").innerHTML = sorts([["pick", "추천 순"], ["near", "가까운 순"]], sort === "near" && me.station ? "near" : "pick");
@@ -42,12 +42,12 @@ function answer(e) {
   (cut ? $("#said") : $("#scene")).querySelector("[data-check]")?.focus({ preventScroll: true });
 }
 $("#said").onclick = $("#scene").onclick = answer;
-// 맨 위에 둔 까닭을 가장 새 문제인 곳, 가장 가까운 곳과 견주어 말한다
+// 맨 위에 둔 까닭을 가장 가까운 곳, 가장 새 문제인 곳과 견주어 말한다. 맨 위가 세팅하는 곳이거나 요일을 모르는 곳이면(아는 곳이 없을 때뿐이다) 말하지 않는다.
 function reason([top, ...rest]) {
-  const all = [top, ...rest], fresh = all.filter((r) => r.wall && !settingDay(r.wall)).sort((a, b) => a.wall.n - b.wall.n || a.min - b.min)[0], near = [...all].sort((a, b) => a.min - b.min)[0];
-  if (settingDay(top.wall)) return "";
-  if (fresh && top.g !== fresh.g && fresh.min - top.min >= 5) return `${top.g.name}이 문제가 가장 새로운 ${fresh.g.name}보다 ${fresh.min - top.min}분 가까워요.`;
-  if (top.wall && near.wall && top.g !== near.g && near.wall.n > top.wall.n) return `${top.g.name}은 가장 가까운 ${near.g.name}보다 ${top.min - near.min}분 멀지만 문제가 ${near.wall.n - top.wall.n}일 더 새로워요.`;
+  if (!top.wall || settingDay(top.wall) || top.min == null) return "";
+  const there = rest.filter((r) => r.min != null), near = there.sort((a, b) => a.min - b.min)[0], fresh = there.filter((r) => r.wall && !settingDay(r.wall)).sort((a, b) => a.wall.n - b.wall.n || a.min - b.min)[0], un = (g) => `${g.name}${josa(g.name, "은", "는")}`;
+  if (near && near.min < top.min) return settingDay(near.wall) ? `가장 가까운 ${un(near.g)} ${name(at)} 세팅하는 날이라 뒤로 뒀어요.` : !near.wall ? `가장 가까운 ${un(near.g)} 새 문제 나오는 날을 몰라 뒤로 뒀어요.` : near.wall.n > top.wall.n ? `${un(top.g)} 가장 가까운 ${near.g.name}보다 ${top.min - near.min}분 멀지만 문제가 ${near.wall.n - top.wall.n}일 더 새로워요.` : "";
+  if (fresh && fresh.wall.n < top.wall.n && fresh.min - top.min >= 5) return `${un(top.g)} 문제가 가장 새로운 ${fresh.g.name}보다 ${fresh.min - top.min}분 가까워요.`;
   return "";
 }
 // 다녀온 암장: 그 뒤로 새 문제가 많이 나온 곳부터

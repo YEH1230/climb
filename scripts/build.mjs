@@ -202,7 +202,7 @@ const swapOf = (k, c) => { const t = foil(grades, k, c); return swapCard(grades.
 const noData = Object.values(grades.brands).filter((b) => !b.colors.length).map((b) => `<p><b>${b.name}</b>: ${link(b.hintUrl, b.hint)}</p>`).join("");
 page("color/index.html", {
   title: "더클라임 파랑은 피커스에서 무슨 색? 암장 색 비교표 | 새벽", desc: "서울 클라이밍장의 난이도 색을 같은 높이에 맞춰 보여 드려요. 평소 푸는 색을 누르면 다른 암장에서 처음 풀 색이 나와요.",
-  h1: "처음 가는 암장, 무슨 색부터 풀까요?", lead: "같은 높이의 색이 비슷한 난이도예요. 칸을 누르면 내 색이 바뀌어요.", tabs: "color",
+  h1: "처음 가는 암장, 무슨 색부터 풀까요?", lead: "같은 높이의 색이 비슷한 난이도예요. 칸을 눌러 견줘 보세요.", tabs: "color",
   body: cols(`${sign}${wall}<p class="note" id="split"></p>`, `<section id="result"><h2>더클라임 ${tape("파랑")}을 푼다면</h2>${convTable(convRows("theclimb", "파랑"))}</section><section><h2>친구에게 알려 줄 색</h2><div class="card" id="swap">${swapOf("theclimb", "파랑")}</div></section><div class="folds">${fold("이 표는 어떻게 만들었나요?", `<p>${link(grades.source.url, "클라이머들이 채운 비교표")}(${dateText(grades.source.checked)} 확인)로 맞춘 대략이에요. 암장이 정한 환산이 아니에요.</p>${gen ? `<p>최근 ${weeks}주 AI 답변 ${gen.answers.length}개 가운데 색 이름을 말한 것은 ${gen.answers.filter((a) => a.color).length}개뿐이라 AI의 말로는 맞출 수 없었어요.</p>` : ""}<p>손상원과 신촌담장은 색 순서 자료가 아직 부족해요.</p>${noData}`)}</div>`, "even"), script: "color.js", foot: "gyms" });
 for (const [k, b] of graded) for (const c of colorNames(b)) {
   const col = colorSpot(b, c), listed = b.colors.includes(col);

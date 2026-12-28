@@ -1,4 +1,4 @@
-import { recommend, encodeCrew, decodeCrew, newsAge } from "./core.js";
+import { recommend, encodeCrew, decodeCrew, dateSlip, turnOf } from "./core.js";
 import { $, tell, me, hasColor, graph, picker, station, stationList, wallOf, iso, addCalendar, copy } from "./ui.js";
 import { gyms, grades } from "./data.js";
 import { cycle, esc, fold, gymRow, stop, tape } from "./parts.js";
@@ -23,16 +23,20 @@ function blank() {
   pick = mine ? { brand: me.brand, color: me.color } : { brand: members.at(-1)?.brand ?? me.brand, color: null };
   picker($("#pick"), pick, (v) => { pick = v; err.textContent = ""; });
 }
+// 가는 날이 비었거나 지났으면 그 까닭
+const last = new Date(); last.setFullYear(last.getFullYear() + 1);
+const slip = () => ({ none: "날짜가 비어 있어요. 고르면 그날 갈 곳을 다시 골라 드려요.", early: "이미 지난 날이에요. 오늘이나 그 뒤로 골라 주세요.", late: "1년 안의 날짜로 골라 주세요." })[dateSlip(date.value, iso(new Date()), iso(last))] ?? "";
 const fitText = (f) => (f.match ?? f.start ? `난이도 ${f.match ?? f.start}부터` : "풀 색 부족");
 function draw() {
   $("#many").textContent = demo() ? (open ? "" : "예시 2명") : `${members.length}명`; more.textContent = demo() ? "같이 갈 사람 넣기" : "한 명 더 넣기";
   $("#members").innerHTML = demo() ? DEMO.map((m) => `<li><b>${m.name}</b><span class="meta">${stop(m.station)} 출발</span><span>${grades.brands[m.brand].name} ${tape(m.color)}</span></li>`).join("") : members.map((m, i) => `<li><span class="gym-main"><b>${esc(m.name)}</b><span class="meta">${stop(m.station)} 출발</span><span>${grades.brands[m.brand].name} ${tape(m.color)}</span></span><button type="button" class="btn sub" data-i="${i}" aria-label="${esc(m.name)} 빼기">빼기</button></li>`).join("");
   $("#members").hidden = demo() && open; form.hidden = !open; more.hidden = open;
   if (members.length === 1) { out.innerHTML = `<div class="card"><h2>한 명만 더 넣어 주세요</h2><p>이름, 출발역, 평소 푸는 색을 넣으면 여기에 같이 갈 암장이 나와요.</p></div>`; return tell("한 명 넣음. 한 명만 더 넣어 주세요"); }
+  if (slip()) { top = []; out.innerHTML = `<div class="card"><h2>가는 날을 다시 골라 주세요</h2><p>${slip()}</p></div>`; return tell("가는 날을 다시 골라 주세요"); }
   const { ranked, unknown } = recommend({ gyms, grades, graph, members: team() }), when = new Date(`${date.value}T12:00`);
-  // 새 문제 나오는 날을 아는 곳은 최근일수록 앞으로 당긴다(하루에 2분꼴).
-  const fresh = (g) => { const w = wallOf(g, when); return w ? Math.max(0, 7 - newsAge(w)) * 2 : g.every ? 4 / g.every.v : 0; }; // 요일을 모르면 주기만큼만
-  top = ranked.sort((a, b) => a.score - fresh(a.gym) - (b.score - fresh(b.gym))).slice(0, 3);
+  // 차례는 다른 화면과 같다: 새 문제 날을 아는 곳, 그날 세팅하는 곳, 모르는 곳. 같은 차례 안에서는 최근에 바뀐 곳을 앞으로 당긴다(하루에 2분꼴).
+  const news = new Map(ranked.map((r) => [r, wallOf(r.gym, when)])), late = (r) => { const w = news.get(r), e = r.gym.every; return r.score - (w ? Math.max(0, 7 - w.n) * 2 : e ? 4 / e.v : 0); };
+  top = ranked.sort((a, b) => turnOf(news.get(a)) - turnOf(news.get(b)) || late(a) - late(b)).slice(0, 3);
   out.innerHTML = `<h2>${demo() ? "예시: 두 명이 같이 가기 좋은 곳" : "같이 가기 좋은 곳"}</h2>${demo() ? `<p class="note">한 명이라도 넣으면 예시는 사라져요.</p>` : ""}<ul class="picks">${top.map((r, i) => `${gymRow(r.gym, { up: "../", many: true, wall: wallOf(r.gym, when), day: "그날", on: date.value, tags: [`가장 먼 사람 ${r.max}분`, ...(!wallOf(r.gym, when) && r.gym.every ? [`요일은 몰라요. 문제가 ${cycle(r.gym.every.v)} 바뀐대요`] : [])], more: people(r, i) })}`).join("")}</ul>
 ${demo() ? "" : `<button type="button" class="btn wide" id="share">이 모임 링크 복사하기</button><p class="note">받은 사람이 자기 정보를 넣으면 링크가 바뀌어요. 이름과 역은 링크 안에만 있어요.</p>`}
 ${fold("시간은 어떻게 셌나요?", `<p>정거장 2분, 환승 5분으로 셈한 대략이에요.${unknown.length ? ` 색 자료가 부족한 ${unknown.map((u) => u.gym.name).join(", ")}은 뺐어요.` : ""}</p>`)}`;
@@ -53,9 +57,10 @@ $("#members").onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b)
 out.onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.id === "share") copy(b, location.href);
-  if (b.dataset.cal) addCalendar(top[b.dataset.cal].gym, date.value);
+  if (b.dataset.cal) { addCalendar(top[b.dataset.cal].gym, date.value); b.textContent = "달력 파일을 내려받았어요"; tell("달력 파일을 내려받았어요"); }
   if (b.dataset.copy) { const r = top[b.dataset.copy]; copy(b, `${date.value} ${r.gym.name} 어때?\n${members.map((m, i) => `${m.name}: ${r.minutes[i] ? `지하철 약 ${r.minutes[i]}분` : "바로 근처"}, ${fitText(r.fits[i])}`).join("\n")}\n${location.href}`); }
 };
-date.onchange = () => date.value && save();
+date.min = iso(new Date()); date.max = iso(last);
+date.onchange = save;
 addEventListener("hashchange", () => { read(); blank(); draw(); });
 form.append(stationList("st")); read(); blank(); draw();

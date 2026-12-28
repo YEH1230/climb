@@ -177,7 +177,7 @@ send.onclick = async () => {
     const file = await poster();
     if (navigator.canShare?.({ files: [file] })) try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === "AbortError") return; }
     const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    say("그림을 저장했어요", tag() ? "내려받은 파일에서 볼 수 있어요." : "아래에서 난이도 표시의 색을 고르면 그 색도 함께 적혀요.");
+    say("그림을 저장했어요", tag() || !picked ? "내려받은 파일에서 볼 수 있어요." : "아래에서 난이도 표시의 색을 고르면 그 색도 함께 적혀요.");
   } catch { say("그림을 만들지 못했어요", "다시 눌러 주세요."); }
   finally { send.disabled = false; }
 };
@@ -185,17 +185,17 @@ wide.oninput = () => taps.length && light();
 
 // 난이도 표시의 색을 고르면 내 수준과 견준다. 홀드 색으로는 난이도를 말하지 않는다.
 function verdict() {
-  pal.innerHTML = tapes(colors(), mark, "난이도 표시의 색");
-  if (!mark) { level.innerHTML = ""; return; }
+  pal.innerHTML = picked ? tapes(colors(), mark, "난이도 표시의 색") : `<p class="note">지금 있는 암장을 먼저 고르면 그 암장의 색이 나와요.</p>`;
+  if (!mark || !picked) { level.innerHTML = ""; return; }
   const list = colors(), r = toBrand(here), at = list.indexOf(mark), mineAt = r.match ? list.indexOf(r.match) : r.beyond === "hard" ? -1 : list.length, gap = mineAt - at; // 양수면 이 표시가 내 색보다 어렵다
   const [head, tip] = gap === 0 ? ["딱 내 수준이에요", "바로 풀어 보세요."] : gap === 1 ? ["한 단계 위예요", "도전할 만해요."] : gap > 1 ? [`${gap}단계 위예요`, "오늘은 구경만 하세요."] : gap === -1 ? ["한 단계 아래예요", "먼저 풀기 좋아요."] : [`${-gap}단계 아래예요`, "가볍게 풀 수 있어요."];
   level.innerHTML = `<p><b>${tape(mark)} 표시는 ${head}.</b> ${tip}</p>`;
 }
 pal.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; mark = b.dataset.v; history.replaceState({ mark }, ""); verdict(); pal.querySelector("[aria-pressed=true]").focus(); };
 function gym() {
-  for (const b of hereBox.querySelectorAll("[data-v]")) b.setAttribute("aria-pressed", b.dataset.v === here);
-  const c = mine(); if (mark && !colors().includes(mark)) mark = null;
-  $("#find").innerHTML = c ? `${tape(c)} 표시가 붙은 시작 홀드를 찾으세요.` : "이 암장에는 내 색보다 쉬운 색만 있어요. 가장 어려운 표시부터 찾아보세요.";
+  for (const b of hereBox.querySelectorAll("[data-v]")) b.setAttribute("aria-pressed", b.dataset.v === picked);
+  const c = mine(); if (mark && !(picked && colors().includes(mark))) mark = null;
+  $("#find").innerHTML = !picked ? "지금 있는 암장을 고르면 찾을 표시의 색을 알려 드려요." : c ? `${tape(c)} 표시가 붙은 시작 홀드를 찾으세요.` : "이 암장에는 내 색보다 쉬운 색만 있어요. 가장 어려운 표시부터 찾아보세요.";
   verdict(); if (mode === "practice") practice();
 }
 hereBox.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; here = picked = b.dataset.v; spot = null; store.set("here", here); gym(); };

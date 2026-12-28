@@ -1,8 +1,8 @@
 // 암장 두세 곳을 나란히 놓고, 차이가 나는 점을 먼저 말한다
 import { $, onMe, tell, byId, graph, minutes, startColor, wallOf, visits, sinceOf, sinceText, copy } from "./ui.js";
 import { gyms, wants } from "./data.js";
-import { minutesFrom, seek } from "./core.js";
-import { ago, chips, cycle, hold, tape, trip } from "./parts.js";
+import { minutesFrom, seek, settingDay } from "./core.js";
+import { ago, chips, cycle, hold, josa, tape, trip } from "./parts.js";
 const MAX = 3, form = $("#put"), input = $("#gym"), err = form.querySelector(".err"), out = $("#out"), picked = $("#picked"), near = $("#near");
 const read = () => [...new Set(location.hash.slice(1).split(","))].map(byId).filter(Boolean).slice(0, MAX);
 let on = read();
@@ -14,14 +14,20 @@ const best = (list, get, gap) => { // 하나만 뚜렷하게 앞설 때 그 암�
   return l.length === list.length && l.length > 1 && get(l[1]) - get(l[0]) >= gap ? [l[0], get(l[1]) - get(l[0])] : null;
 };
 function points(rows) {
-  const close = best(rows, (r) => r.min, 4), fresh = best(rows, (r) => r.wall?.n, 1), cheap = best(rows, (r) => (r.g.paid?.v.length === 1 ? r.g.paid.v[0] : null), 500), easy = rows.filter((r) => r.g.feel?.v < 0), hard = rows.filter((r) => r.g.feel?.v > 0);
+  const close = best(rows, (r) => r.min, 4), today = rows.filter((r) => settingDay(r.wall)), fresh = today.length ? null : best(rows, (r) => r.wall?.n, 1), cheap = best(rows, (r) => (r.g.paid?.v.length === 1 ? r.g.paid.v[0] : null), 500), easy = rows.filter((r) => r.g.feel?.v < 0), hard = rows.filter((r) => r.g.feel?.v > 0);
   return [
     close && `<b>${close[0].g.name}</b>이 지하철로 ${close[1]}분 더 가까워요.`,
+    ...today.map((r) => `<b>${r.g.name}</b>${josa(r.g.name, "은", "는")} 오늘 세팅하는 날이래요. 그 벽은 못 쓸 수 있어요.`),
     fresh && `<b>${fresh[0].g.name}</b>의 문제가 ${fresh[1]}일 더 새로워요.`,
     cheap && `<b>${cheap[0].g.name}</b> 일일권이 ${cheap[1].toLocaleString("ko")}원 싸대요.`,
     ...easy.map((r) => `<b>${r.g.name}</b>은 난이도가 쉬운 편이래요.`), ...hard.map((r) => `<b>${r.g.name}</b>은 난이도가 어려운 편이래요.`),
     ...wants.filter((w) => w.key !== "fresh").flatMap((w) => { const has = rows.filter((r) => r.g.why[w.key]); return has.length === 1 && has[0].g.why[w.key].n > 1 ? [`${w.label} 이야기는 <b>${has[0].g.name}</b>에만 있어요.`] : []; }),
   ].filter(Boolean);
+}
+// 갈리는 점을 찾지 못했을 때. 값을 모르는 것과 값이 비슷한 것은 다르므로, 무엇을 몰라서 견주지 못했는지 말한다.
+function even(rows) {
+  const miss = [["새 문제가 나온 날", (r) => r.wall], ["가는 시간", (r) => r.min != null], ["일일권", (r) => r.g.paid?.v.length === 1]].filter(([, f]) => !rows.every(f)).map(([n]) => n);
+  return miss.length ? `${miss.join(", ")}${josa(miss.at(-1), "은", "는")} 한쪽이라도 몰라서 견주지 못했어요. 아래 표에서 아는 것만 보세요.` : "가는 시간과 새 문제, 일일권이 비슷해요. 가까운 곳으로 가도 좋아요.";
 }
 function draw() {
   picked.hidden = !on.length; form.hidden = on.length >= MAX;
@@ -33,7 +39,7 @@ function draw() {
   if (on.length === 1) { out.innerHTML = `<div class="card"><h2>한 곳만 더 골라 주세요</h2><p>새 문제, 가는 시간, 일일권, 처음 풀 색을 나란히 보여 드려요.</p></div>`; return tell(`${on[0].name} 넣음. 한 곳만 더 골라 주세요`); }
   const demo = !on.length, rows = (demo ? DEMO : on).map((g) => ({ g, wall: wallOf(g), min: min(g), v: visits(g.id)[0], since: sinceOf(g) })), diff = points(rows);
   const line = (name, f) => { const cells = rows.map(f); return cells.some(Boolean) ? `<tr><th scope="row">${name}</th>${cells.map((c) => `<td>${c || `<small>모름</small>`}</td>`).join("")}</tr>` : ""; };
-  out.innerHTML = `<h2>${demo ? "예시: AI 답변에 자주 나온 두 곳" : "이런 점이 달라요"}</h2>${demo ? `<p class="note">암장을 하나라도 고르면 예시는 사라져요.</p>` : ""}<div class="card">${diff.length ? `<ul class="group">${diff.map((d) => `<li>${d}</li>`).join("")}</ul>` : `<p>알려진 정보로는 비슷해요. 가까운 곳으로 가도 좋아요.</p>`}</div>
+  out.innerHTML = `<h2>${demo ? "예시: AI 답변에 자주 나온 두 곳" : "이런 점이 달라요"}</h2>${demo ? `<p class="note">암장을 하나라도 고르면 예시는 사라져요.</p>` : ""}<div class="card">${diff.length ? `<ul class="group">${diff.map((d) => `<li>${d}</li>`).join("")}</ul>` : `<p>${even(rows)}</p>`}</div>
 <table class="vs"><thead><tr><td></td>${rows.map(({ g, wall }) => `<th scope="col">${hold(startColor(g.key), wall?.n ?? null)}<a href="../gym/${g.id}/">${g.name}</a></th>`).join("")}</tr></thead><tbody>${[
     line("처음 풀 색", ({ g }) => { const c = startColor(g.key); return c && tape(c); }),
     line("새 문제", ({ g, wall }) => (wall ? `<b>${ago(wall.n)}</b>` : g.every ? `${cycle(g.every.v)} 바뀐대요` : "")),
