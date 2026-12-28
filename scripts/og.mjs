@@ -10,7 +10,8 @@ import { swapCard, wallArt } from "../src/parts.js";
 const root = fileURLToPath(new URL("..", import.meta.url)), J = (f) => JSON.parse(fs.readFileSync(path.join(root, "data", f)));
 const grades = J("grades.json").brands, { gyms } = J("gyms.json"), out = path.join(root, "src/og"), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "og-"));
 // 화면과 같은 벽 그림과 색 카드를 쓴다. 날짜가 바뀌어도 맞도록 새 문제가 나온 지 며칠인지는 그리지 않는다.
-const css = fs.readFileSync(path.join(root, "src/style.css"), "utf8").replace(/@font-face\{[^}]*\}/g, "");
+const all = fs.readFileSync(path.join(root, "src/style.css"), "utf8"), css = all.replace(/@font-face\{[^}]*\}/g, "");
+const faces = all.match(/@font-face\{[^}]*Pretendard[^}]*\}/g).join("").replaceAll("url(font/", `url(file://${root}src/font/`);
 const startOf = (key) => { const l = grades[key].colors; if (!l.length) return null; if (key === "theclimb") return "파랑"; const r = convert({ brands: grades }, "theclimb", "파랑", key); return r.match ?? r.start; };
 const jobs = [];
 // list: 벽에 붙은 난이도 표시의 색(맨 앞이 켜진 문제), card: 벽 대신 놓는 색 카드
@@ -36,8 +37,8 @@ const only = process.argv[2]; // 앞 글자가 같은 것만: node scripts/og.mj
 for (const [name, title, sub, list, card] of jobs) {
   if (only && !name.startsWith(only)) continue;
   const f = path.join(tmp, "a.html");
-  fs.writeFileSync(f, `<!doctype html><meta charset="utf-8"><style>${[["regular", 400], ["bold", 700]].map(([f, w]) => `@font-face{font-family:P${w};src:url(file://${root}src/font/${f}.woff2)}@font-face{font-family:P${w}m;src:url(file://${root}src/font/${f}-more.woff2)}`).join("")}${css}
-body{margin:0;padding:0;width:1200px;height:630px;overflow:hidden;background:var(--wall1);font-family:P400,P400m,sans-serif}h1,b,p b{font-family:P700,P700m}svg{position:absolute;right:0;top:0;width:600px;height:630px}h1{position:absolute;left:64px;top:150px;font-size:74px;line-height:1.18;white-space:nowrap}.sub{position:absolute;left:64px;top:352px;font-size:32px;line-height:1.5;color:var(--soft)}.name{position:absolute;left:64px;top:56px;font-size:36px}.src{position:absolute;left:64px;bottom:48px;font-size:26px;color:var(--soft)}
+  fs.writeFileSync(f, `<!doctype html><meta charset="utf-8"><style>${faces}${css}
+body{margin:0;padding:0;width:1200px;height:630px;overflow:hidden;background:var(--wall1);font-family:Pretendard,sans-serif}h1,b,p b{font-weight:700}svg{position:absolute;right:0;top:0;width:600px;height:630px}h1{position:absolute;left:64px;top:150px;font-size:74px;line-height:1.18;white-space:nowrap}.sub{position:absolute;left:64px;top:352px;font-size:32px;line-height:1.5;color:var(--soft)}.name{position:absolute;left:64px;top:56px;font-size:36px}.src{position:absolute;left:64px;bottom:48px;font-size:26px;color:var(--soft)}
 .swap{position:absolute;right:0;top:0;width:620px;height:630px;border-radius:0}.swap p{padding:40px 28px}.swap b{font-size:84px}.swap small{font-size:30px}</style>${card ?? wallArt(list[0], list.filter(Boolean), list[0] ? 0 : null)}<b class="name">새벽</b><h1>${title}</h1><p class="sub">${sub}</p>${/^(color|photo)/.test(name) ? "" : `<p class="src">AI 답변 출처: GenRank.com</p>`}`);
   execFileSync(process.env.CHROME || "google-chrome", ["--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--window-size=1200,630", `--screenshot=${path.join(out, `${name}.png`)}`, `file://${f}`], { stdio: "ignore" });
 }

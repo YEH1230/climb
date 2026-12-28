@@ -15,7 +15,7 @@ function read() {
   if (/^\d{4}-\d\d-\d\d$/.test(o?.d)) date.value = o.d;
   open = members.length === 1;
 }
-function save() { history.replaceState(null, "", members.length ? `#${encodeCrew({ d: date.value, m: members.map((m) => [m.name, m.station, m.brand, m.color]) })}` : location.pathname); draw(); }
+function save() { history.replaceState(null, "", members.length || date.value !== iso(sat) ? `#${encodeCrew({ d: date.value, m: members.map((m) => [m.name, m.station, m.brand, m.color]) })}` : location.pathname); draw(); }
 // 새로 넣을 칸. 첫 사람의 역과 색은 내 정보로 채워 둔다. 링크를 받은 사람도 읽으므로 이름은 직접 적는다.
 function blank() {
   const mine = !members.length && me.known;

@@ -79,6 +79,20 @@ test("한 문제만 켜기: 뺀 자리의 홀드만 꺼지고, 자리를 지우�
   assert.ok(Math.max(...cut.d.slice(i, i + 3)) - Math.min(...cut.d.slice(i, i + 3)) <= 1, "뺀 홀드는 회색");
   assert.deepEqual(run([]).d, all.d); assert.equal(run([{ x: 0, y: 0 }]).count, all.count); // 꺼진 곳을 가리켜도 그대로
 });
+test("역 이름: 줄임말, 띄어쓰기, 한글로 바꾸지 않고 친 말을 받는다", () => {
+  const at = (s) => c.stationOf(graph.stations, s);
+  assert.deepEqual(["홍대", "강남역", " 잠실 새내 ", "서울", "서울역", "rkdskadur", "구디"].map(at), ["홍대입구", "강남", "잠실새내", "서울역", "서울역", "강남", "구로디지털단지"]);
+  assert.equal(at("종로"), "종로"); // 종로3가와 종로5가 가운데 정할 수 없으면 그대로 둔다
+  assert.deepEqual(["ejzmffkdla", "dlwkd", "Ehr", "abc1!", "qwe"].map(c.unkey), ["더클라임", "이장", "똑", "", ""]);
+});
+test("암장 찾기: 줄임말, 앞뒤가 바뀐 말, 영문 이름과 오타를 같은 암장으로 읽는다", () => {
+  const find = (s, by = "exact") => { const q = c.seek(s, graph.stations); return gyms.filter(q[by]).map((g) => g.id); };
+  for (const s of ["더클 강남", "더클강남", "강남 더클라임", "더클라이밍 강남점", "The Climb 강남", "ejzmf rkdska"]) assert.deepEqual(find(s), ["theclimb-gangnam"], s);
+  assert.deepEqual(find("클팍 성수"), ["park-seongsu"]); assert.deepEqual(find("피커즈 신촌"), ["peakers-sinchon"]); assert.deepEqual(find("서울 숲 잠실"), ["seoulforest-jamsil"]);
+  assert.deepEqual(find("홍대", "hit"), ["theclimb-yeonnam"]); // 이름에 없으면 역으로
+  assert.deepEqual(find("서울숲역", "hit"), []); assert.equal(c.seek("서울숲역", graph.stations).at, "서울숲"); // 역이라고 하면 브랜드가 아니다
+  assert.equal(c.seek("  ", graph.stations).empty, true); assert.deepEqual(find("없는암장", "hit"), []);
+});
 test("체감 보정은 더 쉬운 색으로 옮긴다", () => {
   assert.equal(c.convert(grades, "theclimb", "빨강", "seoulforest", 4).split.table, "남색");
 });

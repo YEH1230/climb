@@ -1,20 +1,19 @@
-import { $, graph, station, me, onMe, openMe, minutes, startColor, wallOf, store } from "./ui.js";
+import { $, graph, me, onMe, openMe, minutes, startColor, wallOf, store } from "./ui.js";
 import { gyms, wants, closed, dayAsk } from "./data.js";
-import { norm, nearby, newsAge } from "./core.js";
+import { seek, nearby, newsAge } from "./core.js";
 import { dayBy, sorts, cite, stop, fold, gymRow, dayText } from "./parts.js";
 const box = $("#wants"), word = $("#word"), out = $("#found"), FEW = 8, up = location.pathname.replace(/\/$/, "").endsWith("/find") ? "../" : "../../";
-const hash = location.hash.slice(1).split(",").filter((k) => wants.some((w) => w.key === k));
-const on = new Set(hash.length ? hash : [...box.querySelectorAll("[aria-pressed=true]")].map((b) => b.dataset.v));
+const preset = [...box.querySelectorAll("[aria-pressed=true]")].map((b) => b.dataset.v), on = new Set();
 const label = (k) => wants.find((w) => w.key === k).label;
-let all = false, sort = me.station && store.get("find-sort") !== "new" ? "near" : "many", wantNear = false;
+let all = !!history.state?.all, sort = me.station && store.get("find-sort") !== "new" ? "near" : "many", wantNear = false;
 
 function draw() {
   for (const b of box.children) b.setAttribute("aria-pressed", on.has(b.dataset.v));
   if (!me.station) sort = "many";
-  const min = minutes(), typed = word.value.trim().replace(/역$/, ""), q = norm(typed) || typed, far = (r) => r.min ?? 999;
-  const at = station(word.value), hub = graph.stations.has(at) ? nearby(graph, gyms, at) : null; // 역 이름을 적으면 그 역에서 가까운 곳
-  const shut = q.length > 1 ? closed.filter((c) => norm(c.name).includes(q)) : [];
-  const list = gyms.filter((g) => !q || hub?.has(g.id) || norm(`${g.name}${g.aka ?? ""}`).includes(q) || norm(g.station).includes(q) || norm(g.addr).includes(q)).map((g) => {
+  const min = minutes(), q = seek(word.value, graph.stations), far = (r) => r.min ?? 999;
+  const at = q.at, hub = at ? nearby(graph, gyms.filter(q.mine), at) : null; // 역 이름을 적으면 그 역에서 가까운 곳
+  const shut = !q.empty && word.value.trim().length > 1 ? closed.filter(q.exact) : [];
+  const list = gyms.filter((g) => q.empty || hub?.has(g.id) || q.hit(g)).map((g) => {
     const wall = wallOf(g), hit = [...on].filter((k) => (k === "fresh" ? wall && wall.n <= 2 : g.why[k]));
     return { g, wall, hit, min: hub ? hub.get(g.id) ?? null : min(g), n: hit.reduce((s, k) => s + (g.why[k]?.n ?? 0), 0) };
   }).filter((r) => !on.size || r.hit.length).sort((a, b) => b.hit.length - a.hit.length || (sort === "near" || hub ? far(a) - far(b) : b.n - a.n || newsAge(a.wall) - newsAge(b.wall)));
@@ -33,14 +32,24 @@ box.onclick = (e) => {
   const b = e.target.closest("[data-v]"); if (!b) return;
   e.preventDefault(); const k = b.dataset.v; on.has(k) ? on.delete(k) : on.add(k); all = false; note(); draw();
 };
-const note = () => history.replaceState(null, "", `${location.pathname}${on.size ? `#${[...on]}` : ""}`);
+// 고른 조건과 적은 말은 주소의 #에 둔다: #learn,wash&q=강남. 이 화면의 처음 조건과 같으면 적지 않고, 조건을 모두 뺐으면 any라고 적는다. 펼친 목록은 이 탭에만 기억한다.
+function note() {
+  const same = [...on].join() === preset.join(), q = word.value.trim(), h = (same ? "" : on.size ? [...on].join() : "any") + (q ? `&q=${encodeURIComponent(q)}` : "");
+  history.replaceState({ all }, "", `${location.pathname}${h && `#${h}`}`);
+}
+function read() {
+  const [keys, ...rest] = location.hash.slice(1).split("&"), q = rest.find((x) => x.startsWith("q=")); on.clear();
+  for (const k of keys ? keys.split(",") : preset) if (wants.some((w) => w.key === k)) on.add(k);
+  try { word.value = q ? decodeURIComponent(q.slice(2)) : ""; } catch { word.value = ""; }
+}
+addEventListener("hashchange", () => { read(); all = false; draw(); });
 box.onkeydown = (e) => { if (e.key === " ") { e.preventDefault(); e.target.click(); } };
-word.oninput = () => { all = false; draw(); };
+word.oninput = () => { all = false; note(); draw(); };
 out.onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.id === "all") { all = !all; draw(); return $("#all").focus(); }
+  if (b.id === "all") { all = !all; note(); draw(); return $("#all").focus(); }
   if (b.id === "reset") { on.clear(); word.value = ""; note(); draw(); return word.focus(); }
   if (b.dataset.v === "near" && !me.station) { wantNear = true; return openMe("출발역을 넣으면 가까운 곳부터 보여 드려요. 색은 나중에 골라도 돼요."); }
   sort = b.dataset.v; store.set("find-sort", sort === "near" ? "near" : "new"); draw(); out.querySelector(".sorts [aria-pressed=true]").focus();
 };
-onMe(() => { if (wantNear && me.station) store.set("find-sort", (sort = "near")); wantNear = false; draw(); });
+read(); onMe(() => { if (wantNear && me.station) store.set("find-sort", (sort = "near")); wantNear = false; draw(); });

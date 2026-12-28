@@ -4,7 +4,8 @@ import { grades } from "./data.js";
 import { swapBox } from "./swap.js";
 import { convTable, josa, rungs, splitText, tape } from "./parts.js";
 const wall = $(".wall"), band = $(".band"), man = $(".climber"), out = $("#result");
-let felt = "seoulforest"; const Y = rungs(graded.map(([, b]) => b));
+let felt = grades.brands[history.state?.felt]?.colors.length ? history.state.felt : "seoulforest";
+const Y = rungs(graded.map(([, b]) => b)); // 줄마다의 높이
 function draw() {
   const from = grades.brands[me.brand], c = colorSpot(from, me.color), res = Object.fromEntries(graded.map(([k]) => [k, toBrand(k)]));
   wall.classList.add("on"); band.hidden = false;
@@ -19,11 +20,11 @@ function draw() {
   if (r) man.style.transform = `translate(${r.right - w.left - 30}px, ${r.top - w.top + r.height / 2 - 24}px)`;
   man.dataset.c = me.color;
   $("#split").innerHTML = graded.filter(([k]) => k !== me.brand && res[k].split).map(([k, b]) => `${b.name}: ${splitText(res[k].split, (b.alt ?? from.alt)?.url)}${b.colors.some((c) => c[0] === res[k].match) ? "" : ` 비교표에 ${res[k].match} 칸이 없어 그림에는 켜지 않았어요.`}`).join("<br>");
-  const box = $("#swap"), before = box.querySelector("[aria-pressed=true]")?.dataset.v; // 고른 암장은 색을 바꿔도 그대로
+  const box = $("#swap"), before = box.querySelector("[aria-pressed=true]")?.dataset.v ?? location.hash.slice(1); // 고른 암장은 색을 바꿔도 그대로
   swapBox(box, { brand: me.brand, color: me.color }, new URL("../", location.href), before);
   out.innerHTML = `<h2>${from.name} ${tape(me.color)}${josa(me.color, "을", "를")} 푼다면</h2>${convTable(graded.filter(([k]) => k !== me.brand).map(([k, b]) => [b.name, res[k], feltOf(k) || feltOf(me.brand)]))}`;
 }
 wall.onclick = (e) => { const h = e.target.closest(".block"); if (!h || e.metaKey || e.ctrlKey) return; e.preventDefault(); setMe({ brand: h.dataset.b, color: h.dataset.c }); };
-const drawFelt = () => feltBox($("#felt"), felt, draw);
-$("#felt-gym").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; felt = b.dataset.v; for (const x of e.currentTarget.querySelectorAll("[data-v]")) x.setAttribute("aria-pressed", x === b); drawFelt(); };
+const drawFelt = () => { for (const x of $("#felt-gym").querySelectorAll("[data-v]")) x.setAttribute("aria-pressed", x.dataset.v === felt); feltBox($("#felt"), felt, draw); };
+$("#felt-gym").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; felt = b.dataset.v; history.replaceState({ felt }, ""); drawFelt(); };
 drawFelt(); onMe(draw); addEventListener("resize", draw);
