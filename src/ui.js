@@ -196,6 +196,7 @@ new MutationObserver(() => {
     if (modal && !shown(e)) continue; // 닫힌 창 안의 것
     const home = homes.find((h) => h.isConnected), like = same ? [...(home ?? document).querySelectorAll(same)].find(shown) : null, all = [...document.querySelectorAll(STOP)].filter(shown);
     const to = shown(e) ? e : like ?? (home && (all.find((x) => home.contains(x)) ?? all.find((x) => home.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING))) ?? all[0];
-    return to?.focus({ preventScroll: true });
+    to?.focus({ preventScroll: true });
+    return to?.scrollIntoView({ block: "nearest" }); // 다 보이면 움직이지 않고, 아래 메뉴에 가렸을 때만 조금 올린다
   }
 }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open", "class", "disabled"] });
