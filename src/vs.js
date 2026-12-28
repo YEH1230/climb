@@ -1,8 +1,8 @@
 // 암장 두세 곳을 나란히 놓고, 차이가 나는 점을 먼저 말한다
 import { $, onMe, tell, byId, graph, minutes, startColor, wallOf, visits, sinceOf, sinceText, copy } from "./ui.js";
-import { gyms, wants } from "./data.js";
+import { gyms, total, wants } from "./data.js";
 import { minutesFrom, seek, settingDay } from "./core.js";
-import { ago, chips, cycle, hold, josa, tape, trip } from "./parts.js";
+import { ago, chips, cited, cycle, hold, josa, link, tape, trip } from "./parts.js";
 const SAID = { learn: "추천한대요", room: "넓대요", endure: "있대요", wash: "있대요" }; // 조건마다 AI의 말을 옮기는 말끝
 const MAX = 3, form = $("#put"), input = $("#gym"), err = form.querySelector(".err"), out = $("#out"), picked = $("#picked"), near = $("#near");
 const read = () => [...new Set(location.hash.slice(1).split(","))].map(byId).filter(Boolean).slice(0, MAX);
@@ -43,13 +43,13 @@ function draw() {
   out.innerHTML = `<h2>${demo ? "예시: AI 답변에 자주 나온 두 곳" : "이런 점이 달라요"}</h2>${demo ? `<p class="note">암장을 하나라도 고르면 예시는 사라져요.</p>` : ""}<div class="card">${diff.length ? `<ul class="group">${diff.map((d) => `<li>${d}</li>`).join("")}</ul>` : `<p>${even(rows)}</p>`}</div>
 <table class="vs"><thead><tr><td></td>${rows.map(({ g, wall }) => `<th scope="col">${hold(startColor(g.key), wall?.n ?? null)}<a href="../gym/${g.id}/">${g.name}</a></th>`).join("")}</tr></thead><tbody>${[
     line("처음 풀 색", ({ g }) => { const c = startColor(g.key); return c && tape(c); }),
-    line("새 문제", ({ g, wall }) => (wall ? `<b>${wall.n ? ago(wall.n) : "오늘 세팅"}</b>` : g.every ? `${cycle(g.every.v)} 바뀐대요` : "")),
+    line("새 문제", ({ g, wall }) => (wall ? `<b>${wall.n ? ago(wall.n) : "오늘 세팅"}</b>${wall.mine ? "<br><small>내가 적은 날짜</small>" : g.plan.answers ? cited({ ...g.plan.said, ...g.plan.heard }, `${g.name} 새 문제`) : `<br><small>${link(g.plan.said.href, "지점 안내")}</small>`}` : g.every ? `${cycle(g.every.v)} 바뀐대요${cited(g.every, `${g.name} 새 문제`)}` : "")),
     line("가는 시간", (r) => trip(r.min)),
-    line("일일권", ({ g }) => g.pass),
-    line("난이도", ({ g }) => g.feel && (g.feel.v < 0 ? "쉬운 편" : "어려운 편")),
-    ...wants.filter((w) => w.key !== "fresh").map((w) => line(w.label, ({ g }) => g.why[w.key] && `${SAID[w.key]}<br><small>답변 ${g.why[w.key].of ?? "?"}개 중 ${g.why[w.key].n}개</small>`)),
+    line("일일권", ({ g }) => g.pass && `${g.pass}이래요${cited(g.paid, `${g.name} 일일권`)}`),
+    line("난이도", ({ g }) => g.feel && `${g.feel.v < 0 ? "쉬운" : "어려운"} 편이래요${cited(g.feel, `${g.name} 난이도`)}`),
+    ...wants.filter((w) => w.key !== "fresh").map((w) => line(w.label, ({ g }) => g.why[w.key] && `${SAID[w.key]}${cited(g.why[w.key], `${g.name} ${w.label}`)}`)),
     line("다녀온 날", ({ v, since }) => rows.some((r) => r.v) && (!v ? "<small>없음</small>" : `${Number(v.d.slice(5, 7))}월 ${Number(v.d.slice(8))}일${sinceText(since) && `<br><small>${sinceText(since)}</small>`}`))].join("")}</tbody></table>
-${demo ? "" : `<button type="button" class="btn wide" id="share">비교 링크 복사하기</button>`}<p class="note">최근 8주 AI 답변의 말이라 실제와 다를 수 있어요. 이름을 누르면 근거가 나와요.</p>`;
+${demo ? "" : `<button type="button" class="btn wide" id="share">비교 링크 복사하기</button>`}<p class="note">답변은 최근 ${total.weeks}주에 그 지점이나 브랜드를 말한 AI 답변이에요. 누르면 GenRank.com 질문이 열려요.</p>`;
   tell(demo ? "예시로 돌아왔어요" : `${on.map((g) => g.name).join(", ")} 비교. ${diff.join(" ")}`);
 }
 const save = () => { history.replaceState(null, "", on.length ? `#${on.map((g) => g.id)}` : location.pathname); draw(); };

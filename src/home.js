@@ -59,7 +59,7 @@ function drawLog() {
 const keep = () => history.replaceState({ all }, "", at || on ? `#${iso(dates[at])}${on ? `,${on}` : ""}` : location.pathname);
 function goTo(day, gym = "") { at = day; on = gym; cut = null; if (!gym) order(); keep(); draw(); }
 daysBox.onclick = (e) => { const b = e.target.closest("[data-day]"); if (!b) return; goTo(Number(b.dataset.day)); daysBox.querySelector("[aria-pressed=true]").focus(); };
-const wide = matchMedia("(min-width:900px)");
+const wide = matchMedia("(min-width:56.25em)");
 $("#week").onclick = (e) => {
   const day = e.target.closest("[data-day]"), cell = e.target.closest("[data-gym]");
   if (day) { goTo(Number(day.dataset.day)); $("#week [aria-pressed=true]").focus({ preventScroll: true }); }
