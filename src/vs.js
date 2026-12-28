@@ -1,7 +1,7 @@
 // 암장 두세 곳을 나란히 놓고, 차이가 나는 점을 먼저 말한다
 import { $, onMe, byId, graph, minutes, startColor, wallOf, visits, sinceOf, sinceText, copy } from "./ui.js";
 import { gyms, wants } from "./data.js";
-import { minutesFrom, norm } from "./core.js";
+import { minutesFrom, seek } from "./core.js";
 import { ago, chips, cycle, hold, tape, trip } from "./parts.js";
 const MAX = 3, form = $("#put"), input = $("#gym"), err = form.querySelector(".err"), out = $("#out"), picked = $("#picked"), near = $("#near");
 const read = () => [...new Set(location.hash.slice(1).split(","))].map(byId).filter(Boolean).slice(0, MAX);
@@ -49,9 +49,10 @@ const save = () => { history.replaceState(null, "", on.length ? `#${on.map((g) =
 const put = (g) => { on = [...on, g].slice(0, MAX); input.value = ""; err.textContent = ""; save(); };
 form.onsubmit = (e) => {
   e.preventDefault();
-  const q = norm(input.value), hit = q ? gyms.filter((g) => norm(g.name) === q || norm(`${g.name}${g.aka ?? ""}`).includes(q)) : [], g = hit.find((x) => norm(x.name) === q) ?? (hit.length === 1 ? hit[0] : null);
-  err.textContent = !q ? "암장 이름을 넣어 주세요." : !hit.length ? "아는 암장이 아니에요. 목록에서 골라 주세요." : !g ? `${hit.length}곳이 있어요. 지점까지 적어 주세요.` : on.includes(g) ? "이미 넣은 암장이에요." : "";
-  if (!err.textContent) put(g);
+  const q = seek(input.value, graph.stations), by = (f) => (q.empty ? [] : gyms.filter(f)), exact = by(q.exact), hit = exact.length ? exact : by(q.hit), g = hit.length === 1 ? hit[0] : null, left = hit.filter((x) => !on.includes(x));
+  err.textContent = q.empty ? "암장 이름을 넣어 주세요." : !hit.length ? "아는 암장이 아니에요. 아래에서 고르거나 역 이름으로 적어 보세요." : g && on.includes(g) ? "이미 넣은 암장이에요." : !g ? `${hit.length}곳이 있어요. 어디인지 골라 주세요.` : "";
+  if (!err.textContent) return put(g);
+  if (left.length && !g) near.innerHTML = `<b>찾은 암장</b>${chips(left.slice(0, 10).map((x) => [x.id, x.name]), null, "찾은 암장")}`;
 };
 input.onchange = () => { if (gyms.some((g) => g.name === input.value)) form.requestSubmit(); }; // 목록에서 고르면 바로 넣는다
 near.onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) put(byId(b.dataset.v)); };

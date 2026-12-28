@@ -112,6 +112,46 @@ export function recommend({ gyms, grades, graph, members }) {
 }
 
 export const norm = (s) => s.toLowerCase().replace(/[^0-9a-z가-힣]/g, "");
+// 한글로 바꾸지 않고 친 말을 두벌식 자판대로 되돌린다: "rkdska" → "강남". 영문 글자가 아니거나 한글이 되지 않으면 빈 글.
+const KEYS = { r: "ㄱ", R: "ㄲ", s: "ㄴ", e: "ㄷ", E: "ㄸ", f: "ㄹ", a: "ㅁ", q: "ㅂ", Q: "ㅃ", t: "ㅅ", T: "ㅆ", d: "ㅇ", w: "ㅈ", W: "ㅉ", c: "ㅊ", z: "ㅋ", x: "ㅌ", v: "ㅍ", g: "ㅎ", k: "ㅏ", o: "ㅐ", i: "ㅑ", O: "ㅒ", j: "ㅓ", p: "ㅔ", u: "ㅕ", P: "ㅖ", h: "ㅗ", y: "ㅛ", n: "ㅜ", b: "ㅠ", m: "ㅡ", l: "ㅣ" };
+const LEAD = [..."ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"], VOWEL = [..."ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"], TAIL = ["", ..."ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ"];
+const PAIR = { ㅗㅏ: "ㅘ", ㅗㅐ: "ㅙ", ㅗㅣ: "ㅚ", ㅜㅓ: "ㅝ", ㅜㅔ: "ㅞ", ㅜㅣ: "ㅟ", ㅡㅣ: "ㅢ", ㄱㅅ: "ㄳ", ㄴㅈ: "ㄵ", ㄴㅎ: "ㄶ", ㄹㄱ: "ㄺ", ㄹㅁ: "ㄻ", ㄹㅂ: "ㄼ", ㄹㅅ: "ㄽ", ㄹㅌ: "ㄾ", ㄹㅍ: "ㄿ", ㄹㅎ: "ㅀ", ㅂㅅ: "ㅄ" };
+export function unkey(s) {
+  if (!/^[a-z\s0-9]+$/i.test(s)) return "";
+  const j = [...s].map((c) => KEYS[c] ?? KEYS[c.toLowerCase()] ?? c), isV = (c) => VOWEL.includes(c); let out = "", i = 0;
+  while (i < j.length) {
+    if (!LEAD.includes(j[i])) { if (isV(j[i])) return ""; out += j[i++]; continue; }
+    if (!isV(j[i + 1])) return "";
+    const lead = j[i]; let v = j[i + 1], t = ""; i += 2;
+    if (PAIR[v + j[i]] && isV(j[i])) v = PAIR[v + j[i++]];
+    if (TAIL.includes(j[i]) && !isV(j[i + 1])) { t = j[i++]; if (PAIR[t + j[i]] && !isV(j[i + 1])) t = PAIR[t + j[i++]]; }
+    out += String.fromCharCode(0xac00 + (LEAD.indexOf(lead) * 21 + VOWEL.indexOf(v)) * 28 + TAIL.indexOf(t));
+  }
+  return out;
+}
+// 사람이 적은 역 이름을 노선도의 이름으로. "홍대"처럼 앞부분만 적어도 하나로 정해지면 받는다. 모르는 이름은 적은 그대로 돌려준다.
+const NICK = { 서울: "서울역", 구디: "구로디지털단지", 가디: "가산디지털단지", 고터: "고속터미널", 디엠씨: "디지털미디어시티", dmc: "디지털미디어시티", 동역사: "동대문역사문화공원" };
+export function stationOf(stations, s) {
+  const all = [...stations.keys()];
+  for (const t of [s, unkey(s)]) {
+    const v = t.replace(/\s/g, ""), cut = v.replace(/역$/, ""); if (!v) continue;
+    for (const x of [NICK[cut.toLowerCase()], v, cut]) if (stations.has(x)) return x;
+    const near = cut.length > 1 && !/구$/.test(cut) ? all.filter((x) => x.startsWith(cut)) : [];
+    if (near.length === 1) return near[0];
+  }
+  return s.trim();
+}
+// 암장을 찾는 말을 읽는다. 줄여 쓴 이름("더클", "클팍"), 띄어쓰기, 앞뒤가 바뀐 말("강남 더클라임"), 영문 이름, 한글로 바꾸지 않고 친 말을 받는다.
+// { hit(암장): 이름, 역, 주소에 맞는지, exact(암장): 이름에 맞는지, mine(암장): 말한 브랜드인지, at: 말에 든 역(가까운 곳을 찾는 데 쓴다), brand: 브랜드 이름이 들어 있는지 }
+const CALLED = [["theclimb", /더\s*클(?:라(?:임|이밍))?|더\s*크라임|the\s*climb/gi], ["park", /클라이밍\s*파크|클라임\s*파크|클\s*팍|climbing\s*park/gi], ["seoulforest", /서울\s*숲(?!\s*역)(?:\s*클라이밍)?|seoul\s*forest/gi], ["peakers", /피커[스즈]?|peakers?/gi], ["son", /손상원(?:\s*클라이밍)?(?:\s*짐)?/gi], ["damjang", /(?:신촌\s*)?담장/gi]];
+export function seek(typed, stations) {
+  const raw = typed.trim(), flip = unkey(raw), read = (s) => { const brands = []; let rest = s; for (const [id, re] of CALLED) rest = rest.replace(re, () => { brands.push(id); return " "; }); return { brands, words: rest.split(/[\s,]+/).map((w) => norm(w)).filter((w) => w && !/^(?:점|지점|근처|암장|클라이밍장?|볼더링장?)$/.test(w)) }; };
+  const a = read(raw), { brands, words } = flip && !a.brands.length ? read(flip) : a, place = words.join(""), st = stationOf(stations, place), at = place && stations.has(st) ? st : null;
+  const named = (g, w) => norm(`${g.name} ${g.aka ?? ""}`).includes(w), bare = (w) => (w.length > 2 ? w.replace(/[역점동]$/, "") : w);
+  const has = (g, w) => named(g, w) || norm(g.station ?? "").includes(w) || norm(g.addr ?? "").includes(w) || (/역$/.test(w) ? norm(g.station ?? "").includes(bare(w)) : bare(w) !== w && (named(g, bare(w)) || norm(g.station ?? "").includes(bare(w))));
+  const mine = (g) => !brands.length || brands.includes(g.brand);
+  return { empty: !raw, at, brand: brands.length > 0, mine, hit: (g) => mine(g) && words.every((w) => has(g, w)), exact: (g) => mine(g) && words.every((w) => named(g, w) || named(g, bare(w))) };
+}
 export const encodeCrew = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 export function decodeCrew(s) {
   try {

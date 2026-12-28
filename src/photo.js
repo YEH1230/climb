@@ -6,7 +6,7 @@ import { SHAPES, tape, tapes } from "./parts.js";
 const cv = $("#cv"), dot = $("#dot"), out = $("#verdict"), pal = $("#palette"), level = $("#level"), hereBox = $("#here"), all = $("#all"), cam = $("#cam"), wide = $("#wide"), more = $("#more"), send = $("#send"), cx = cv.getContext("2d", { willReadFrequently: true });
 const ok = (k) => !!grades.brands[k]?.colors.length, asked = location.hash.slice(1), came = gyms.find((g) => g.id === asked); // 암장 화면에서 /photo/#seoulforest-jongno로 온다. 브랜드만 적은 옛 주소도 받는다
 let spot = came?.name, picked = [came?.key ?? asked, store.get("here")].find(ok), here = picked ?? "seoulforest", // picked: 사람이 고른 암장. 고르기 전에는 보내는 그림에 암장 이름을 적지 않는다
-  mode = "practice", base = null, taps = [], adding = false, cut = [], seen = null, on = null, mark = null, video = null, starts = [], lit = null, said = 0; // spot: 지점까지 아는 암장의 이름, lit: 연습용 벽에서 켜 둔 문제의 난이도 표시
+  mode = "practice", base = null, taps = [], adding = false, cut = [], seen = null, on = null, mark = history.state?.mark ?? null, video = null, starts = [], lit = null, said = 0; // spot: 지점까지 아는 암장의 이름, lit: 연습용 벽에서 켜 둔 문제의 난이도 표시
 const PAINT = { 흰색: "#f2f2ee", 노랑: "#f2ce28", 주황: "#ec7e22", 초록: "#288c48", 파랑: "#2c6ed4", 남색: "#1c3070", 빨강: "#ce2a2a", 핑크: "#e25496", 보라: "#7640b2", 회색: "#8c8f8f", 갈색: "#744a2a", 검정: "#1a1a1c" };
 const colors = () => colorNames(grades.brands[here]);
 const mine = () => { const r = toBrand(here); return r.beyond === "hard" ? null : r.match ?? r.start; };
@@ -190,7 +190,7 @@ function verdict() {
   const [head, tip] = gap === 0 ? ["딱 내 수준이에요", "바로 풀어 보세요."] : gap === 1 ? ["한 단계 위예요", "도전할 만해요."] : gap > 1 ? [`${gap}단계 위예요`, "오늘은 구경만 하세요."] : gap === -1 ? ["한 단계 아래예요", "몸풀기로 좋아요."] : [`${-gap}단계 아래예요`, "가볍게 풀 수 있어요."];
   level.innerHTML = `<p><b>${tape(mark)} 표시는 ${head}.</b> ${tip}</p>`;
 }
-pal.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; mark = b.dataset.v; verdict(); pal.querySelector("[aria-pressed=true]").focus(); };
+pal.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; mark = b.dataset.v; history.replaceState({ mark }, ""); verdict(); pal.querySelector("[aria-pressed=true]").focus(); };
 function gym() {
   for (const b of hereBox.querySelectorAll("[data-v]")) b.setAttribute("aria-pressed", b.dataset.v === here);
   const c = mine(); if (mark && !colors().includes(mark)) mark = null;
