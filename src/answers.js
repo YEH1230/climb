@@ -151,25 +151,62 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
 // "홍대점"이라고만 쓴 말은 홍대입구역 근처의 여는 연남점을 부른 것일 수 있다. 정확한 이름(mix.sure)을 썼거나 그 답변이 연남점(mix.gym)도 따로 말했을 때만 확실하다고 본다.
 // x: 답변의 closed 한 칸, answer: readAnswer 결과나 genrank.json의 답변, c: gyms.json의 closed 한 칸
 export const unsureShut = (x, answer, c) => !!c.mix && !x.aware && !new RegExp(c.mix.sure).test(x.quote) && !answer.brands.some((b) => b.gyms.includes(c.mix.gym));
-// wrong 문 닫은 지점을 스스로 있다고 한 답변, via 다른 글이나 순위를 옮긴 답변, told 문을 닫았다고 알려 준 답변, vague 어느 지점인지 분명하지 않아 뺀 답변. 한 답변은 한 번만 센다.
+// 문 닫은 지점이 있는 브랜드의 지점을 말한 답변마다 한 칸. 첫 화면의 홀드 하나가 답변 하나다. 받은 차례(최신 주부터) 그대로 돌려준다.
+// is: wrong 문 닫은 지점을 스스로 있다고 한 답변, via 다른 글이나 순위를 옮긴 답변, told 문을 닫았다고 알려 준 답변, vague 어느 지점인지 분명하지 않아 세지 않는 답변, ok 나머지
+// shut 그렇게 말한 문 닫은 지점, gyms 함께 말한 여는 지점(그 브랜드만), quote 그 말. ok는 그 브랜드의 지점을 두고 한 말이 저장돼 있을 때만 있고, 없으면 빈 글자다.
+export function shutWall(answers, closed) {
+  const by = Object.fromEntries(closed.map((c) => [c.id, c])), brands = new Set(closed.map((c) => c.brand));
+  return answers.flatMap((a) => {
+    const all = a.closed.filter((x) => a.week > by[x.id].date), mine = a.brands.filter((b) => brands.has(b.id) && b.gyms.length), gyms = mine.flatMap((b) => b.gyms);
+    if (!all.length && !mine.length) return [];
+    const shut = all.filter((x) => !unsureShut(x, a, by[x.id])), wrong = shut.filter((x) => !x.aware && !x.via), told = shut.filter((x) => x.aware);
+    const [is, l] = wrong.length ? ["wrong", wrong] : told.length ? ["told", told] : shut.length ? ["via", shut] : all.length ? ["vague", all] : ["ok", []];
+    const said = l[0] ?? a.facts.find((f) => gyms.includes(f.gym) && !f.group) ?? a.facts.find((f) => gyms.includes(f.gym));
+    return [{ ai: a.ai, week: a.week, q: a.q, href: askUrl(a.q), is, shut: l.map((x) => x.id), gyms, quote: said?.quote ?? "" }];
+  });
+}
+// shutWall의 칸을 센다. named는 칸의 수(분모), wrong, via, told, vague는 위와 같다. 한 답변은 한 번만 센다.
 // spots: 지점마다 { n, of, days, last }. n은 닫은 날 뒤에 그 지점을 있다고 한 답변, of는 닫은 날 뒤에 그 브랜드의 지점을 하나라도 말한 답변(n의 분모).
 export function shutNews(answers, closed) {
-  const brands = new Set(closed.map((c) => c.brand)), by = Object.fromEntries(closed.map((c) => [c.id, c]));
-  const n = { named: 0, wrong: 0, via: 0, told: 0, vague: 0 }, ais = {}, spots = Object.fromEntries(closed.map((c) => [c.id, { id: c.id, n: 0, of: 0, days: 0, last: null }]));
+  const by = Object.fromEntries(closed.map((c) => [c.id, c])), zero = () => ({ named: 0, wrong: 0, via: 0, told: 0, vague: 0 });
+  const n = zero(), ais = {}, spots = Object.fromEntries(closed.map((c) => [c.id, { id: c.id, n: 0, of: 0, days: 0, last: null }]));
   for (const a of answers) {
-    const all = a.closed.filter((x) => a.week > by[x.id].date), shut = all.filter((x) => !unsureShut(x, a, by[x.id]));
-    if (!all.length && !a.brands.some((b) => brands.has(b.id) && b.gyms.length)) continue;
-    const wrong = shut.filter((x) => !x.aware && !x.via), is = wrong.length ? "wrong" : shut.some((x) => x.aware) ? "told" : shut.length ? "via" : all.length ? "vague" : null;
-    const ai = (ais[a.ai] ??= { ai: a.ai, named: 0, wrong: 0, via: 0, told: 0, vague: 0 });
-    for (const t of [n, ai]) { t.named++; if (is) t[is]++; }
-    for (const c of closed) if (a.week > c.date && (all.some((x) => by[x.id].brand === c.brand) || a.brands.some((b) => b.id === c.brand && b.gyms.length))) spots[c.id].of++;
-    for (const x of wrong) {
-      const s = spots[x.id];
+    const [w] = shutWall([a], closed);
+    if (!w) continue;
+    const ai = (ais[a.ai] ??= { ai: a.ai, ...zero() });
+    for (const t of [n, ai]) { t.named++; if (w.is !== "ok") t[w.is]++; }
+    for (const c of closed) if (a.week > c.date && (a.closed.some((x) => by[x.id].brand === c.brand && a.week > by[x.id].date) || a.brands.some((b) => b.id === c.brand && b.gyms.length))) spots[c.id].of++;
+    if (w.is === "wrong") for (const id of w.shut) {
+      const s = spots[id];
       s.n++;
-      if (!s.last || a.week > s.last.week) Object.assign(s, { days: Math.round((Date.parse(a.week) - Date.parse(by[x.id].date)) / 864e5), last: { week: a.week, q: a.q, ai: a.ai, quote: x.quote } });
+      if (!s.last || a.week > s.last.week) Object.assign(s, { days: Math.round((Date.parse(a.week) - Date.parse(by[id].date)) / 864e5), last: { week: a.week, q: a.q, ai: a.ai, quote: a.closed.find((x) => x.id === id).quote } });
     }
   }
   return { ...n, ais: Object.values(ais).sort((a, b) => b.wrong - a.wrong || b.named - a.named), spots: Object.values(spots).sort((a, b) => b.n - a.n) };
+}
+
+// GenRank.com 질문의 원래 주소
+export const askUrl = (slug) => `https://www.genrank.com/ko-kr/q/${slug}`;
+// 질문마다 우리 쪽 하나(/q/…/)에 쓸 값. 자료는 genrank.json 그대로 받는다.
+// path 우리 주소에 쓸 이름, n 받은 답변(분모), from·to·weeks 기간, ais AI마다 받은 답변 수(이름순. 순위가 아니다)
+// facts 읽은 말의 종류마다 { kind, n 그런 말을 한 답변, gyms 지점, list 말 하나씩 }. 종류의 차례는 KINDS. lead 리드 시설을 말한 답변 { n, places }
+// shut 문 닫은 지점을 있다고 한 답변 { n, of }. 그 브랜드의 지점을 말한 답변이 없으면 null
+const KINDS = ["day", "every", "learn", "room", "endure", "wash", "feel", "pass"];
+export function askNews({ questions, answers, lead = [] }, closed) {
+  return questions.map((q) => {
+    const l = answers.filter((a) => a.q === q.slug), dates = [...new Set(l.map((a) => a.week))].sort(), wall = shutWall(l, closed), ropes = lead.filter((x) => x.q === q.slug);
+    const facts = KINDS.flatMap((kind) => {
+      const has = l.filter((a) => a.facts.some((f) => f.kind === kind)), list = has.flatMap((a) => a.facts.filter((f) => f.kind === kind).map((f) => ({ brand: f.brand, gym: f.gym, v: f.v, quote: f.quote, ai: a.ai, week: a.week })));
+      return has.length ? [{ kind, n: has.length, gyms: [...new Set(list.map((f) => f.gym).filter(Boolean))], list }] : [];
+    });
+    return {
+      slug: q.slug, text: q.text, path: q.text.replace(/[^가-힣A-Za-z0-9]+/g, "-").replace(/^-|-$/g, ""), href: askUrl(q.slug),
+      n: l.length, from: dates[0] ?? null, to: dates.at(-1) ?? null, weeks: dates.length,
+      ais: Object.entries(Object.groupBy(l, (a) => a.ai)).map(([ai, x]) => ({ ai, n: x.length })).sort((a, b) => a.ai.localeCompare(b.ai, "en")),
+      facts, lead: ropes.length ? { n: new Set(ropes.map((x) => `${x.ai}|${x.week}`)).size, places: [...new Set(ropes.map((x) => x.id))] } : null,
+      shut: wall.length ? { n: wall.filter((x) => x.is === "wrong").length, of: wall.length } : null,
+    };
+  });
 }
 
 // 리드벽이 있는 시설을 두고 한 말. 시설 이름이 나온 줄부터 다음 시설이 나오기 전까지를 그 시설 이야기로 읽는다.

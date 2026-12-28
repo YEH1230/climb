@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { spell } from "../src/names.js";
-import { readAnswer, shutNews, readLead, leadNews, leadHours, counter } from "../src/answers.js";
+import { readAnswer, shutNews, shutWall, askNews, readLead, leadNews, leadHours, counter } from "../src/answers.js";
 const G = JSON.parse(fs.readFileSync(new URL("../data/gyms.json", import.meta.url)));
 const places = [...G.gyms, ...G.closed];
 const read = (t) => readAnswer(t, G);
@@ -173,4 +173,58 @@ test("화면의 숫자마다 분모와 기간을 준다", () => {
   assert.deepEqual(c.said(g("theclimb-gangnam"), "day", [3]), { n: 1, ais: 1, weeks: 1, of: 2, brand: false });
   assert.deepEqual(c.said(g("peakers-jongno"), "day"), { n: 1, ais: 1, weeks: 1, of: 2, brand: true });
   assert.equal(c.said(g("theclimb-yangjae"), "day"), null);
+});
+
+test("답변마다 한 칸인 벽은 저장된 자료에서도 shutNews와 늘 같다", () => {
+  const D = JSON.parse(fs.readFileSync(new URL("../data/genrank.json", import.meta.url)));
+  const same = (answers) => {
+    const wall = shutWall(answers, G.closed), n = shutNews(answers, G.closed), count = (l, is) => l.filter((x) => x.is === is).length;
+    assert.equal(wall.length, n.named);
+    for (const is of ["wrong", "via", "told", "vague"]) assert.equal(count(wall, is), n[is], is);
+    assert.equal(count(wall, "ok"), n.named - n.wrong - n.via - n.told - n.vague);
+    for (const a of n.ais) assert.deepEqual([a.named, a.wrong], [wall.filter((x) => x.ai === a.ai).length, count(wall.filter((x) => x.ai === a.ai), "wrong")]);
+    for (const s of n.spots) assert.equal(s.n, wall.filter((x) => x.is === "wrong" && x.shut.includes(s.id)).length, s.id);
+    return wall;
+  };
+  const kept = new Set(D.answers.flatMap((a) => [...a.closed, ...a.facts].map((x) => x.quote))), gyms = new Set(G.gyms.map((g) => g.id));
+  for (const x of same(D.answers)) {
+    assert.ok(x.ai && /^\d{4}-\d\d-\d\d$/.test(x.week) && D.questions.some((q) => q.slug === x.q) && x.href.endsWith(`/q/${x.q}`));
+    assert.ok(x.quote === "" ? x.is === "ok" : kept.has(x.quote) && x.quote.length <= 98, x.quote);
+    assert.equal(x.shut.length > 0, x.is !== "ok");
+    assert.ok(x.gyms.every((id) => gyms.has(id)));
+  }
+  for (const w of new Set(D.answers.map((a) => a.week))) same(D.answers.filter((a) => a.week === w));
+});
+test("벽 한 칸의 상태와 인용", () => {
+  const say = (t, week = "2026-12-20") => ({ ai: "가", week, q: "q", ...read(t) });
+  const wall = shutWall([
+    say("더클라임 신사점과 양재점을 추천해요."),
+    say("한 블로그는 더클라임 신사점을 꼽았어요."),
+    say("더클라임 신사점은 폐점했습니다."),
+    say("더클라임 (양재점, 홍대점, 신림점 등)"),
+    say("더클라임 양재점이 있어요."),
+    say("더클라임 양재점은 초보에게 추천해요."),
+    say("피커스 종로점을 추천해요."),
+    say("더클라임 신사점을 추천해요.", "2026-06-21"), // 문 닫기 전
+  ], G.closed);
+  assert.deepEqual(wall.map((x) => x.is), ["wrong", "via", "told", "vague", "ok", "ok"]);
+  assert.deepEqual([wall[0].shut, wall[0].gyms], [["theclimb-sinsa"], ["theclimb-yangjae"]]);
+  assert.equal(wall[4].quote, ""); // 저장된 말이 없으면 지어내지 않는다
+  assert.match(wall[5].quote, /초보에게 추천/);
+});
+test("질문마다 받은 답변과 읽은 말", () => {
+  const D = JSON.parse(fs.readFileSync(new URL("../data/genrank.json", import.meta.url))), l = askNews(D, G.closed), sum = (f) => l.reduce((n, x) => n + f(x), 0);
+  assert.equal(l.length, D.questions.length);
+  assert.equal(new Set(l.map((x) => x.path)).size, l.length);
+  assert.equal(sum((x) => x.n), D.answers.length);
+  assert.equal(sum((x) => x.facts.reduce((n, f) => n + f.list.length, 0)), D.answers.flatMap((a) => a.facts).length);
+  const n = shutNews(D.answers, G.closed);
+  assert.deepEqual([sum((x) => x.shut?.n ?? 0), sum((x) => x.shut?.of ?? 0)], [n.wrong, n.named]);
+  for (const x of l) {
+    assert.ok(/^[가-힣A-Za-z0-9-]+$/.test(x.path) && x.href.endsWith(`/q/${x.slug}`));
+    assert.equal(x.ais.reduce((k, a) => k + a.n, 0), x.n);
+    for (const f of x.facts) assert.ok(f.n <= x.n && f.n <= f.list.length);
+    if (x.lead) assert.ok(x.lead.n <= x.n);
+  }
+  assert.deepEqual(askNews({ questions: [{ slug: "new", text: "새 질문?" }], answers: [] }, G.closed)[0], { slug: "new", text: "새 질문?", path: "새-질문", href: "https://www.genrank.com/ko-kr/q/new", n: 0, from: null, to: null, weeks: 0, ais: [], facts: [], lead: null, shut: null });
 });
