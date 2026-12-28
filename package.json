@@ -11,6 +11,7 @@
     "serve": "node --env-file-if-exists=.env scripts/serve.mjs",
     "check": "node --env-file-if-exists=.env scripts/check.mjs",
     "digest": "node scripts/digest.mjs",
+    "font": "node scripts/font.mjs",
     "test": "node --test test/*.test.mjs"
   }
 }

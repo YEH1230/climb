@@ -32,6 +32,7 @@ dist/      만들어진 사이트. 지워도 되고 저장소에 올리지 않�
 
 - 시작은 `scripts/start.mjs`가 맡고, `run.bat`, `run.sh`, `npm start`가 모두 이것을 부릅니다. 만든 페이지는 `scripts/check.mjs`가 검사합니다.
 - `src/core.js`(계산), `src/answers.js`(답변 읽기), `src/parts.js`(화면 조각)는 다른 파일을 부르지 않고 `document`, `localStorage`, `process`도 쓰지 않습니다. 브라우저와 Node가 같이 쓰기 때문입니다.
+- 화면 문장을 고쳤는데 `npm run check`가 "기본 글꼴에 없는 글자"라고 하면 `npm run font`로 기본 글꼴을 다시 만듭니다. 준비할 것은 `scripts/font.mjs` 맨 위에 있습니다. 그 글자가 없으면 첫 화면에서 글꼴 조각을 더 받느라 느려집니다.
 - 브라우저 저장소는 `src/ui.js`를 거쳐서만 읽고 씁니다.
 - `scripts/`는 `src/`를 불러도 되지만 `src/`는 `scripts/`를 부르지 않습니다.
 

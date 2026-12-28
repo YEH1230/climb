@@ -1,5 +1,5 @@
 import { readAnswer, unsureShut } from "./answers.js";
-import { ours, strangers } from "./names.js";
+import { ours, strangers } from "./strangers.js";
 import { $, graph, places, onMe, tell, minutes, startColor, wallOf } from "./ui.js";
 import { gyms, closed, grades, wants } from "./data.js";
 import { esc, josa, gymRow, dateText, ofAll, tape, dayText, cycle } from "./parts.js";

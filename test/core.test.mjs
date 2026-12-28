@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as c from "../src/core.js";
 import * as n from "../src/names.js";
+import * as x from "../src/strangers.js";
 import { wall, HOLDS, LIGHTS, WALLS } from "./wall.mjs";
 import { readAnswer, readLead } from "../src/answers.js";
 const J = (f) => JSON.parse(fs.readFileSync(new URL(`../data/${f}.json`, import.meta.url)));
@@ -101,7 +102,7 @@ test("찾기와 비교, AI 추천 확인이 줄임말을 똑같이 읽는다", (
   assert.equal(n.spell("서울숲역 근처 더클라임 성수점이 좋아요. 더클래식 음악도 나와요", places), "서울숲역 근처 더클라임 성수점이 좋아요. 더클래식 음악도 나와요");
 });
 test("모르는 암장은 이름을 돌려주고, 아는 암장과 보통 말은 돌려주지 않는다", () => {
-  const f = (s) => n.strangers(s, places, graph.stations);
+  const f = (s) => x.strangers(s, places, graph.stations);
   assert.deepEqual(f("손상원클라이밍짐 판교점, 볼더프렌즈"), ["손상원클라이밍짐 판교점", "볼더프렌즈"]);
   assert.deepEqual(f("더클 강남, 온더락"), ["온더락"]); assert.deepEqual(f("더클라임 강남점, 판교점이 좋아요"), ["더클라임 판교점"]);
   for (const s of ["더클라임 강남점은 볼더링 전문점이에요. 실내 클라이밍장 중에 장점이 많아요.", "클라이밍파크 한티점, 더클라임 홍대점", "강남역 근처 암장 추천", "처음이면 클라이밍을 배우기 좋은 피커스 종로점", "더클 강남이랑 피커스 신촌", ""]) assert.deepEqual(f(s), [], s);
@@ -133,8 +134,8 @@ const CHAT = [
   ["클라이밍파크\n더클라임과 더불어 큰 곳이에요 (성수점, 신논현점 등).", "", ""],
 ];
 test("AI 추천 확인: 문장 속의 모르는 암장을 알리고, 그 이야기를 아는 암장에 붙이지 않는다", () => {
-  for (const [s, strange, said] of CHAT) assert.deepEqual([n.strangers(s, places, graph.stations).join(", "), readAnswer(n.ours(s, places), { gyms, closed }).facts.filter((f) => f.gym).map((f) => `${f.gym}/${f.kind}`).join(" ")], [strange, said], s);
-  const r = readAnswer(n.ours("더클라임 강남점, 락트리 분당점을 추천해요. 홍대점은 폐업했어요", places), { gyms, closed });
+  for (const [s, strange, said] of CHAT) assert.deepEqual([x.strangers(s, places, graph.stations).join(", "), readAnswer(x.ours(s, places), { gyms, closed }).facts.filter((f) => f.gym).map((f) => `${f.gym}/${f.kind}`).join(" ")], [strange, said], s);
+  const r = readAnswer(x.ours("더클라임 강남점, 락트리 분당점을 추천해요. 홍대점은 폐업했어요", places), { gyms, closed });
   assert.deepEqual([r.brands[0].gyms, r.closed.length], [["theclimb-gangnam"], 1]); // 모르는 암장 뒤에 나온 아는 지점은 그대로 읽는다
 });
 test("체감 보정은 더 쉬운 색으로 옮긴다", () => {
