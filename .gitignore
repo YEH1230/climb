@@ -5,3 +5,4 @@ node_modules/
 data/raw.json*
 data/*.tmp
 backup.tgz
+/*.png
