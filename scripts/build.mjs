@@ -132,11 +132,11 @@ const fresh = firstSaid(facts, G.gyms, gen?.week).filter((f) => KIND[f.kind]).ma
 const first = [...plan].sort((a, b) => b.plan.answers - a.plan.answers)[0];
 page("index.html", {
   title: "새벽: 오늘 새 문제가 나온 서울 클라이밍장", desc: "오늘 가면 어느 암장에 새 문제가 있을까요? AI 답변에서 새 문제 나오는 요일을 모아 오늘 갈 암장과 내가 처음 풀 색을 알려 드려요.",
-  h1: "오늘 어느 암장에 갈까요?", lead: "클라이밍하러 갈 암장을 고를 때 보세요. 오늘 새 문제가 있는 곳과 처음 풀 색을 알려 드려요.",
+  h1: "오늘 어느 암장에 갈까요?", lead: "클라이밍하러 갈 암장을 고를 때 보세요. <br>오늘 새 문제가 있는 곳과 처음 풀 색을 알려 드려요.",
   body: `<div class="home"><div class="days" id="days" role="group" aria-label="가는 날"></div>
 <div class="answer" id="answer"><p class="note" data-late${age.late ? "" : " hidden"}>${age.late ? lateText(age) : ""}</p><div class="my-check" id="said" aria-live="polite" hidden></div><section class="scene" id="scene">${first ? scene(first, { up: "{up}", color: start(first), colors: colorNames(grades.brands[first.key]) }) : ""}</section>
 <section class="hello" id="hello"><p><b>평소 무슨 색을 푸세요?</b><br>지금은 더클라임 파랑 기준이에요.</p><button type="button" class="btn sub">내 색 고르기</button></section></div>
-<section class="board" id="board"><div class="head"><h2 id="board-title">이번 주 세팅판</h2><div id="sorts">${sorts([["pick", "추천 순"], ["near", "가까운 순"]], "pick")}</div></div><p class="legend">${hold("", 0)}세팅해 문제를 새로 바꾼 날<br>${hold("", 6)}6일 뒤, 흰 가루(초크)가 묻은 문제</p><p class="legend">${dayBy("날짜는", setAsked[0] && qHref(setAsked[0]))} 확인된 일정이 아니에요.</p><p id="why" hidden></p>
+<section class="board" id="board"><div class="head"><h2 id="board-title">이번 주 세팅판</h2><div id="sorts">${sorts([["pick", "추천 순"], ["near", "가까운 순"]], "pick")}</div></div><p class="legend">${hold("", 0)}세팅해 문제를 새로 바꾼 날 <br>${hold("", 6)}6일 뒤, 흰 가루(초크)가 묻은 문제</p><p class="legend">${dayBy("날짜는", setAsked[0] && qHref(setAsked[0]))} 확인된 일정이 아니에요.</p><p id="why" hidden></p>
 <div class="face week-grid" id="week" role="grid" aria-labelledby="board-title">${weekBoard(plan.map((g) => ({ g, color: start(g) })), { up: "{up}" })}</div><button type="button" class="btn sub wide" id="all" hidden></button>
 <p class="note" id="rest"></p></section></div>
 ${shut?.wrong ? `<a class="fact" href="{up}ai/#closed"><b>${shut.wrong}<small>/${shut.named}</small></b><span>${sure ? `최근 ${weeks}주, ` : ""}${shutLine}</span></a>` : ""}
