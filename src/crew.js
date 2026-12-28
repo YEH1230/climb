@@ -28,6 +28,7 @@ const last = new Date(); last.setFullYear(last.getFullYear() + 1);
 const slip = () => ({ none: "날짜가 비어 있어요. 고르면 그날 갈 곳을 다시 골라 드려요.", early: "이미 지난 날이에요. 오늘이나 그 뒤로 골라 주세요.", late: "1년 안의 날짜로 골라 주세요." })[dateSlip(date.value, iso(new Date()), iso(last))] ?? "";
 const fitText = (f) => (f.match ?? f.start ? `난이도 ${f.match ?? f.start}부터` : "풀 색 부족");
 function draw() {
+  const go = new Date(`${date.value}T12:00`); $("#day-text").textContent = slip() ? "" : `${go.getMonth() + 1}월 ${go.getDate()}일 ${"일월화수목금토"[go.getDay()]}요일에 가요.`; // 날짜 칸은 브라우저마다 모양이 달라 글로도 적는다
   $("#many").textContent = demo() ? (open ? "" : "예시 2명") : `${members.length}명`; more.textContent = demo() ? "같이 갈 사람 넣기" : "한 명 더 넣기";
   $("#members").innerHTML = demo() ? DEMO.map((m) => `<li><b>${m.name}</b><span class="meta">${stop(m.station)} 출발</span><span>${grades.brands[m.brand].name} ${tape(m.color)}</span></li>`).join("") : members.map((m, i) => `<li><span class="gym-main"><b>${esc(m.name)}</b><span class="meta">${stop(m.station)} 출발</span><span>${grades.brands[m.brand].name} ${tape(m.color)}</span></span><button type="button" class="btn sub" data-i="${i}" aria-label="${esc(m.name)} 빼기">빼기</button></li>`).join("");
   $("#members").hidden = demo() && open; form.hidden = !open; more.hidden = open;

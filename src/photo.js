@@ -123,7 +123,7 @@ cam.onclick = async () => {
     v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
     video = v; await v.play();
     if (document.hidden) return stop(); // 허락을 기다리는 사이에 화면을 떠났다
-    mode = "camera"; base = null; reset(); cam.textContent = "이 장면에서 멈추기"; cv.closest(".scene").scrollIntoView(); frame();
+    mode = "camera"; base = null; reset(); cam.textContent = "이 장면에서 멈추기"; cam.scrollIntoView(); frame();
   } catch { stop(); if (!base || mode === "camera") practice(); say("카메라를 켤 수 없어요", "사진을 골라도 똑같이 볼 수 있어요."); }
   finally { cam.disabled = false; }
 };
