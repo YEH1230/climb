@@ -125,7 +125,13 @@ const CHAT = [
   ["Rocktree 분당점에서 초보 강습을 추천받았어요", "Rocktree 분당점", ""],
   ["서울숲클라이밍 잠실점은 샤워실이 있고, 그 밖에 판교점도 괜찮아요", "판교점", "seoulforest-jamsil/wash"],
   ["더클라임 강남점은 매주 월요일 세팅, 비블럭클라이밍 송파점은 매주 화요일 세팅이에요", "비블럭클라이밍 송파점", "theclimb-gangnam/day theclimb-gangnam/every"],
+  ["1. 피커스 종로점\n   - 샤워실\n2. 그립 클라이밍짐\n   - 초보에게 추천", "그립 클라이밍짐", "peakers-jongno/wash"],
+  ["1. 피커스 종로점 / 2. 그립 클라이밍짐", "그립 클라이밍짐", ""],
+  ["피커스 종로점은 샤워실이 있고, 락트리 클라이밍짐은 초보에게 추천해요", "락트리 클라이밍짐", "peakers-jongno/wash"],
+  ["- **V10 클라이밍**: 초보에게 추천\n- **그립 클라이밍** (분당)\n- **그립 클라이밍짐 수원점**", "V10 클라이밍, 그립 클라이밍", ""],
   // 지점이 아닌 말
+  ["피커스 종로점은 샤워실이 있어요. 실내 클라이밍, 스포츠 클라이밍, 서울 클라이밍, 추천 클라이밍장, 강남 클라이밍짐, 요즘 클라이밍은 인기예요", "", "peakers-jongno/wash"],
+  ["1. 실내 클라이밍\n2. 스포츠 클라이밍\n3. **리드 클라이밍**\n4. 서울 클라이밍짐\n5. 추천 클라이밍장\n6. 유명한 클라이밍 센터\n7. 자연 암벽 클라이밍", "", ""],
   ["피커스 종로점이 좋아요. 강남점수가 높아서 장점이 많고, 가장 큰 장점은 샤워실이에요. 암벽화 전문점도 있어요", "", "peakers-jongno/wash"],
   ["더클라임의 인기 지점인 강남점은 초보에게 추천해요. 단점은 주말에 붐비는 점이에요", "", "theclimb-gangnam/learn"],
   ["피커스 신촌점의 시작 지점과 도착 지점, 평점 5점 만점에 4점이에요. 차이점도, 아쉬운점도 있어요", "", ""],
@@ -134,7 +140,7 @@ const CHAT = [
   ["클라이밍파크\n더클라임과 더불어 큰 곳이에요 (성수점, 신논현점 등).", "", ""],
 ];
 test("AI 추천 확인: 문장 속의 모르는 암장을 알리고, 그 이야기를 아는 암장에 붙이지 않는다", () => {
-  for (const [s, strange, said] of CHAT) assert.deepEqual([x.strangers(s, places, graph.stations).join(", "), readAnswer(x.ours(s, places), { gyms, closed }).facts.filter((f) => f.gym).map((f) => `${f.gym}/${f.kind}`).join(" ")], [strange, said], s);
+  for (const [s, strange, said] of CHAT) assert.deepEqual([x.strangers(s, places, graph.stations).join(", "), readAnswer(x.ours(s, places, graph.stations), { gyms, closed }).facts.filter((f) => f.gym).map((f) => `${f.gym}/${f.kind}`).join(" ")], [strange, said], s);
   const r = readAnswer(x.ours("더클라임 강남점, 락트리 분당점을 추천해요. 홍대점은 폐업했어요", places), { gyms, closed });
   assert.deepEqual([r.brands[0].gyms, r.closed.length], [["theclimb-gangnam"], 1]); // 모르는 암장 뒤에 나온 아는 지점은 그대로 읽는다
 });

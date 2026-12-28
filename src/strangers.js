@@ -10,15 +10,23 @@ const PLAIN = /^(?:추천|인기|대표|주요|신규|신상|최근|최신|특�
 const GENRE = /^(?:클라이밍(?:짐|센터|파크|클럽|스튜디오)?|볼더링(?:짐|센터)?|짐|센터|클럽|스튜디오)$/, STORE = /스타벅스|올리브영|이마트|홈플러스|롯데|신세계|현대|다이소|CGV|메가박스|백화점/i;
 const SPOT = /([가-힣A-Za-z0-9]{1,12})점(?=[^가-힣]|$|(?:은|이|도|과|의|만|을|인|에|에서|에는|에도|엔|으로|이나|이랑|하고|까지|부터|보다|처럼|이고|이며|인데|이에요|이예요|입니다|이라|이라면|이요|이죠)(?![가-힣]))/g;
 const NEXT = /^\s*(?:[,·/&+]|및|또는|[이]?랑|하고|과|와|은|는|의|\(|\s)*\s*$/, BESIDE = /^(?:보다|처럼|[과와]\s?(?:비교|달리|비슷|더불어|나란히|쌍벽)|에\s?(?:비해|이어))/;
+// 이름과 업종을 띄어 쓴 꼴: "그립 클라이밍짐", "V10 클라이밍". 번호, 글머리표, 굵은 글씨로 시작한 자리에서는 넓게 잡고, 줄글에서는 업종이 뚜렷하거나(짐, 센터) 영문 이름일 때만 잡는다.
+const APART = /(?<![가-힣A-Za-z0-9])([가-힣A-Za-z0-9&]{1,12})\s((?:클라이밍|볼더링)\s?(?:짐|센터|파크|클럽|스튜디오|스퀘어)|클라이밍|볼더링|볼더스?)(?=[^가-힣A-Za-z]|$|(?:은|는|이|가|도|을|를|과|와|의|만|에|에서|이랑|하고|으로|이에요|입니다|이고|이며)(?![가-힣]))/g;
+const USUAL = /^(?:.|[0-9]+|AI|TOP|BEST|VS|(?:자연|실내|실외)?암벽|빙벽|자연|기초|기본|속도|경기|올림픽|여행|데이트|모임|동호회|혼자|단체|체험|원데이|클래스|유명|동네|최고|여러|세계|저녁|아침|새벽|퇴근|출근|친구|커플|가족|어린이|청소년|여성|남성|시립|구립|공공|민간|사설|일반|종합|실전|안전|운동|다이어트|건강|재미|시작|도전|수업|레슨|장비|용품|일일|무료|유료|저가|고급|서울시|각종|각각|주변|관련|스포츠|볼더링|클라이밍|멀티피치|트래드|솔로|선수|프로|아마추어|학생|대학|회사|전국|지역|지방|시내|시외|도시|강남구|신규|오픈|최대|최신식|24시간|24시|주요|대표|정통|복합|전용|상설|인기|추천|맞춤|단독|독립|통합|제휴|협력|기존|별도|후기|비교|정보|검색|순위|목록|리스트|가능|현재|.*급|실내외|멀티|미국|일본|해외)$/i;
 // 줄마다 암장 이름이 나온 자리를 차례로 읽는다: { at, end, name(모르는 암장만), beside(견주려고 부른 이름) }
-function scan(text, places) {
+function scan(text, places, stations) {
   const brands = some(CALLED.map((c) => c.name)), tail = new RegExp(`(${brands})(?:\\s?클라이밍)?(?:\\s?짐)?\\s*[(\\[]?\\s*$`), full = (g) => norm(`${g.name} ${g.aka ?? ""}`);
   const has = (brand, spot) => places.some((g) => norm(g.name).startsWith(norm(brand)) && branch(g).includes(spot)); let last = null, prev = null; // last: 앞에서 말한 아는 브랜드, prev: 바로 앞에 나온 이름
-  return spell(text, places).split("\n").map(clean).map((line) => {
+  return spell(text, places).split("\n").map((raw) => {
+    const line = clean(raw);
     const l = [...line.matchAll(new RegExp(brands, "g"))].map((m) => ({ at: m.index, end: m.index + m[0].length, brand: m[0] }));
     const bare = line.replace(new RegExp(`(?:${brands})(?:\\s?[가-힣]{2,4}점)?`, "g"), (m) => ",".repeat(m.length));
     // 업종이 이름에 든 암장: "볼더프렌즈", "비블럭클라이밍 송파점"
     for (const m of bare.matchAll(new RegExp(`(^|[^가-힣A-Za-z])([가-힣A-Za-z]{0,8}?)${KIND}`, "g"))) { const at = m.index + m[1].length, name = line.slice(at, m.index + m[0].length); if (!NOT.test(m[2]) && (m[2] || !/^.?클라이밍/.test(m[0]))) l.push({ at, end: at + name.length, name }); }
+    for (const m of bare.matchAll(APART)) {
+      const [name, w, kind] = m, wide = /(?:^|[\s/|])(?:\d+[.)]|[-*•#|]+)\s*$/.test(line.slice(0, m.index)) || raw.includes(`**${name}`);
+      if (/\s?(?:짐|센터|파크|클럽|스튜디오|스퀘어)$/.test(kind) || /[A-Za-z]/.test(w) || wide) if (!(USUAL.test(w) && !(wide && w === "훅")) && !NOT.test(w) && !PLAIN.test(w) && !stations?.has(w) && !places.some((g) => branch(g).includes(w))) l.push({ at: m.index, end: m.index + name.length, name });
+    }
     for (const m of line.matchAll(SPOT)) l.push({ at: m.index, end: m.index + m[0].length, spot: m[1] });
     const out = []; if (/^(?:\d+[.)]|#+)\s/.test(line)) prev = null;
     for (const x of l.sort((a, b) => a.at - b.at || b.end - a.end)) {
@@ -42,6 +50,7 @@ function scan(text, places) {
       }
       if (x.brand) prev = { line, end, shop: on };
       if (name && places.some((g) => full(g).includes(norm(name)))) name = undefined;
+      while (name && out.length && out.at(-1).name && out.at(-1).at >= at) out.pop(); // "그립 클라이밍짐"과 "그립 클라이밍짐 분당점"은 긴 쪽 하나로
       out.push({ at, end, name, beside: !!name && BESIDE.test(line.slice(end)) });
     }
     return { line, out };
@@ -50,16 +59,16 @@ function scan(text, places) {
 export function strangers(text, places, stations) {
   const t = spell(text, places), out = [], brands = some(CALLED.map((c) => c.name)), full = (g) => norm(`${g.name} ${g.aka ?? ""}`), known = (name) => places.some((g) => full(g).includes(norm(name)));
   const add = (s) => { const name = s.trim().replace(/([가-힣]{3})[은는과와을를]$/, "$1"); if (norm(name).length > 1 && !known(name) && !out.some((x) => x.includes(name) || name.includes(x))) out.push(name); };
-  for (const { out: l } of scan(text, places)) for (const x of l) if (x.name) add(x.name);
+  for (const { out: l } of scan(text, places, stations)) for (const x of l) if (x.name) add(x.name);
   // 짧게 이름만 늘어놓은 글이면 아는 이름이 아닌 조각도 이름으로 본다: "더클 강남, 온더락"
   const bits = t.split(/[,\n·/]|이랑\s|랑\s|하고\s/).map((s) => s.trim().replace(TAIL_WORD, "").trim().replace(/점(?:은|이|도|과)$/, "점")).filter(Boolean);
   if (bits.length > 1 && !/^\s*(?:[-*•#|]|\d+[.)])/m.test(text) && bits.every((b) => b.length <= 16)) for (const b of bits) if (!new RegExp(brands).test(b) && b.split(/\s+/).length < 3 && !stations.has(stationOf(stations, b)) && !known(b)) add(b);
   return out.slice(0, 8);
 }
 // 모르는 암장을 두고 한 말을 뺀 글. 앞에 나온 아는 암장의 이야기로 읽히지 않게, 그 이름이 든 마디부터 다음에 아는 암장이 나올 때까지를 지운다.
-export function ours(text, places) {
+export function ours(text, places, stations) {
   let away = false;
-  return scan(text, places).map(({ line, out }) => {
+  return scan(text, places, stations).map(({ line, out }) => {
     let keep = "", from = away ? null : 0; // from: 아직 옮기지 않은 자리. null이면 모르는 암장의 이야기 안이다
     out.forEach((x, i) => {
       if (!x.name) { if (from === null) { from = x.at; if (keep) keep += ". "; } return; }

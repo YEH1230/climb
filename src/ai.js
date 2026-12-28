@@ -14,7 +14,7 @@ function compare(g, facts) {
   return out.length ? `<ul class="said">${out.map(([v, t]) => `<li${v < 0 ? ' class="bad"' : ""}>${v < 0 ? "<b>말이 달라요.</b> " : ""}${t}</li>`).join("")}</ul>` : "";
 }
 function check() {
-  const text = paste.value.trim(), strange = text ? strangers(text, places, graph.stations) : [], r = readAnswer(text ? ours(text, places) : paste.placeholder.replace("예: ", ""), { gyms, closed }), min = minutes();
+  const text = paste.value.trim(), strange = text ? strangers(text, places, graph.stations) : [], r = readAnswer(text ? ours(text, places, graph.stations) : paste.placeholder.replace("예: ", ""), { gyms, closed }), min = minutes();
   const spot = (x) => closed.find((c) => c.id === x.id), sure = r.closed.filter((x) => !unsureShut(x, r, spot(x))).length, vague = r.closed.length - sure;
   const items = r.closed.map((x) => { const c = spot(x), day = dateText(c.date), near = c.mix && gyms.find((g) => g.id === c.mix.gym); return `<li class="gym plain shut"><p>${unsureShut(x, r, c) ? `<b>${c.name}</b>은 ${day}에 닫았대요. ${near.name}을 말한 것일 수도 있어요.` : `<b>${c.name}</b><br>${day}에 닫았대요. 가기 전에 확인하세요.`}</p></li>`; });
   let open = 0;
