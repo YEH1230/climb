@@ -1,5 +1,5 @@
 // 한 문제만 켜는 카메라. 카메라, 사진, 연습용 벽이 같은 길을 지난다: 그림 한 장 → 누른 홀드의 색 → 그 색만 남기기. 그림은 기기 밖으로 보내지 않는다.
-import { colorNames, picker, lightUp, mainColors, relight } from "./core.js";
+import { colorNames, picker, lightUp, mainColors, relight, warm } from "./core.js";
 import { $, onMe, store, toBrand, iso } from "./ui.js";
 import { grades, gyms } from "./data.js";
 import { SHAPES, tape, tapes } from "./parts.js";
@@ -13,26 +13,35 @@ const mine = () => { const r = toBrand(here); return r.beyond === "hard" ? null 
 const say = (h, p = "") => { out.innerHTML = `<h2>${h}</h2>${p && `<p>${p}</p>`}`; };
 
 // 연습용 벽: 문제마다 홀드 색이 하나이고, 난이도는 시작 홀드에 붙은 표시의 색이다. 둘은 일부러 다르게 그린다.
+// 처음 보이는 그림은 색을 가르지 않고 바로 그린다(휴대폰에서 화면이 멈추지 않게). 사람이 누르면 그때 wake가 진짜로 가른다.
+let asleep = false;
+const dim = (c) => { const n = parseInt(c.slice(1), 16), v = Math.round(18 + ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) * 0.42); return `rgb(${v} ${v} ${v})`; }; // lightUp이 끄는 색과 같은 식
 function practice() {
   cv.width = 1000; cv.height = 620;
   const css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue(n).trim(); // 첫 화면의 벽과 같은 색
-  cx.fillStyle = v("--wall1"); cx.fillRect(0, 0, 1000, 620);
-  cx.fillStyle = v("--wall2"); cx.fill(new Path2D("M250 0H650L590 620H320Z"));
-  cx.fillStyle = v("--wall3"); cx.fill(new Path2D("M650 0H1000V620H590Z"));
-  cx.fillStyle = "#161b2030"; for (let y = 40; y < 620; y += 60) for (let x = 40; x < 1000; x += 60) { cx.beginPath(); cx.arc(x, y, 3.5, 0, 7); cx.fill(); }
   const names = colors(), at = Math.max(0, names.indexOf(mine())), from = Math.min(Math.max(0, at - 2), names.length - 5), marks = names.slice(from, from + 5), left = ["핑크", "노랑", "보라", "주황", "빨강"];
-  const holds = marks.map((m) => (m === mine() ? "" : left.splice(left.findIndex((c) => c !== m), 1)[0])); // 내 문제의 홀드는 첫 화면처럼 --lit
+  const holds = marks.map((m) => (m === mine() ? v("--lit") : PAINT[left.splice(left.findIndex((c) => c !== m), 1)[0]])); // 내 문제의 홀드는 첫 화면처럼 --lit
   starts = [];
-  marks.forEach((m, i) => { for (let k = 0; k < 6; k++) {
-    const x = 105 + i * 196 + (k ? Math.sin(i * 2.1 + k * 1.9) * 62 : 0), y = 548 - k * 98 + (k ? ((i * 37) % 46) - 20 : 0), r = k ? 1.9 + ((i + k) % 3) * 0.3 : 2.6;
-    cx.save(); cx.translate(x, y); cx.rotate((i * 1.7 + k) % 3); cx.scale(r, r); cx.fillStyle = PAINT[holds[i]] ?? v("--lit"); cx.fill(new Path2D(SHAPES[(i + k) % 4])); cx.restore();
-    if (!k) starts.push({ x, y, m });
-  } });
-  starts.forEach(sticker);
-  mode = "practice"; base = cx.getImageData(0, 0, cv.width, cv.height);
-  const s = starts.find((q) => q.m === mine()); // 처음부터 한 문제를 켜 둔다
-  if (s) press(s.x, s.y, `연습용 벽에서 ${tape(s.m)} 문제만 켰어요`); else reset();
+  const draw = (color) => { // color(색, 문제 번호)로 칠한다
+    cx.fillStyle = color(v("--wall1")); cx.fillRect(0, 0, 1000, 620);
+    cx.fillStyle = color(v("--wall2")); cx.fill(new Path2D("M250 0H650L590 620H320Z"));
+    cx.fillStyle = color(v("--wall3")); cx.fill(new Path2D("M650 0H1000V620H590Z"));
+    cx.fillStyle = "#161b2030"; for (let y = 40; y < 620; y += 60) for (let x = 40; x < 1000; x += 60) { cx.beginPath(); cx.arc(x, y, 3.5, 0, 7); cx.fill(); }
+    marks.forEach((m, i) => { for (let k = 0; k < 6; k++) {
+      const x = 105 + i * 196 + (k ? Math.sin(i * 2.1 + k * 1.9) * 62 : 0), y = 548 - k * 98 + (k ? ((i * 37) % 46) - 20 : 0), r = k ? 1.9 + ((i + k) % 3) * 0.3 : 2.6;
+      cx.save(); cx.translate(x, y); cx.rotate((i * 1.7 + k) % 3); cx.scale(r, r); cx.fillStyle = color(holds[i], i); cx.fill(new Path2D(SHAPES[(i + k) % 4])); cx.restore();
+      if (!k && starts.length < marks.length) starts.push({ x, y, m });
+    } });
+    starts.forEach(sticker);
+  };
+  draw((c) => c); mode = "practice"; base = cx.getImageData(0, 0, cv.width, cv.height); reset();
+  const s = starts.find((q) => q.m === mine()); if (!s) return;
+  const my = marks.indexOf(s.m), i = (Math.round(s.y) * cv.width + Math.round(s.x)) * 4, rgb = [...base.data.slice(i, i + 3)]; // 처음부터 한 문제를 켜 둔다
+  draw((c, i) => (i === my ? c : dim(c))); taps = [{ rgb, back: null, now: rgb, at: null }]; asleep = true; all.hidden = send.hidden = false;
+  lit = s.m;
+  say(`연습용 벽에서 ${tape(s.m)} 문제만 켰어요`, "다른 홀드도 눌러 보세요. 누른 것과 같은 색만 남아요.");
 }
+function wake() { if (!asleep) return; asleep = false; on = pick(mainColors(base.data)); paint(); }
 const sticker = ({ x, y, m }) => { cx.save(); cx.translate(x + 26, y - 46); cx.rotate(-0.24); cx.fillStyle = "#fff"; cx.fillRect(-42, -16, 84, 32); cx.fillStyle = PAINT[m]; cx.fillRect(-38, -12, 76, 24); cx.restore(); };
 
 // 누른 홀드는 taps에 { rgb: 누른 색, back: 그때 가장 넓던 색, now: 지금 밝기로 옮긴 색, at: 멈춘 그림에서 누른 자리 }으로 쌓는다. 보통은 하나이고, "빠진 홀드 더하기"로 넷까지 는다.
@@ -45,27 +54,28 @@ function paint() {
   if (mode === "practice") starts.forEach(sticker);
   return r;
 }
-function press(x, y, title) {
+function press(x, y) {
   const s = 4, w = base.width, v = [[], [], []];
   for (let b = Math.max(0, y - s); b <= Math.min(base.height - 1, y + s); b++) for (let a = Math.max(0, x - s); a <= Math.min(w - 1, x + s); a++) { const i = ((b | 0) * w + (a | 0)) * 4; for (const j of [0, 1, 2]) v[j].push(base.data[i + j]); }
   const rgb = v.map((l) => l.sort((a, b) => a - b)[l.length >> 1]), was = taps, plus = adding, before = plus ? seen.area : 0;
-  taps = [...(plus ? was : []), { rgb, back: mainColors(base.data)[0], now: rgb, at: title || video ? null : { x, y } }]; if (!plus) cut = []; add(false); lit = mode === "practice" ? starts.find((q) => { const i = (q.y * w + Math.round(q.x)) * 4; return rgb.every((c, j) => c === base.data[i + j]); })?.m ?? null : null;
-  if (light(title) - before > WALL) { // 벽이다. 더하던 중이면 앞서 켠 것은 남긴다
+  taps = [...(plus ? was : []), { rgb, back: mainColors(base.data)[0], now: rgb, at: video ? null : { x, y } }]; if (!plus) cut = []; add(false); lit = mode === "practice" ? starts.find((q) => { const i = (q.y * w + Math.round(q.x)) * 4; return rgb.every((c, j) => c === base.data[i + j]); })?.m ?? null : null;
+  if (light() - before > WALL) { // 벽이다. 더하던 중이면 앞서 켠 것은 남긴다
     taps = plus ? was : []; if (taps.length) light(); else reset();
     return say("벽과 색이 비슷해요", plus ? "이 홀드는 색으로 가를 수 없어요. 켜 둔 홀드는 그대로예요." : "홀드 가운데를 다시 눌러 주세요. 벽과 같은 색 홀드는 가를 수 없어요.");
   }
-  dot.hidden = !!title; dot.style.left = `${(x / w) * 100}%`; dot.style.top = `${(y / base.height) * 100}%`; dot.style.background = `rgb(${rgb})`;
+  point(x, y, `rgb(${rgb})`);
 }
+const point = (x, y, color) => { dot.hidden = false; dot.style.left = `${(x / base.width) * 100}%`; dot.style.top = `${(y / base.height) * 100}%`; dot.style.background = color; };
 const pick = (list) => picker(taps.map((t) => t.now), list, Number(wide.value));
 function add(v) { adding = v; more.setAttribute("aria-pressed", v); }
-function light(title) {
+function light() {
   on = pick(mainColors(base.data));
   const r = paint(); all.hidden = send.hidden = false; $("#width").hidden = more.hidden = mode === "practice"; more.disabled = taps.length >= MOST;
-  say(title ?? `${taps.length > 1 ? "비슷한" : "같은"} 색 홀드 ${r.count}개를 켰어요`, title ? "다른 홀드도 눌러 보세요. 누른 것과 같은 색만 남아요." : "색으로만 골랐어요. 옆 문제의 같은 색 홀드도 켜질 수 있으니 벽의 표시도 확인하세요.");
+  say(`${taps.length > 1 ? "비슷한" : "같은"} 색 홀드 ${r.count}개를 켰어요`, "색으로만 골랐어요. 옆 문제의 같은 색 홀드도 켜질 수 있으니 벽의 표시도 확인하세요.");
   return r.area;
 }
 function reset() {
-  on = seen = null; taps = []; cut = []; add(false); dot.hidden = all.hidden = more.hidden = send.hidden = true; $("#width").hidden = true; if (base) paint();
+  asleep = false; on = seen = null; taps = []; cut = []; add(false); dot.hidden = all.hidden = more.hidden = send.hidden = true; $("#width").hidden = true; if (base) paint();
   say(mode === "practice" ? "연습용 벽이에요. 홀드를 눌러 보세요" : "시작 홀드를 누르세요", "누른 홀드와 같은 색만 남기고 나머지는 회색으로 바꿔요.");
 }
 // 색만으로는 옆 문제의 같은 색 홀드를 못 가르니, 켜진 홀드를 누르면 사람이 뺀다. 뺀 자리를 다시 누르면 켜진다. 처리했으면 참.
@@ -125,7 +135,19 @@ $("#file").onchange = async (e) => {
   } catch { say("이 사진은 열 수 없어요", "다른 사진을 골라 주세요."); }
   e.target.value = "";
 };
-cv.onclick = (e) => { if (!base) return; const r = cv.getBoundingClientRect(); const x = Math.min(base.width - 1, Math.max(0, Math.round(((e.clientX - r.left) * base.width) / r.width))), y = Math.min(base.height - 1, Math.max(0, Math.round(((e.clientY - r.top) * base.height) / r.height))); if (!on || !toggle(x, y)) press(x, y); };
+const act = (x, y) => { if (!base) return; wake(); if (!on || !toggle(x, y)) press(x, y); };
+const within = (n, max) => Math.min(max - 1, Math.max(0, Math.round(n)));
+cv.onclick = (e) => { if (!base) return; const r = cv.getBoundingClientRect(); act(within(((e.clientX - r.left) * base.width) / r.width, base.width), within(((e.clientY - r.top) * base.height) / r.height, base.height)); };
+// 키보드: 화살표로 동그라미를 옮기고(Shift를 함께 누르면 조금씩) 엔터나 스페이스로 그 자리를 누른다
+let hand = null;
+cv.onkeydown = (e) => {
+  const to = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], hit = e.key === "Enter" || e.key === " ";
+  if (!base || (!to && !hit)) return;
+  e.preventDefault(); hand = hand && hand.w === base.width ? hand : { x: base.width / 2, y: base.height / 2, w: base.width };
+  if (to) { const step = Math.max(base.width, base.height) * (e.shiftKey ? 0.01 : 0.04); hand.x = within(hand.x + to[0] * step, base.width); hand.y = within(hand.y + to[1] * step, base.height); }
+  else act(Math.round(hand.x), Math.round(hand.y));
+  point(hand.x, hand.y, "none"); // 배경이 비어 있어야 아래 홀드가 보인다
+};
 all.onclick = () => { reset(); out.querySelector("h2").tabIndex = -1; out.querySelector("h2").focus({ preventScroll: true }); };
 
 // 켠 그림 아래에 띠를 붙여 보낸다. 화면의 점만 새로 그리므로 사진에 있던 위치 정보는 따라가지 않는다. 아무 데도 올리지 않는다.
@@ -149,7 +171,7 @@ async function poster() {
   return new File([blob], `새벽-${name.replace(/\s/g, "")}-${iso(d)}.jpg`, { type: "image/jpeg" });
 }
 send.onclick = async () => {
-  stop(); send.disabled = true; // 카메라가 켜져 있으면 보이는 장면에서 멈춘다
+  wake(); stop(); send.disabled = true; // 카메라가 켜져 있으면 보이는 장면에서 멈춘다
   try {
     const file = await poster();
     if (navigator.canShare?.({ files: [file] })) try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === "AbortError") return; }
@@ -178,3 +200,6 @@ function gym() {
 hereBox.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; here = picked = b.dataset.v; spot = null; store.set("here", here); gym(); };
 if (!navigator.mediaDevices?.getUserMedia) cam.hidden = true;
 gym(); onMe(gym);
+// 색 표를 쉬는 틈에 미리 만든다. 다 되기 전에 누르면 나머지를 그 자리에서 만든다.
+const idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 30));
+idle(function more() { if (!warm()) idle(more); });

@@ -222,12 +222,16 @@ function lab(rgb) {
 // 밝기가 변하면 Lab의 a, b, L+16이 같은 비율로 변한다. 그래서 a와 b는 L+16으로 나누고 밝기는 로그로 바꿔, 어두운 곳에서도 색 사이의 거리가 그대로이게 한다.
 export function tone(rgb) { const [l, a, b] = lab(rgb); return [50 * Math.log(l + 16), (a * 90) / (l + 16), (b * 90) / (l + 16)]; }
 const gap = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-let tones; // 색을 채널마다 64단계로 줄인 표. 영상의 점마다 셈하지 않으려고 한 번만 만든다
-const cell = (r, g, b) => ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
-function table() {
-  if (!tones) { tones = new Float32Array(3 << 18); for (let i = 0; i < 1 << 18; i++) tones.set(tone([((i >> 12) << 2) + 2, (((i >> 6) & 63) << 2) + 2, ((i & 63) << 2) + 2]), i * 3); }
+let tones, filled = 0; // 색을 채널마다 64단계로 줄인 표. 영상의 점마다 셈하지 않으려고 한 번만 만든다
+const TONES = 1 << 18, cell = (r, g, b) => ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
+function fill(end) {
+  tones ??= new Float32Array(TONES * 3);
+  for (; filled < end; filled++) tones.set(tone([((filled >> 12) << 2) + 2, (((filled >> 6) & 63) << 2) + 2, ((filled & 63) << 2) + 2]), filled * 3);
   return tones;
 }
+const table = () => fill(TONES);
+// 휴대폰에서는 표를 만드는 데 0.4초쯤 걸려 화면이 멈춘다. 쉬는 틈에 ms만큼씩 미리 만든다. 다 만들었으면 참.
+export function warm(ms = 6) { const t = performance.now(); while (filled < TONES && performance.now() - t < ms) fill(Math.min(TONES, filled + 512)); return filled === TONES; }
 // 그림에 넓게 깔린 색들 [r, g, b, 넓이(0~1)], 넓은 것부터. 벽은 조명과 초크 때문에 한 색이 아니라, 비슷한 색끼리 묶어 여러 개로 둔다. 큰 홀드의 색도 든다.
 export function mainColors(data) {
   const t = table(), bins = new Map(), out = []; let n = 0;
