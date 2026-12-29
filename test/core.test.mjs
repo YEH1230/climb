@@ -81,6 +81,11 @@ test("한 문제만 켜기: 켜진 홀드마다 자리와 크기와 믿을 만�
   for (const h of mine) { const q = r.holds.find((o) => Math.hypot(o.x - h.x, o.y - h.y) < 8); assert.ok(q && q.w > 8 && q.w < 50 && q.h > 8 && q.h < 50 && q.size <= q.w * q.h && q.sure > 0.45 && q.sure <= 1, JSON.stringify(q)); }
   for (const q of r.holds) assert.equal(r.keep[(q.y >> 2) * r.cw + (q.x >> 2)], 2);
 });
+test("한 문제만 켜기: 나무 벽에서 노란 홀드를 눌러도 둘레의 벽으로 번지지 않는다", () => {
+  const cell = ([r, g, b]) => ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2), on = c.picker([[222, 178, 40]], [[176, 142, 92, 0.5], [222, 178, 40, 0.04]]);
+  for (const wood of [[176, 142, 92], [190, 150, 88], [186, 146, 80]]) assert.ok(!on.more(cell(wood)), String(wood));
+  for (const shade of [[150, 115, 30], [170, 130, 35]]) assert.ok(on.more(cell(shade)), String(shade));
+});
 test("한 문제만 켜기: 뺀 자리의 홀드만 꺼지고, 자리를 지우면 돌아온다", () => {
   const img = wall({ light: LIGHTS.보통, base: WALLS.나무, seed: 3 }), h = img.holds.find((x) => x.name === "빨강"), p = { x: Math.round(h.x), y: Math.round(h.y) }, i = (p.y * img.w + p.x) * 4;
   const on = c.picker([[...img.data.slice(i, i + 3)]], c.mainColors(img.data)), run = (out) => { const d = img.data.slice(); return { ...c.lightUp(d, img.w, img.h, on, out), d }; }, at = (p.y >> 2) * run().cw + (p.x >> 2);
