@@ -1,7 +1,0 @@
-import { chromium } from "/root/tools/node_modules/playwright-core/index.mjs";const b=await chromium.launch({executablePath:"/usr/bin/google-chrome"});let n=0;const [W,H,S]=(process.argv[2]||"390x844x4").split("x").map(Number);
-const p=await b.newPage({viewport:{width:W,height:H},locale:"ko-KR",timezoneId:"Asia/Seoul"});p.on("pageerror",e=>console.log("ERR",e.stack.slice(0,400)));p.on("console",m=>console.log(m.text()));
-await p.goto("file:///root/climbup/"+encodeURIComponent("켜기.html")+"?slow="+S);await p.waitForTimeout(300);const s=()=>p.screenshot({path:`/tmp/c${String(n++).padStart(2,"0")}.png`});await s();
-const at=async(k)=>{const q=await p.evaluate(k=>{const r=document.querySelector("#stage").getBoundingClientRect(),[x,y]=startAt(k);return[x+r.left,y+r.top]},k);await p.mouse.move(...q);await p.mouse.down()};
-const seq=async(l)=>{let t0=Date.now();for(const t of l){await p.waitForTimeout(Math.max(0,t*S-(Date.now()-t0)));await s()}};
-await at(0);await seq([200,380,480,620,800,1000,1200,1500,1800,2100,2400,2700,3300]);await p.mouse.up();await at(1);await p.waitForTimeout(30);await p.mouse.up();await seq([150,350,600,900,1400,3400]);
-await at(2);await p.mouse.up();await seq([3600]);await at(3);await p.mouse.up();await seq([4000]);await p.click("#all");await seq([300,1200]);console.log(await p.evaluate(()=>[document.documentElement.scrollHeight-innerHeight,scale]));await b.close();
