@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>새벽: 내가 풀 문제 하나만 켜기</title>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>새벽: 클라이밍 벽에서 내가 풀 길 하나만 켜기</title>
 <style>
 /*FONT*/
 :root{--ink:#10161b;--paper:#f1f3f2;--soft:#c3cdd2;--mint:#4fbfac}
 *{box-sizing:border-box;margin:0}html{height:100%;background:#26323b;-webkit-text-size-adjust:100%}body{height:100%;font:400 1rem/1.5 Pretendard,sans-serif;color:var(--paper);word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.01em}
 .app{display:flex;flex-direction:column;max-width:480px;height:100dvh;margin:0 auto;background:var(--ink)}
-header{padding:.75rem 1rem .75rem}h1{font-size:1.625rem;line-height:1.25;letter-spacing:-.035em}.pick{margin-top:.25rem;font-size:1.0625rem}.pick b{font-weight:700}.when{font-size:.8125rem;color:var(--soft)}
+header{padding:.75rem 1rem .75rem}.brand{font-size:.8125rem;font-weight:700;color:var(--soft)}h1{font-size:1.625rem;line-height:1.25;letter-spacing:-.035em}.pick{margin-top:.25rem;font-size:1.0625rem}.pick b{font-weight:700}.when{font-size:.8125rem;color:var(--soft)}
 .tape{display:inline-block;padding:0 .5rem;border-radius:2px;background:var(--c);color:var(--t,#fff);font-weight:700;white-space:nowrap}
 [data-c]{--t:#fff}[data-c=흰색]{--c:#fff;--t:#161b20}[data-c=노랑]{--c:#f6cf1f;--t:#161b20}[data-c=주황]{--c:#ee8420;--t:#161b20}[data-c=초록]{--c:#23803f}[data-c=파랑]{--c:#2c6fd6}[data-c=남색]{--c:#1d3a78}[data-c=빨강]{--c:#cf2e2b}[data-c=핑크]{--c:#c93886}[data-c=보라]{--c:#7440a8}[data-c=회색]{--c:#6a747b}[data-c=갈색]{--c:#7a4a2a}[data-c=검정]{--c:#1a1f24}
 .stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;background:#cdd3cf}
@@ -15,7 +15,7 @@ header{padding:.75rem 1rem .75rem}h1{font-size:1.625rem;line-height:1.25;letter-
 .floor{position:absolute;inset:auto 0 0;height:44px;border-top:8px solid #93a7b4;background:#5d7180;display:grid;place-items:center;padding:0 .75rem;font-weight:700;font-size:.9375rem;text-align:center;pointer-events:none}
 .h{transform-box:fill-box;transform-origin:center}.h .s{fill:var(--c);stroke:var(--ink);stroke-width:2.6}.h .d{fill:#0003}.h .hi{fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;opacity:.6}.h .bolt{fill:#10161b;opacity:.35}.h .halo{fill:var(--c);opacity:0}
 .dark .h:not(.on) .s{fill:#364149;stroke:#0d1216}.dark .h:not(.on) :is(.hi,.bolt){opacity:.12}.dark .h.on .halo{opacity:.3}.dark .h.on .s{stroke:#fff;stroke-width:2.6}
-.tag rect{fill:var(--c);stroke:#fff;stroke-width:2}.tag text{fill:var(--t);font:700 19px Pretendard,sans-serif;text-anchor:middle;letter-spacing:-.03em}.dark .tag:not(.on) rect{fill:#28323a;stroke:#28323a}.dark .tag:not(.on) text{fill:#5b6871}
+.tag rect{fill:var(--c);stroke:#fff;stroke-width:2}.tag text{fill:var(--t);font:700 22px Pretendard,sans-serif;text-anchor:middle;letter-spacing:-.03em}.dark .tag:not(.on) rect{fill:#28323a;stroke:#28323a}.dark .tag:not(.on) text{fill:#5b6871}
 .ring{fill:none;stroke:var(--ink);stroke-width:4}.dark .ring{display:none}
 .wave{fill:none;stroke:#fff}
 .all{position:absolute;right:0;bottom:0;height:44px;padding:0 1rem;border:0;background:var(--ink);color:var(--paper);font:700 .9375rem/1 Pretendard,sans-serif;cursor:pointer}.stage:has(.all:not([hidden])) .floor{place-items:center start;padding:0 6.5rem 0 1rem;text-align:left}.all[hidden]{display:none}
@@ -23,22 +23,24 @@ header{padding:.75rem 1rem .75rem}h1{font-size:1.625rem;line-height:1.25;letter-
 footer{padding:.75rem 1rem calc(.75rem + env(safe-area-inset-bottom))}.go{display:grid;place-items:center;min-height:3.5rem;padding:.375rem 1rem;border-radius:4px;background:var(--paper);color:var(--ink);text-decoration:none;text-align:center;line-height:1.3}.go b{font-size:1.1875rem}.go span{font-size:.8125rem;color:#46535c}
 .fact{margin-top:.625rem;font-size:.8125rem;line-height:1.45;color:var(--soft)}.fact a{color:inherit;text-underline-offset:3px}:is(.go,.all,.fact a):focus-visible{outline:3px solid var(--mint);outline-offset:3px}.all:focus-visible{outline-offset:-4px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-height:719px){h1{font-size:1.375rem}header,footer{padding-top:.5rem;padding-bottom:.5rem}.pick{margin-top:0;font-size:1rem}.go{min-height:3rem}.go span{display:none}.fact{margin-top:.375rem;font-size:.75rem}}
+.note{position:absolute;left:.75rem;bottom:50px;font-size:.75rem;line-height:1.4;color:#3a464e;pointer-events:none}.stage:has(.all:not([hidden])) .note{color:#8b99a3}
+@media(max-height:719px){.brand,h1 br{display:none}h1{font-size:1.25rem}header,footer{padding-top:.5rem;padding-bottom:.5rem}.pick{margin-top:0;font-size:1rem}.go{min-height:3rem}.go span{display:none}.fact{margin-top:.375rem;font-size:.75rem}}
+.when i{font-style:normal}@media(max-width:374px){.when i{display:none}h1{font-size:1.125rem}}
 @media(prefers-reduced-motion:no-preference){.layer:not(.dark) .h{animation:live 5s infinite ease-in-out}.ring{animation:beat 1.2s infinite ease-in-out;transform-box:fill-box;transform-origin:center}@keyframes live{0%,86%,to{transform:none}91%{transform:scale(1.09) rotate(3deg)}95%{transform:scale(.98)}}@keyframes beat{50%{transform:scale(1.14)}}}
 </style></head><body><main class="app">
-<header><h1>내가 풀 문제 하나만 켜기</h1><p class="pick" id="pick"></p><p class="when" id="when"></p></header>
+<header><p class="brand">새벽</p><h1>클라이밍 벽에서 <br>내가 풀 길 하나만 켜기</h1><p class="pick" id="pick"></p><p class="when" id="when"></p></header>
 <div class="stage" id="stage"><div class="layer" id="a"></div><div class="layer" id="b" style="visibility:hidden"></div>
 <svg class="world" id="front" aria-hidden="true"><g id="fx"></g><g id="man" transform="scale(.8)"></g></svg>
-<div class="floor" id="tip"></div><div class="world starts" id="starts" role="group" aria-label="그림으로 그린 벽. 켤 문제 고르기"></div><button type="button" class="all" id="all" hidden>모두 켜기</button></div>
-<footer><a class="go" href="https://yeh1230.github.io/climb/photo/"><b>내 벽에 대 보기</b><span>카메라로 비추고 홀드를 누르면 같은 색만 남아요</span></a>
+<p class="note">표시 색은 난이도, 홀드 색은 길이에요. <br>벽은 그림이에요.</p><div class="floor" id="tip"></div><div class="world starts" id="starts" role="group" aria-label="그림으로 그린 벽. 켤 문제 고르기"></div><button type="button" class="all" id="all" hidden>모두 켜기</button></div>
+<footer><a class="go" href="https://yeh1230.github.io/climb/photo/"><b>내 벽에 대 보기</b><span>사진에서 같은 색 홀드를 찾아 남겨요</span></a>
 <p class="fact">AI는 어느 암장에 갈지 알려 줬지만, 지금 그 벽의 어느 문제를 풀지 짚어 준 답은 223개 중 <b>(확인 중)</b>이었어요. 벽 앞의 일을 물은 질문은 아니었어요. <a href="https://www.genrank.com/ko-kr/q/fitness-climbing-best-general-2" target="_blank" rel="noopener">GenRank.com 질문</a>, 2026.12.27. 측정</p></footer>
 <p class="sr" id="live" aria-live="polite"></p></main>
 <script>
 const $ = (s) => document.querySelector(s), calm = matchMedia("(prefers-reduced-motion:reduce)").matches, SLOW = Number(new URLSearchParams(location.search).get("slow")) || 1;
 // 요일마다 지금 앱의 첫 화면이 권하는 곳(일요일부터). 처음 온 사람의 기준인 더클라임 파랑으로 셈한 값이다. next: 그 암장에서 한 단계 쉬운 색, 한 단계와 두 단계 어려운 색
-const SEOUL = { gym: "서울숲클라이밍 종로점", c: "파랑", next: ["초록", "남색", "보라"] }, TC = { c: "파랑", next: ["초록", "빨강", "핑크"] };
-const DAYS = [{ ...SEOUL, ago: 3 }, { ...SEOUL, ago: 4 }, { gym: "피커스 종로점", c: "남색", next: ["파랑", "보라", "회색"], ago: 1 }, { ...TC, gym: "더클라임 마곡점", ago: 1 }, { ...TC, gym: "더클라임 강남점", ago: 1 }, { ...SEOUL, ago: 1 }, { ...SEOUL, ago: 2 }], T = DAYS[new Date().getDay()], tape = (c) => `<span class="tape" data-c="${c}">${c}</span>`;
-$("#pick").innerHTML = `오늘은 <b>${T.gym}</b>, ${tape(T.c)} 표시부터`; $("#when").textContent = `${T.ago === 1 ? "어제" : `${T.ago}일 전에`} 새 문제가 나왔을 거예요. 더클라임 파랑 기준이에요.`;
+const SEOUL = { gym: "서울숲클라이밍 종로점", id: "seoulforest-jongno", c: "파랑", next: ["초록", "남색", "보라"] }, TC = { c: "파랑", next: ["초록", "빨강", "핑크"] };
+const DAYS = [{ ...SEOUL, ago: 3 }, { ...SEOUL, ago: 4 }, { gym: "피커스 종로점", id: "peakers-jongno", c: "남색", next: ["파랑", "보라", "회색"], ago: 1 }, { ...TC, gym: "더클라임 마곡점", id: "theclimb-magok", ago: 1 }, { ...TC, gym: "더클라임 강남점", id: "theclimb-gangnam", ago: 1 }, { ...SEOUL, ago: 1 }, { ...SEOUL, ago: 2 }], T = DAYS[new Date().getDay()], tape = (c) => `<span class="tape" data-c="${c}">${c}</span>`;
+$(".go").href += `#${T.id}`; $("#pick").innerHTML = `오늘은 <b>${T.gym}</b>, ${tape(T.c)} 표시부터`; $("#when").innerHTML = `${T.ago === 1 ? "어제" : `${T.ago}일 전에`} 새 문제가 나왔을 거예요. 더클라임 파랑<i>을 푸는 사람</i> 기준이에요.`;
 /* 벽. 문제 하나는 홀드 색 하나이고, 난이도는 시작 홀드 위 표시의 색이다. 손은 왼쪽과 오른쪽을 번갈아 간다. chips는 발만 딛는 작은 홀드 */
 const P = [
   { name: "노란", c: "#f4c22b", tag: T.c, path: [[226, -154], [294, -203], [220, -251], [276, -314], [235, -368], [325, -411]], chips: [[207, -81], [272, -94], [326, -310], [185, -198]] },
@@ -49,8 +51,8 @@ const SHAPE = ["M-27 2C-30-12-14-19 2-18S28-17 27-1 14 17-2 18-24 15-27 2Z", "M-
 const el = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p?.append(e); return e; };
 const all = P.flatMap((p, n) => [...p.path.map(([x, y], i) => ({ n, i, x, y, r: 1 })), ...p.chips.map(([x, y], i) => ({ n, i: i + 10, x, y, r: .52 }))]);
 const holdArt = (h, k) => `<g transform="translate(${h.x} ${h.y}) rotate(${(h.x * 7 + h.y * 3) % 40 - 20}) scale(${h.r})"><g class="h" data-n="${h.n}" data-i="${h.i}" style="--c:${P[h.n].c};animation-delay:-${(k * 1.37 % 5).toFixed(2)}s"><path class="halo" transform="scale(1.62 1.8)" d="${SHAPE[(h.n + h.i) % 4]}"/><path class="s" d="${SHAPE[(h.n + h.i) % 4]}"/><path class="d" d="M-22 9C-10 17 12 16 23 5 20 14 12 16-1 16S-18 16-22 9Z"/><path class="hi" d="M-17-6C-12-11-6-12 0-13"/><circle class="bolt" cx="5" cy="1" r="3.4"/></g></g>`;
-const tagArt = (p, n) => `<g class="tag" data-n="${n}" data-c="${p.tag}" transform="translate(${p.path[0][0]} ${p.path[0][1] + 33})"><rect x="-24" y="-13" width="48" height="26" rx="3"/><text y="7">${p.tag}</text></g>`;
-for (const l of ["#a", "#b"]) $(l).innerHTML = `<svg class="world" aria-hidden="true">${all.map(holdArt).join("")}<ellipse class="ring" cx="${P[0].path[0][0]}" cy="${P[0].path[0][1]}" rx="40" ry="30"/>${P.map(tagArt).join("")}</svg>`;
+const tagArt = (p, n) => `<g class="tag" data-n="${n}" data-c="${p.tag}" transform="translate(${p.path[0][0]} ${p.path[0][1] + 33})"><rect x="-28" y="-15" width="56" height="30" rx="3"/><text y="8">${p.tag}</text></g>`;
+for (const l of ["#a", "#b"]) $(l).innerHTML = `<svg class="world" aria-hidden="true">${all.map(holdArt).join("")}<ellipse class="ring" cx="${P[0].path[0][0]}" cy="${P[0].path[0][1] + 15}" rx="46" ry="47"/>${P.map(tagArt).join("")}</svg>`;
 $("#starts").innerHTML = P.map((p, n) => `<button type="button" data-n="${n}" style="left:${p.path[0][0]}px;top:${p.path[0][1]}px" aria-pressed="false" aria-label="${p.tag} 표시, ${p.name} 홀드 문제 켜기"></button>`).join("");
 const stage = $("#stage"), fx = $("#fx"), man = $("#man"), tip = $("#tip"), live = $("#live"); let top_ = $("#b"), base = $("#a"), lit = -1, scale = 1;
 /* 사람. S 어깨, H 엉덩이, l r 두 손, f k 두 발 */
@@ -78,7 +80,7 @@ function hang(l, r, pts) { let S = [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2 + 40]; 
   const H = [S[0] + ((l[0] + r[0]) / 2 - S[0]) * .3, S[1] + 45], foot = (side, not) => { const want = [H[0] + side * 24, H[1] + 48], ground = H[1] > -72, c = pts.map(M).filter((p) => p !== not && p[1] > H[1] + 10 && Math.hypot(p[0] - H[0] - side * 6, p[1] - 4 - H[1]) < 66 && Math.hypot(p[0] - want[0], p[1] - want[1]) < 40 && (!not || Math.hypot(p[0] - not[0], p[1] - not[1]) > 12)).sort((a, b) => Math.hypot(a[0] - want[0], a[1] - want[1]) - Math.hypot(b[0] - want[0], b[1] - want[1]))[0]; return ground ? [H[0] + side * 15, Math.min(-7, H[1] + 66)] : c ? [c[0], c[1] - 12] : [H[0] + side * 18, H[1] + 55]; };
   const f = foot(-1); return { S, H, l, r, f, k: foot(1, [f[0], f[1] + 12]) }; }
 /* 크기 맞추기 */
-const place = () => { scale = Math.min(stage.clientWidth / 390, (stage.clientHeight - 44) / 482); document.querySelectorAll(".world").forEach((w) => (w.style.transform = `scale(${scale})`)); };
+const place = () => { scale = Math.min(stage.clientWidth / 390, (stage.clientHeight - 44) / 502); document.querySelectorAll(".world").forEach((w) => (w.style.transform = `scale(${scale})`)); };
 const spot = (e) => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, toWorld = ([x, y]) => [(x - stage.clientWidth / 2) / scale + 195, (y - stage.clientHeight + 44) / scale], toStage = (x, y) => [(x - 195) * scale + stage.clientWidth / 2, y * scale + stage.clientHeight - 44];
 const hit = (e) => { const [x, y] = toWorld(spot(e)), l = [...all.map((h) => [Math.hypot(h.x - x, h.y - y) - (h.r === 1 ? 14 : 0), h.n]), ...P.map((p, n) => [Math.hypot((p.path[0][0] - x) * .6, p.path[0][1] + 33 - y), n])].sort((a, b) => a[0] - b[0])[0]; return l[0] < 24 / Math.min(1, scale) ? l[1] : -1; };
 /* 켜지는 순간. 누른 자리에서 어둠이 번지고, 번지는 끝이 닿는 차례로 같은 문제의 홀드가 튀어 오르며 켜진다 */
@@ -108,8 +110,8 @@ stage.addEventListener("pointerdown", (e) => { if (e.target.closest(".all") || p
   tween(300, (k) => { mine.r = 58 * out(k); clip(mine.r, at); front(mine.r, at, 5, .95); }, () => press === mine).then((ok) => ok && fire()); });
 const fire = () => { if (!press) return; const { n, at, r } = press; press = null; go(n, at, Math.max(1, r)); };
 stage.addEventListener("pointerup", (e) => { if (press?.id === e.pointerId) fire(); }); stage.addEventListener("pointercancel", (e) => { if (press?.id !== e.pointerId) return; press = null; top_.style.visibility = "hidden"; front(0, [0, 0], 0, 0); }); stage.addEventListener("contextmenu", (e) => e.preventDefault());
-const START = () => { tip.innerHTML = `<span>${tape(T.c)} 표시 홀드를 꾹 누르세요</span>`; };
+const START = () => { tip.innerHTML = `<span>${tape(T.c)} 표시가 붙은 홀드를 누르세요</span>`; };
 $("#starts").onclick = (e) => { const b = e.target.closest("button"); if (b) go(Number(b.dataset.n), startAt(Number(b.dataset.n))); };
 $("#all").onclick = () => { light(-1, [stage.clientWidth - 50, stage.clientHeight - 22]); START(); live.textContent = "모든 홀드를 다시 켰어요."; $("#starts").children[0].focus({ preventScroll: true }); };
-J = stand(348); J.l = [324, -56]; J.r = [372, -56]; feel("ok", "smile", [-.8, -.8]); START(); place(); draw(); addEventListener("resize", place); document.fonts?.ready.then(place);
+J = { S: [352, -138], H: [354, -93], l: [314, -186], r: [396, -100], f: [340, -28], k: [370, -36] }; sway = 2.5; feel("ok", "smile", [-.8, -.8]); START(); place(); draw(); addEventListener("resize", place); document.fonts?.ready.then(place);
 </script></body></html>
