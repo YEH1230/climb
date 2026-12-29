@@ -26,7 +26,7 @@
   {"id": "damjang-sinchon", "brand": "damjang", "name": "신촌담장", "addr": "서울 서대문구 신촌역로 10", "station": "이대", "src": "https://www.munto.kr/ko/socialing?id=307580", "insta": "sinchon_damjang"}], 
  "sources": {"tc": "http://theclimb.co.kr/portfolio-item/routesetting/"}, 
  "closed": [
-  {"id": "theclimb-hongdae-b", "brand": "theclimb", "name": "더클라임 B 홍대점", "date": "2026-05-17", "seen": "person", "checked": "2026-12-29", "mix": {"gym": "theclimb-yeonnam", "sure": "홍대\\s?B|B\\s?홍대"}, "text": "홍대\\s?B|B\\s?홍대|홍대점|(?<=연남.*)홍대(?=\\s*(?:[,·|]|등(?![가-힣])|$))|홍대(?=\\s*[,·].*연남)"}, 
-  {"id": "theclimb-sinsa", "brand": "theclimb", "name": "더클라임 신사점", "date": "2026-06-28", "seen": "person", "checked": "2026-12-29", "text": "신사(?:점|(?=\\s*(?:[,·|]|등(?![가-힣]))))"}, 
-  {"id": "theclimb-snu", "brand": "theclimb", "name": "더클라임 서울대점", "date": "2025-06-15", "seen": "person", "checked": "2026-12-29", "text": "서울대(?:점|(?=\\s*(?:[,·|]|등(?![가-힣]))))"}], "notice": {"theclimb": ["더클라임 공식 세팅 일정", "http://theclimb.co.kr/portfolio-item/routesetting/"]},
+  {"id": "theclimb-hongdae-b", "brand": "theclimb", "name": "더클라임 B 홍대점", "date": "2026-05-17", "seen": "person", "checked": "2026-12-29", "mix": {"gym": "theclimb-yeonnam", "sure": "홍대\\s?B|B\\s?홍대"}, "text": "홍대\\s?B|B\\s?홍대|홍대점|(?<=연남.*)홍대(?=\\s*(?:[,·|]|(?:등|및)(?![가-힣])|$))|홍대(?=\\s*[,·].*연남)"}, 
+  {"id": "theclimb-sinsa", "brand": "theclimb", "name": "더클라임 신사점", "date": "2026-06-28", "seen": "person", "checked": "2026-12-29", "text": "신사(?:점|(?=\\s*(?:[,·|]|(?:등|및)(?![가-힣]))))"}, 
+  {"id": "theclimb-snu", "brand": "theclimb", "name": "더클라임 서울대점", "date": "2025-06-15", "seen": "person", "checked": "2026-12-29", "text": "서울대(?:점|(?=\\s*(?:[,·|]|(?:등|및)(?![가-힣]))))"}], "notice": {"theclimb": ["더클라임 공식 세팅 일정", "http://theclimb.co.kr/portfolio-item/routesetting/"]},
  "closedSource": "http://theclimb.co.kr/portfolio-item/routesetting/"}

@@ -19,7 +19,7 @@ const UNSURE = /확인하지 못|찾지 못|언급은 없|보장은 아|근거�
 const AWARE = /폐점|폐업|문을 닫|영업\s?종료/;
 // 답변이 스스로 한 말이 아니라 다른 글이나 순위에 나온 이름을 옮긴 줄
 const VIA = /블로그|(?:다른|이라는|나열한|소개한) 글|순위(?:에서|에)/;
-const OTHER = /클라이밍|클라임|볼더|짐\b|센터|더플라스틱|장한평|게이트원|웨이브락|알레|손짐|구파발/; // 우리 목록에 없는 암장의 이야기가 시작되는 줄
+const OTHER = /클라이밍(?!\s?(?:체인|브랜드|프랜차이즈))|클라임|볼더|짐\b|센터|더플라스틱|장한평|게이트원|웨이브락|알레|손짐|구파발/; // 우리 목록에 없는 암장의 이야기가 시작되는 줄
 
 // 주기를 말하는 문장에서 우리 목록에 없는 암장으로 넘어갔는지. "영등포점은 매주, 퍼즐클라이밍은 2주마다"의 2주는 영등포점 이야기가 아니다.
 const NAME = /[가-힣A-Za-z]{2,}\s?(?:클라이밍|클라임|볼더)|그랩잇|스포츠아일랜드|([가-힣]{2,4})점(?=[은는이도]\s)/g;
@@ -85,19 +85,19 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
     for (const h of all) if (!found.has(h.id)) found.set(h.id, new Set());
     for (const s of spots) (found.get(s.brand) ?? found.set(s.brand, new Set()).get(s.brand)).add(s.gym);
     // "주요 지점: 강남, 양재, 신림, 연남…"처럼 한 브랜드의 지점을 넷 넘게 늘어놓은 줄은 앞줄에 이름이 없어도 그 브랜드 이야기다
-    const lined = hits.length || ctx || /^\W*\[/.test(line) ? [] : [...new Set(gyms.map((g) => g.brand))].map((id) => [id, gyms.filter((g) => g.brand === id && branches(g).some((b) => new RegExp(`(?<![가-힣])${b}(?=점|\\s*[,·)]|\\s등)`).test(line))).map((g) => g.id)]).find(([, l]) => l.length > 3) ?? [];
+    const lined = (!hits.length && ctx) || /^[^\w가-힣]*\[/.test(line) ? [] : [...new Set(gyms.map((g) => g.brand))].map((id) => [id, gyms.filter((g) => g.brand === id && branches(g).some((b) => new RegExp(`(?<![가-힣])${b}(?=점|\\s*[,·)]|\\s등)`).test(line))).map((g) => g.id)]).find(([id, l]) => l.length > 3 && hits.every((h) => h.id === id)) ?? [];
     if (lined.length) for (const g of lined[1]) (found.get(lined[0]) ?? found.set(lined[0], new Set()).get(lined[0])).add(g);
     if (!/^\[?.{0,3}\]?\s*\[.*\]\s*$/.test(line)) for (const c of closed) {
       const m = line.match(new RegExp(c.text));
       if (!m || (near(m.index) ?? lined[0] ?? (AWARE.test(line) && found.has(c.brand) ? c.brand : null)) !== c.brand) continue;
       // 이름이 출처 제목에만 있거나 다른 암장과 견주려고 쓴 줄은 추천이 아니다.
-      if (/^\W*\[[^\]]*\]/.test(line) || /비교/.test(line)) continue;
+      if (/^[^\w가-힣]*\[[^\]]*\]/.test(line) || /비교/.test(line)) continue;
       // 같은 지점이 또 나오면 닫았다고 밝힌 말, 스스로 한 말, 옮긴 말 순으로 남긴다
       const x = { id: c.id, aware: AWARE.test(line), quote: quote(line, m.index), ...(VIA.test(line) && { via: true }) }, was = shut.get(c.id), rank = (y) => (y.aware ? 2 : y.via ? 0 : 1);
       if (!was || rank(x) > rank(was)) shut.set(c.id, x);
     }
     // 다른 글을 옮긴 줄, 출처 제목, 견주는 줄, 닫았다고 알려 주는 줄, "지역(예: 홍대, 성수)을 알려 주세요"처럼 되묻는 줄은 가라고 한 말이 아니다
-    if (!/^\W*\[[^\]]*\]/.test(line) && !/비교/.test(line) && !VIA.test(line) && !AWARE.test(line) && !/원하시|알려\s?주|말씀|지역\s?\(/.test(line)) for (const id of new Set(closed.map((c) => c.brand))) {
+    if (!/^[^\w가-힣]*\[[^\]]*\]/.test(line) && !/비교/.test(line) && !VIA.test(line) && !AWARE.test(line) && !/원하시|알려\s?주|말씀|지역\s?\(/.test(line)) for (const id of new Set(closed.map((c) => c.brand))) {
       const names = roll(line, gyms.filter((g) => g.brand === id), closed.filter((c) => c.brand === id)).filter(([, , at]) => (near(at) ?? lined[0]) === id);
       for (const l of Object.values(Object.groupBy(names, ([, , at]) => [...line.slice(0, at).matchAll(/[.!?]\s/g)].length))) if (l.length > 2) paths.push(l.map(([name, gym]) => [name, gym]));
     }
@@ -117,7 +117,7 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
       if (!from && ctx?.gyms.length) return ctx.gyms.map((gym) => ({ brand, gym, ...(ctx.group && { group: true }) }));
       return [{ brand, gym: null }];
     };
-    const url = () => { const t = line.match(/^\W*(?:\[?\d*\]?\s*)?\[(.{6,}?)(?:\s?\.\.\.)?\]\s*(?:—|$)/)?.[1]; return t && cites.find(([c]) => c && clean(c).slice(0, 14) === t.slice(0, 14))?.[1]; };
+    const url = () => { const t = line.match(/^[^\w가-힣]*(?:\[?\d*\]?\s*)?\[(.{6,}?)(?:\s?\.\.\.)?\]\s*(?:—|$)/)?.[1]; return t && cites.find(([c]) => c && clean(c).slice(0, 14) === t.slice(0, 14))?.[1]; };
     const say = (kind, v, i, end) => { for (const a of about(i)) add({ ...a, kind, v, quote: quote(line, i, end), ...(url() && { url: url() }) }); };
 
     // 앞에서 말하던 암장과 이 말 사이에, 또는 "2주마다 바뀌는 ○○클라이밍"처럼 바로 뒤에 다른 암장이 끼어 있는지
@@ -197,7 +197,7 @@ export function route(answer, { gyms, closed }) {
 // 글 한 토막에 나온 지점 이름을 차례대로 [이름, 지점, 자리]. 같은 이름은 한 번만. gyms와 closed는 그 브랜드 것만 준다.
 const AREA = /^(?:서울|경기|수도권|인천|부산|대구|대전|전국|강북|강서|강동)$/;
 function roll(q, gyms, closed) {
-  const l = [...q.matchAll(/(?<![가-힣])((?:더\s?클라임\s?)?(?:B\s?)?)([가-힣]{2,4}?)(?:점|(?<=[,·/]\s?[가-힣]{2,4})(?=(?:에서?|을|를)(?![가-힣]))|(?=\s*[,·/)|]|\s+등(?![반급산록])|\s*$))/g)].filter((m) => !/(?<!지)점\s?\([^)]*$/.test(q.slice(0, m.index))).map((m) => { // "논현점 (강남/서초)"의 강남은 동네 이름이다
+  const l = [...q.matchAll(/(?<![가-힣])((?:더\s?클라임\s?)?(?:B\s?)?)([가-힣]{2,4}?)(?:점|(?<=[,·/]\s?[가-힣]{2,4})(?=(?:에서?|을|를)(?![가-힣]))|(?=\s*[,·/)|]|\s+(?:등(?![반급산록])|및\s)|\s*$))/g)].filter((m) => !/(?<!지)점\s?\([^)]*$/.test(q.slice(0, m.index))).map((m) => { // "논현점 (강남/서초)"의 강남은 동네 이름이다
     const end = m.index + m[0].length, id = (closed.find((c) => c.name.match(/(\S+)점$/)?.[1] === m[2]) ?? gyms.find((g) => branches(g).includes(m[2])))?.id ?? null;
     const cut = /…$/.test(q.slice(0, m.index)) || (!/점$/.test(m[0]) && /^\s*…/.test(q.slice(end))); // 인용이 잘린 자리의 이름은 온전한지 알 수 없다
     const mix = closed.find((c) => c.id === id)?.mix, pair = !!mix && gyms.some((g) => g.id === mix.gym && branches(g).some((b) => new RegExp(`^\\s*/\\s*${b}`).test(q.slice(end)))); // "홍대/연남점"은 연남점을 풀어 쓴 말이다
@@ -258,7 +258,7 @@ export function readLead(text, places) {
   const lines = text.split(/\n+/).map((l) => [!/^\s*[-*•]?\s*(?:\*\*)?\s*(?:특징|시설|추천|장점|팁|위치|참고|운영|주소|편의|주요|이용|정보|요금)/.test(l) && /^(?:\S|\s*#)/.test(l), clean(l)]).filter(([, l]) => l), out = [];
   for (const p of places) {
     const re = new RegExp(p.text), other = (i) => { let h = i; while (h > 0 && !lines[h][0]) h--; return h !== i && places.some((o) => o !== p && new RegExp(o.text).test(lines[h][1])) && !re.test(lines[h][1]); }, // 다른 시설의 제목 아래에 이름만 나온 줄(위치를 설명하는 말)
-      at = lines.flatMap(([, l], i) => (re.test(l) && !other(i) && !/^\W*\[/.test(l) && !UNSURE.test(l) ? [i] : []));
+      at = lines.flatMap(([, l], i) => (re.test(l) && !other(i) && !/^[^\w가-힣]*\[/.test(l) && !UNSURE.test(l) ? [i] : []));
     if (!at.length) continue;
     const block = at.flatMap((i) => { let z = i + 1; while (z < lines.length && z < i + 5 && !lines[z][0]) z++; return lines.slice(i, z).map(([, l]) => l); });
     const say = block.find((l) => /리드/.test(l) && l.length > 24 && !/\|/.test(l)) ?? block.find((l) => /리드/.test(l) && l.length > 14);

@@ -290,3 +290,11 @@ test("늘어놓은 끝의 \"홍대 등\"도 연남점을 따로 말했으면 닫
   assert.deepEqual(shut("더클라임: 양재, 마곡, 신사 등"), ["sinsa"]);
   assert.deepEqual(shut("더클라임: 양재, 마곡, 홍대 등"), []);
 });
+
+test("브랜드 이름이 목록 뒤에 있거나, 사이 줄이 \"클라이밍 체인\"이라고 해도 그 브랜드의 지점이다", () => {
+  const ids = (t) => { const a = read(t); return [a.path?.map((x) => x[0]), a.closed.map((x) => x.id.replace("theclimb-", ""))]; };
+  assert.deepEqual(ids("주요 지점: 양재, 마곡, 일산, 신림, 연남, 홍대 등 다수 / 공식 예약은 [더클라임 홈페이지]"), [["양재", "마곡", "일산", "신림", "연남", "홍대"], ["hongdae-b"]]);
+  assert.deepEqual(ids("### 1. 더클라임\n- 국내 최대 클라이밍 체인입니다.\n- 지점: 강남, 양재, 신사 등"), [["강남", "양재", "신사"], ["sinsa"]]);
+  assert.deepEqual(ids("### 1. 더클라임\n- 국내 최대 규모예요.\n- 퍼즐클라이밍은 다른 곳이에요.\n- 지점: 강남, 양재, 신사 등"), [undefined, []]); // 다른 암장 이야기로 넘어갔다
+  assert.deepEqual(ids("더클라임: 양재, 문래, 이수 및 일산 등")[0], ["양재", "문래", "이수", "일산"]);
+});
