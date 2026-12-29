@@ -33,7 +33,7 @@ test("디자인 규칙: 글자 크기는 정한 이름으로만, 색은 정한 �
 test("세팅판: 세팅하는 날, 지난 날수, 모르는 곳을 글로도 적고 비교표의 칸은 손가락으로 누를 만하다", async () => {
   const { weekBoard, rungs } = await import("../src/parts.js"), days = Array.from({ length: 7 }, (_, i) => new Date(2026, 11, 28 + i));
   const html = weekBoard([{ g: { id: "a", name: "가", station: "강남" }, color: "파랑", week: days.map((_, i) => ({ n: i })) }, { g: { id: "b", name: "나", station: "역삼", notice: "https://a.b" }, week: days.map(() => null) }], { days, at: 1, on: "a", to: "#2026-12-29" });
-  assert.match(html, /aria-label="세팅, 가, 오늘 28일"/); assert.match(html, /aria-label="3일 전 새 문제, 가, 목 31일"/); assert.match(html, /gym\/a\/#2026-12-29/);
+  assert.match(html, /aria-label="새 문제가 나오는 날, 가, 오늘 28일"/); assert.match(html, /aria-label="3일 전 새 문제, 가, 목 31일"/); assert.match(html, /gym\/a\/#2026-12-29/);
   assert.match(html, /세팅 요일을 몰라요/); assert.match(html, /https:\/\/a\.b/); assert.equal(html.match(/tabindex="0"/g).length, 1); assert.equal(html.match(/aria-selected/g).length, 1);
   const brands = [{ colors: [["가", 1, 1], ["나", 2, 9]] }, { colors: [["다", 1, 4]] }], y = rungs(brands, 12);
   for (const [, a, z] of brands.flatMap((b) => b.colors)) assert.ok(y[z + 1] - y[a] >= 46); for (let i = 1; i < y.length; i++) assert.ok(y[i] > y[i - 1]);
