@@ -245,7 +245,7 @@ test("98자에서 잘린 이름은 넣지 않는다", () => {
   assert.deepEqual(cut("…당점, 신사점, 강남점, 양재…"), ["신사점", "강남점"]);
   assert.deepEqual(cut("…사당, 신사, 강남, 양재…"), ["신사", "강남"]);
 });
-test("저장된 자료의 루트: 떨어지는 답은 14개이고, 새 주와 떨어질 답이 없는 주도 된다", () => {
+test("저장된 자료의 루트: 닫은 곳을 있다고 한 답에서만 떨어지고, 새 주와 떨어질 답이 없는 주도 된다", () => {
   const D = JSON.parse(fs.readFileSync(new URL("../data/genrank.json", import.meta.url))), falls = (a) => route(a, G).filter((x) => x.shut), ids = new Set([...G.gyms, ...G.closed].map((g) => g.id));
   for (const a of D.answers) {
     const l = route(a, G), [w] = shutWall([a], G.closed), quotes = [...a.closed, ...a.facts].map((x) => x.quote);
