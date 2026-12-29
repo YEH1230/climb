@@ -63,7 +63,7 @@ function press(x, y) {
   for (let b = Math.max(0, y - s); b <= Math.min(base.height - 1, y + s); b++) for (let a = Math.max(0, x - s); a <= Math.min(w - 1, x + s); a++) { const i = ((b | 0) * w + (a | 0)) * 4; for (const j of [0, 1, 2]) v[j].push(base.data[i + j]); }
   const rgb = v.map((l) => l.sort((a, b) => a - b)[l.length >> 1]), was = taps, plus = adding, before = plus ? seen.area : 0;
   taps = [...(plus ? was : []), { rgb, back: around()[0], now: rgb, at: video ? null : { x, y } }]; if (!plus) cut = []; add(false); lit = mode === "practice" ? starts.find((q) => { const i = (q.y * w + Math.round(q.x)) * 4; return rgb.every((c, j) => c === base.data[i + j]); })?.m ?? null : null;
-  if (light() - before > WALL) { // 벽이다. 더하던 중이면 앞서 켠 것은 남긴다
+  const gain = light() - before; if (gain > WALL || seen.flat[(y >> 2) * seen.cw + (x >> 2)]) { // 벽이다. 더하던 중이면 앞서 켠 것은 남긴다
     taps = plus ? was : []; if (taps.length) light(); else reset();
     return say("벽과 색이 비슷해요", plus ? "이 홀드는 색으로 가를 수 없어요. 켜 둔 홀드는 그대로예요." : "홀드 가운데를 다시 눌러 주세요. 벽과 같은 색 홀드는 가를 수 없어요.");
   }
@@ -210,4 +210,4 @@ if (!navigator.mediaDevices?.getUserMedia) cam.hidden = true;
 tell(""); gym(); onMe(gym);
 // 쉬는 틈에 미리 가르고, 작은 그림으로 한 번 칠해 본다. 그래야 처음 누를 때도 바로 바뀐다.
 const idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 200));
-idle(() => { wake(); idle(() => lightUp(new Uint8ClampedArray(240000).fill(90), 200, 300, (c) => c % 2)); });
+idle(() => { wake(); idle(() => mode === "practice" && on && lightUp(base.data.slice(-640000), 1000, 160, on)); });

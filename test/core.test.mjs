@@ -67,11 +67,19 @@ for (const [name, light] of Object.entries(LIGHTS)) test(`한 문제만 켜기: 
 });
 test("한 문제만 켜기: 벽을 누르면 넓이로 알아채고, 홀드를 더하면 줄지 않고, 노출이 바뀌면 기준색도 옮긴다", () => {
   const img = wall({ light: LIGHTS.보통, base: WALLS.나무, seed: 3 }), list = c.mainColors(img.data), lit = (...refs) => c.lightUp(img.data.slice(), img.w, img.h, c.picker(refs, list));
-  assert.ok(lit(list[0]).area > 0.3, "벽을 누름");
+  const wallAt = lit(list[0]), bare = img.id.findIndex((v, i) => v < 0 && i > img.w * 8 && i % img.w > 8), at = (i) => ((i / img.w) >> 2) * wallAt.cw + ((i % img.w) >> 2);
+  assert.ok(wallAt.flat[at(bare)] && !wallAt.keep[at(bare)], "벽을 누름"); assert.ok(img.holds.every((x) => !wallAt.flat[(x.y >> 2) * wallAt.cw + (x.x >> 2)]), "홀드는 벽이 아님");
   const [a, b] = ["빨강", "파랑"].map((n) => { const h = img.holds.find((x) => x.name === n), i = (Math.round(h.y) * img.w + Math.round(h.x)) * 4; return [...img.data.slice(i, i + 3)]; });
   const one = lit(a), two = lit(a, b); assert.ok(one.area > 0 && one.area < 0.3 && two.area > one.area && two.area < 0.3);
   assert.deepEqual(c.relight([200, 80, 80], [200, 180, 150], [[100, 90, 75]]), [100, 40, 40]); // 벽이 반으로 어두워지면 기준색도 같이
   assert.equal(c.relight([200, 80, 80], [200, 180, 150], [[90, 110, 190]]), null); // 다른 색 벽
+});
+test("한 문제만 켜기: 켜진 홀드마다 자리와 크기와 믿을 만한 정도를 준다", () => {
+  const img = wall({ light: LIGHTS.보통, base: WALLS.나무, seed: 3 }), mine = img.holds.filter((x) => x.name === "빨강"), i = (Math.round(mine[0].y) * img.w + Math.round(mine[0].x)) * 4;
+  const r = c.lightUp(img.data, img.w, img.h, c.picker([[...img.data.slice(i, i + 3)]], c.mainColors(img.data)), [], false);
+  assert.equal(r.holds.length, r.count);
+  for (const h of mine) { const q = r.holds.find((o) => Math.hypot(o.x - h.x, o.y - h.y) < 8); assert.ok(q && q.w > 8 && q.w < 50 && q.h > 8 && q.h < 50 && q.size <= q.w * q.h && q.sure > 0.45 && q.sure <= 1, JSON.stringify(q)); }
+  for (const q of r.holds) assert.equal(r.keep[(q.y >> 2) * r.cw + (q.x >> 2)], 2);
 });
 test("한 문제만 켜기: 뺀 자리의 홀드만 꺼지고, 자리를 지우면 돌아온다", () => {
   const img = wall({ light: LIGHTS.보통, base: WALLS.나무, seed: 3 }), h = img.holds.find((x) => x.name === "빨강"), p = { x: Math.round(h.x), y: Math.round(h.y) }, i = (p.y * img.w + p.x) * 4;
