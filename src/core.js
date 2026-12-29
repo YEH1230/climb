@@ -241,39 +241,83 @@ export function mainColors(data) {
   }
   return out.filter((o) => o.m > n * 0.006).slice(0, 40).map((o) => [...o.rgb, o.m / n]);
 }
+// 이어진 넓은 면(벽, 매트)을 찾는다. 벽은 자리마다 밝기와 색이 달라도 옆 칸과는 거의 같고, 홀드는 가장자리에서 색이 뚝 바뀐다. 그래서 벽과 비슷한 크림색 홀드도 벽과 갈린다.
+// avg는 lightUp이 모은 칸마다의 [r 합, g 합, b 합, 점 수]. of는 칸마다 면의 번호(0은 면이 아님), list는 면마다의 평균 tone.
+const linear = Float32Array.from({ length: 1021 }, (_, i) => { const v = i / 1020; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; }), roots = Float32Array.from({ length: 8300 }, (_, i) => { const t = (i + 0.5) / 8191; return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; }), root = (t) => roots[(t * 8191) | 0]; // 카메라가 그림마다 부르므로 표로 둔다
+function surfaces(avg, cw) {
+  const n = avg.length / 4, L = new Float32Array(n), A = new Float32Array(n), B = new Float32Array(n), of = new Uint8Array(n), went = new Uint8Array(n), line = new Int32Array(n), list = [];
+  for (let c = 0, i = 0; c < n; c++, i += 4) { // tone과 같은 식. 표(tones)는 색을 뭉뚱그려 옆 칸과의 작은 차이를 재지 못한다
+    const m = 4 / avg[i + 3], r = linear[(avg[i] * m) | 0], g = linear[(avg[i + 1] * m) | 0], b = linear[(avg[i + 2] * m) | 0];
+    const x = root((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), y = root(0.2126 * r + 0.7152 * g + 0.0722 * b), z = root((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+    L[c] = 35 * Math.log(116 * y); A[c] = (45000 * (x - y)) / (116 * y); B[c] = (18000 * (y - z)) / (116 * y); // 밝기는 0.7배로 줄여 본다
+  }
+  for (let s = 0; s < n; s++) if (!went[s]) {
+    let end = 1; line[0] = s; went[s] = 1;
+    for (let i = 0; i < end; i++) { const c = line[i], x = c % cw; for (let k = 0; k < 4; k++) {
+      const q = k === 0 ? (x ? c - 1 : -1) : k === 1 ? (x < cw - 1 ? c + 1 : -1) : k === 2 ? c - cw : c + cw; if (q < 0 || q >= n || went[q]) continue;
+      const l = L[c] - L[q], a = A[c] - A[q], b = B[c] - B[q]; if (l * l + a * a + b * b < 3.5) { went[q] = 1; line[end++] = q; }
+    } }
+    if (end > n * 0.05 && list.length < 255) { let l = 0, a = 0, b = 0; for (let i = 0; i < end; i++) { const c = line[i]; of[c] = list.length + 1; l += L[c]; a += A[c]; b += B[c]; } list.push([l / end / 0.7, a / end, b / end]); }
+  }
+  return { of, list };
+}
 // 누른 홀드의 색 p에서 얼마나 먼가. 뚜렷한 색은 색상만 엄하게 보고, 그늘(밝기)과 초크(옅어짐)로 생긴 차이는 줄여 본다. 흰색, 회색, 검정은 밝기로 가른다. 영상에서 수십만 번 부르므로 제곱으로 돌려준다.
+const vivid = (p) => Math.min(1, Math.max(0, (Math.hypot(p[1], p[2]) - 12) / 16)); // 0 흰색, 회색, 검정 ~ 1 뚜렷한 색
 function ruler(p) {
-  const s = Math.hypot(p[1], p[2]), k = Math.min(1, Math.max(0, (s - 12) / 16)), light = 0.8 - 0.45 * k, pale = 1 - 0.6 * k, x = s ? p[1] / s : 0, y = s ? p[2] / s : 0;
+  const s = Math.hypot(p[1], p[2]), k = vivid(p), light = 0.8 - 0.45 * k, pale = 1 - 0.6 * k, x = s ? p[1] / s : 0, y = s ? p[2] / s : 0;
   return (l, a, b, q) => { const u = a - q[1], v = b - q[2]; const e = (l - q[0]) * light, f = (u * x + v * y) * pale, g = u * y - v * x; return e * e + f * f + g * g; };
 }
 // 켤 색을 가르는 함수를 만든다. 색 칸(cell)을 주면 켤지 답하고, 한 번 답한 칸은 기억한다. refs는 누른 홀드들의 색, others는 mainColors(이 중 누른 색과 아주 가까운 것은 같은 홀드의 그늘로 본다. 벽만큼 넓으면 더 엄하게), wide는 비슷한 색을 받아들이는 폭(1이 보통). 벽이나 다른 홀드의 색에 훨씬 가까우면 끈다.
-// 폭들은 네 브랜드의 풀이 영상 화면 네 장에서 정하고 다른 네 장으로 확인했다.
+// more는 이미 켠 칸에 맞닿은 칸에만 쓰는 너그러운 답이다. 색상이 같으면 더 어둡거나 옅어도 같은 홀드의 그늘과 초크로 본다. 떨어져 있는 홀드에 쓰면 파랑과 남색처럼 다른 문제가 섞인다.
+// own은 넓은 면의 평균 tone이 누른 색과 같은지 답한다. 가까이서 찍은 큰 홀드를 벽으로 보지 않게 하는 데 쓴다. small은 작은 홀드도 켤 만큼 색이 뚜렷한지다.
+// 폭들은 네 브랜드의 풀이 영상 화면 13장에서 정했다. 처음 보는 다른 9장으로 재면, 한 번 눌러 같은 색 홀드의 77%가 켜지고 다른 색 홀드의 2%가 잘못 켜진다.
 export function picker(refs, others, wide = 1) {
-  const seen = new Uint8Array(1 << 18), marks = refs.map((r) => { const p = tone(r); return { p, far: ruler(p) }; }); // seen: 0 아직, 1 끔, 2 켬
-  const rest = others.map((o) => [...tone(o), o[3]]).filter((q) => marks.every(({ p, far }) => far(q[0], q[1], q[2], p) > (q[3] > 0.1 ? 9 : 16) ** 2));
-  const ask = (c) => { const j = toneAt(c), l = tones[j], a = tones[j + 1], b = tones[j + 2]; return marks.some(({ p, far }) => { const d = far(l, a, b, p); return d < (24 * wide) ** 2 && rest.every((q) => far(l, a, b, q) > d * 0.49); }); };
-  return (c) => (seen[c] ||= ask(c) ? 2 : 1) === 2;
+  const marks = refs.map((r) => { const p = tone(r), k = vivid(p), s = Math.hypot(p[1], p[2]); return { p, k, s, far: ruler(p), most: ((18 + 12 * k) * wide) ** 2, loose: ((22 + 14 * k) * wide) ** 2 }; });
+  const list = others.map((o) => [...tone(o), o[3]]), rest = list.filter((q) => marks.every(({ p, far }) => far(q[0], q[1], q[2], p) > (q[3] > 0.1 ? 9 : 16) ** 2));
+  const hue = ({ p, s }, q) => { const c = Math.hypot(q[1], q[2]); return s > 20 && c > 12 && p[1] * q[1] + p[2] * q[2] > 0.893 * s * c; }, apart = rest.filter((q) => !marks.some((m) => hue(m, q))); // 색상의 각이 27도 안이면 같은 색상
+  const side = ({ p, s }, a, b) => (s ? Math.abs((a - p[1]) * p[2] - (b - p[2]) * p[1]) / s : 0); // 색상이 옆으로 벗어난 만큼
+  const answer = (test) => { const seen = new Uint8Array(1 << 18); return (c) => (seen[c] ||= test(toneAt(c)) ? 2 : 1) === 2; }; // 0 아직, 1 끔, 2 켬
+  const on = answer((j) => { const l = tones[j], a = tones[j + 1], b = tones[j + 2]; return marks.some(({ p, far, most }) => { const d = far(l, a, b, p); return d < most && rest.every((q) => far(l, a, b, q) > d * 0.3); }); });
+  on.more = answer((j) => { const l = tones[j], a = tones[j + 1], b = tones[j + 2]; return marks.some((m) => { const d = m.far(l, a, b, m.p); return d < m.loose && side(m, a, b) < 12 && apart.every((q) => m.far(l, a, b, q) > d * 0.36); }); });
+  on.near = (rgb) => { const t = tone(rgb); return Math.min(...marks.map(({ p, far, most }) => Math.sqrt(far(t[0], t[1], t[2], p)) / (18 + 8 * vivid(p)))); }; // 0 누른 색 그대로 ~ 1 켜는 끝
+  on.own = (t) => marks.some(({ p, k, far }) => k === 1 && far(t[0], t[1], t[2], p) < 81); on.small = marks.some(({ s }) => s > 20);
+  return on;
 }
 // 카메라는 비추는 곳마다 노출을 바꾼다. 누를 때 가장 넓던 색(was)이 지금 얼마나 밝은지 보고 기준색도 그만큼 옮긴다. 그 색이 안 보이면 옮기지 않는다(null).
 export function relight(first, was, now) {
   const a = was && tone(was), hit = a && now.find((c) => { const b = tone(c); return Math.hypot(a[1] - b[1], a[2] - b[2]) < 9; });
   return hit ? first.map((v, i) => Math.min(255, (v * hit[i]) / Math.max(1, was[i]))) : null;
 }
-// 고른 색만 남기고 나머지는 회색으로 가라앉힌다(data를 바로 고친다). 켜진 홀드 덩어리의 수와 켜진 넓이(area, 0~1)를 돌려준다.
+// 켜진 덩어리 하나를 { x, y: 덩어리 위의 가운데, w, h: 너비와 높이, size: 넓이(점 수), sure: 1 누른 색과 같음 ~ 0 겨우 켜짐 }으로. 자리와 길이는 그림의 점으로 센다.
+function shape(blob, avg, cw, S, on) {
+  let l = cw, r = 0, t = Infinity, b = 0, sx = 0, sy = 0; const rgb = [0, 0, 0]; let n = 0;
+  for (const c of blob) { const x = c % cw, y = (c / cw) | 0; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); sx += x; sy += y; for (const j of [0, 1, 2]) rgb[j] += avg[c * 4 + j]; n += avg[c * 4 + 3]; }
+  const mx = sx / blob.length, my = sy / blob.length, off = (c) => ((c % cw) - mx) ** 2 + (((c / cw) | 0) - my) ** 2, mid = blob.reduce((m, c) => (off(c) < off(m) ? c : m)); // 굽은 홀드도 그 위의 점을 고른다
+  return { x: ((mid % cw) + 0.5) * S, y: (((mid / cw) | 0) + 0.5) * S, w: (r - l + 1) * S, h: (b - t + 1) * S, size: n, sure: Math.max(0, 1 - on.near(rgb.map((v) => v / n))) };
+}
+// 고른 색만 남기고 나머지는 회색으로 가라앉힌다(data를 바로 고친다). 켜진 홀드 덩어리의 수(count)와 그 하나하나(holds), 켜진 넓이(area, 0~1)를 돌려준다.
 // draw를 끄면 data는 두고 가르기만 한다. 잡음에 속지 않게 점이 아니라 4x4 칸의 평균색으로 가른다.
-// out은 사람이 뺀 자리 { x, y }들이다. 그 자리가 든 덩어리는 끄고 cuts에 칸 번호로 돌려준다. keep은 칸마다 0 꺼짐, 2 켜짐, 3 사람이 뺌.
+// out은 사람이 뺀 자리 { x, y }들이다. 그 자리가 든 덩어리는 끄고 cuts에 칸 번호로 돌려준다. keep은 칸마다 0 꺼짐, 2 켜짐, 3 사람이 뺌. flat은 칸마다 벽처럼 넓은 면이라 켜지 않았으면 1.
 export function lightUp(data, w, h, on, out = [], draw = true) {
   const S = 4, cw = Math.ceil(w / S), ch = Math.ceil(h / S), avg = new Float32Array(cw * ch * 4), keep = new Uint8Array(cw * ch);
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { const c = ((y >> 2) * cw + (x >> 2)) * 4; avg[c] += data[i]; avg[c + 1] += data[i + 1]; avg[c + 2] += data[i + 2]; avg[c + 3]++; }
-  for (let c = 0, i = 0; c < keep.length; c++, i += 4) { const n = avg[i + 3]; keep[c] = on(cell(avg[i] / n, avg[i + 1] / n, avg[i + 2] / n)) ? 1 : 0; }
-  const least = Math.max(6, keep.length / 2500), stack = [], cuts = [], gone = new Set(out.map((p) => (p.y >> 2) * cw + (p.x >> 2))); let count = 0;
+  for (let cy = 0, c = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++, c += 4) {
+    const x1 = Math.min(w, cx * S + S), y1 = Math.min(h, cy * S + S); let r = 0, g = 0, b = 0;
+    for (let y = cy * S; y < y1; y++) for (let x = cx * S, i = (y * w + x) * 4; x < x1; x++, i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2]; }
+    avg[c] = r; avg[c + 1] = g; avg[c + 2] = b; avg[c + 3] = (x1 - cx * S) * (y1 - cy * S);
+  }
+  const { of, list } = surfaces(avg, cw), wall = [0, ...list.map((t) => (on.own(t) ? 0 : 1))], flat = of.map((k) => wall[k]);
+  const kind = new Int32Array(keep.length), grow = [];
+  for (let c = 0, i = 0; c < keep.length; c++, i += 4) if (!flat[c]) { const n = avg[i + 3]; if (on((kind[c] = cell(avg[i] / n, avg[i + 1] / n, avg[i + 2] / n)))) { keep[c] = 1; grow.push(c); } }
+  while (grow.length) { const c = grow.pop(), x = c % cw; for (const q of [x ? c - 1 : -1, x < cw - 1 ? c + 1 : -1, c - cw, c + cw]) if (keep[q] === 0 && !flat[q] && on.more(kind[q])) { keep[q] = 1; grow.push(q); } } // 켠 칸에서 같은 홀드의 그늘로 번져 간다
+  const least = Math.max(on.small ? 4 : 5, keep.length / 3700), stack = [], cuts = [], holds = [], gone = new Set(out.map((p) => (p.y >> 2) * cw + (p.x >> 2))); let count = 0;
   for (let s = 0; s < keep.length; s++) if (keep[s] === 1) { // 이어진 칸을 한 덩어리로 묶고, 홀드로 보기에 작은 것은 끈다
     const blob = [s]; keep[s] = 2; stack.push(s);
     while (stack.length) { const c = stack.pop(), x = c % cw; for (const q of [x ? c - 1 : -1, x < cw - 1 ? c + 1 : -1, c - cw, c + cw]) if (keep[q] === 1) { keep[q] = 2; blob.push(q); stack.push(q); } }
     if (blob.length < least) for (const c of blob) keep[c] = 0;
-    else if (gone.size && blob.some((c) => gone.has(c))) { for (const c of blob) keep[c] = 3; cuts.push(blob); } else count++;
+    else if (gone.size && blob.some((c) => gone.has(c))) { for (const c of blob) keep[c] = 3; cuts.push(blob); }
+    else { const o = shape(blob, avg, cw, S, on); if (o.sure < 0.45) for (const c of blob) keep[c] = 0; else { count++; holds.push(o); } }
   }
-  const done = { count, area: keep.reduce((n, v) => n + !!v, 0) / keep.length, keep, cw, cuts };
+  const done = { count, area: keep.reduce((n, v) => n + !!v, 0) / keep.length, keep, cw, cuts, flat, holds };
   if (!draw) return done;
   const lit = (x, y) => (keep[Math.min(ch - 1, Math.max(0, y)) * cw + Math.min(cw - 1, Math.max(0, x))] === 2 ? 1 : 0);
   for (let y = 0, i = 0; y < h; y++) {
