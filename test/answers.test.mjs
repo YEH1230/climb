@@ -249,10 +249,10 @@ test("저장된 자료의 루트: 떨어지는 답은 14개이고, 새 주와 �
   const D = JSON.parse(fs.readFileSync(new URL("../data/genrank.json", import.meta.url))), falls = (a) => route(a, G).filter((x) => x.shut), ids = new Set([...G.gyms, ...G.closed].map((g) => g.id));
   for (const a of D.answers) {
     const l = route(a, G), [w] = shutWall([a], G.closed), quotes = [...a.closed, ...a.facts].map((x) => x.quote);
-    if (w?.is === "wrong" || w?.is === "via") assert.deepEqual(new Set(falls(a).map((x) => x.id)), new Set(w.shut)); else assert.equal(falls(a).length, 0);
+    if (w?.is === "wrong" || w?.is === "via") { assert.ok(falls(a).length); assert.ok(falls(a).every((x) => w.shut.includes(x.id))); if (!a.path) assert.equal(falls(a).length, w.shut.length); } else assert.equal(falls(a).length, 0);
     if (!l.length) continue;
-    // 이름은 저장된 인용 하나에 그 차례대로 있다
-    assert.ok(quotes.some((q) => l.reduce((at, x) => (at < 0 ? at : q.indexOf(x.name, at) < 0 ? -1 : q.indexOf(x.name, at) + x.name.length), 0) > 0), l.map((x) => x.name).join());
+    // 이름은 저장된 인용 하나에 그 차례대로 있다(전문에서 뽑은 차례는 인용보다 길 수 있다)
+    if (!a.path) assert.ok(quotes.some((q) => l.reduce((at, x) => (at < 0 ? at : q.indexOf(x.name, at) < 0 ? -1 : q.indexOf(x.name, at) + x.name.length), 0) > 0), l.map((x) => x.name).join());
     for (const x of l) { assert.ok(x.id === null || ids.has(x.id)); assert.equal(x.shut === false, x.why === null); }
   }
   // 새 주: 닫은 지점을 말한 답이 하나도 없으면 루트는 있어도 떨어지지 않는다
@@ -261,4 +261,23 @@ test("저장된 자료의 루트: 떨어지는 답은 14개이고, 새 주와 �
   assert.equal(next.flatMap(falls).length, 0);
   assert.equal(shutNews(next, G.closed).wrong, 0);
   assert.deepEqual(route({ week: "2027-01-03", facts: [], brands: [], closed: [] }, G), []);
+});
+
+test("전문에서 지점을 셋 이상 늘어놓은 문장 하나의 차례", () => {
+  const path = (t) => read(t).path?.map(([n, id]) => [n, id?.replace("theclimb-", "") ?? null]);
+  assert.deepEqual(path("### 더클라임\n- 주요 지점: 강남점, 양재점, 홍대점, 연남점, 일산점 등"), [["강남점", "gangnam"], ["양재점", "yangjae"], ["홍대점", "hongdae-b"], ["연남점", "yeonnam"], ["일산점", null]]);
+  assert.deepEqual(path("| 더클라임 | 지점이 많음 | 양재, 강남, 신사 |"), [["양재", "yangjae"], ["강남", "gangnam"], ["신사", "sinsa"]]);
+  for (const t of [
+    "더클라임 강남점이 좋아요. 더클라임 양재점도 있어요. 더클라임 연남점도 있어요.", // 흩어진 이름은 잇지 않는다
+    "더클라임 강남점, 양재점이 있어요.", // 둘뿐
+    "클라이밍파크 (성수, 강남, 종로)", // 다른 브랜드
+    "더클라임을 추천해요.\n원하시면 지역(예: 홍대, 성수, 강남 등)을 알려 주세요.", // 되묻는 말
+    "한 블로그는 더클라임 연남점, 홍대점, 신사점, 강남점을 꼽았어요.", // 옮긴 말
+  ]) assert.equal(path(t), undefined, t);
+  const a = { ai: "가", week: "2026-12-20", q: "q", ...read("더클라임: 양재, 연남, 홍대, 신사, 일산 등이 있어요.") };
+  assert.deepEqual(route(a, G).map((x) => [x.name, x.shut, x.why]), [["양재", false, null], ["연남", false, null], ["홍대", true, "beside"], ["신사", true, "name"], ["일산", false, null]]);
+  assert.deepEqual(route({ ...a, path: [["강남", "theclimb-gangnam"], ["신사", "theclimb-sinsa"], ["양재", "theclimb-yangjae"]] }, G).map((x) => x.name), ["강남", "신사", "양재"]); // 전문의 차례가 인용보다 먼저
+  assert.deepEqual(path("더클라임 강남점, 신사점, 양재점이 있어요.\n더클라임은 마곡, 신림, 사당, 이수, 성수에도 있어요.").map((x) => x[0]), ["강남점", "신사점", "양재점"]); // 닫은 지점이 든 문장이 먼저
+  assert.deepEqual(route({ ...a, ...read("더클라임 B 홍대점을 추천해요.\n더클라임은 마곡, 신림, 사당에 있어요.") }, G).map((x) => x.name), ["B 홍대점"]);
+  assert.ok(route({ ...a, week: "2026-05-10" }, G).every((x) => !x.shut)); // 닫기 전
 });

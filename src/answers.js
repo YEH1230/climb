@@ -55,6 +55,7 @@ function cut(line, at, end = at, max = 96) {
 export function readAnswer(text, { gyms, closed }, cites = []) {
   const facts = [], shut = new Map(), found = new Map();
   let ctx = null; // { brand, gyms, other } 앞에서 말하던 암장
+  const paths = []; // 문 닫은 지점이 있는 브랜드의 지점을 셋 이상 늘어놓은 문장들
   // 같은 말이 또 나오면 처음 것을 쓰되, 지점을 콕 집은 말이 묶어 한 말보다 먼저다
   const add = (f) => {
     const i = facts.findIndex((x) => x.kind === f.kind && x.brand === f.brand && x.gym === f.gym && x.v === f.v);
@@ -84,16 +85,21 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
     for (const h of all) if (!found.has(h.id)) found.set(h.id, new Set());
     for (const s of spots) (found.get(s.brand) ?? found.set(s.brand, new Set()).get(s.brand)).add(s.gym);
     // "주요 지점: 강남, 양재, 신림, 연남…"처럼 한 브랜드의 지점을 넷 넘게 늘어놓은 줄은 앞줄에 이름이 없어도 그 브랜드 이야기다
-    const roll = hits.length || ctx || /^\W*\[/.test(line) ? [] : [...new Set(gyms.map((g) => g.brand))].map((id) => [id, gyms.filter((g) => g.brand === id && branches(g).some((b) => new RegExp(`(?<![가-힣])${b}(?=점|\\s*[,·)]|\\s등)`).test(line))).map((g) => g.id)]).find(([, l]) => l.length > 3) ?? [];
-    if (roll.length) for (const g of roll[1]) (found.get(roll[0]) ?? found.set(roll[0], new Set()).get(roll[0])).add(g);
+    const lined = hits.length || ctx || /^\W*\[/.test(line) ? [] : [...new Set(gyms.map((g) => g.brand))].map((id) => [id, gyms.filter((g) => g.brand === id && branches(g).some((b) => new RegExp(`(?<![가-힣])${b}(?=점|\\s*[,·)]|\\s등)`).test(line))).map((g) => g.id)]).find(([, l]) => l.length > 3) ?? [];
+    if (lined.length) for (const g of lined[1]) (found.get(lined[0]) ?? found.set(lined[0], new Set()).get(lined[0])).add(g);
     if (!/^\[?.{0,3}\]?\s*\[.*\]\s*$/.test(line)) for (const c of closed) {
       const m = line.match(new RegExp(c.text));
-      if (!m || (near(m.index) ?? roll[0] ?? (AWARE.test(line) && found.has(c.brand) ? c.brand : null)) !== c.brand) continue;
+      if (!m || (near(m.index) ?? lined[0] ?? (AWARE.test(line) && found.has(c.brand) ? c.brand : null)) !== c.brand) continue;
       // 이름이 출처 제목에만 있거나 다른 암장과 견주려고 쓴 줄은 추천이 아니다.
       if (/^\W*\[[^\]]*\]/.test(line) || /비교/.test(line)) continue;
       // 같은 지점이 또 나오면 닫았다고 밝힌 말, 스스로 한 말, 옮긴 말 순으로 남긴다
       const x = { id: c.id, aware: AWARE.test(line), quote: quote(line, m.index), ...(VIA.test(line) && { via: true }) }, was = shut.get(c.id), rank = (y) => (y.aware ? 2 : y.via ? 0 : 1);
       if (!was || rank(x) > rank(was)) shut.set(c.id, x);
+    }
+    // 다른 글을 옮긴 줄, 출처 제목, 견주는 줄, 닫았다고 알려 주는 줄, "지역(예: 홍대, 성수)을 알려 주세요"처럼 되묻는 줄은 가라고 한 말이 아니다
+    if (!/^\W*\[[^\]]*\]/.test(line) && !/비교/.test(line) && !VIA.test(line) && !AWARE.test(line) && !/원하시|알려\s?주|말씀|지역\s?\(/.test(line)) for (const id of new Set(closed.map((c) => c.brand))) {
+      const names = roll(line, gyms.filter((g) => g.brand === id), closed.filter((c) => c.brand === id)).filter(([, , at]) => (near(at) ?? lined[0]) === id);
+      for (const l of Object.values(Object.groupBy(names, ([, , at]) => [...line.slice(0, at).matchAll(/[.!?]\s/g)].length))) if (l.length > 2) paths.push(l.map(([name, gym]) => [name, gym]));
     }
     if (UNSURE.test(line)) continue;
 
@@ -144,7 +150,9 @@ export function readAnswer(text, { gyms, closed }, cites = []) {
     for (const m of line.matchAll(/일일\s?(?:이용)?권[^0-9|+되]{0,14}?(?:([0-9]{1,2}),?([0-9]{3})\s?원|([0-9])만\s?원)/g)) say("pass", m[3] ? m[3] * 1e4 : Number(m[1] + m[2]), m.index, m.index + m[0].length);
   }
   const list = facts.filter((f) => f.gym || ["day", "every", "pass"].includes(f.kind));
-  return { color: COLOR.test(text), facts: list, closed: [...shut.values()], brands: [...found].map(([id, s]) => ({ id, gyms: [...s] })) };
+  // 하나만 남긴다. 문 닫은 지점을 말한 답이면 그 말이 든 문장이 먼저고, 그다음은 이름이 많은 문장
+  const told = (p) => p.some(([, id]) => shut.has(id)), path = paths.reduce((a, b) => (told(b) - told(a) || b.length - a.length) > 0 ? b : a, []);
+  return { color: COLOR.test(text), facts: list, closed: [...shut.values()], brands: [...found].map(([id, s]) => ({ id, gyms: [...s] })), ...(path.length && { path }) };
 }
 
 // 문 닫은 지점을 AI가 어떻게 말했는지 센다. 분모는 그 브랜드의 지점을 하나라도 이름으로 댄 답변이다.
@@ -165,32 +173,40 @@ export function shutWall(answers, closed) {
     return [{ ai: a.ai, week: a.week, q: a.q, href: askUrl(a.q), is, shut: l.map((x) => x.id), gyms, quote: said?.quote ?? "" }];
   });
 }
-// 답변이 말한 지점을 인용에 나온 차례대로. 첫 화면에서 홀드 하나가 이름 하나다. 저장된 인용 가운데 이름이 가장 많은 하나만 읽고, 여러 인용을 이어 붙이지 않는다.
+// 답변이 말한 지점을 인용에 나온 차례대로. 첫 화면에서 홀드 하나가 이름 하나다. 문장 하나만 읽고, 여러 문장을 이어 붙이지 않는다.
 // 이름이 둘이 안 되면(문 닫은 지점을 말한 답은 하나라도 있으면 된다) 차례를 알 수 없어 빈 목록. 닫았다고 알려 준 답도 가라고 한 것이 아니라 빈 목록이다.
 // { name 인용에 적힌 그대로, id 지점(우리 목록에 없으면 null), shut 닫음 true, 여는 곳이나 모르는 곳 false, 어느 지점인지 분명하지 않으면 null, why }
 // why: 닫은 지점으로 본 까닭. name 그 지점의 이름을 그대로 적음, beside 같은 답이 이웃한 여는 지점(mix.gym)을 따로 말함. 닫은 지점이 아니면 null, 분명하지 않으면 "unsure"
-const AREA = /^(?:서울|경기|수도권|인천|부산|대구|대전|전국|강북|강서|강동)$/;
+// 이름은 답변 전문에서 뽑아 둔 path가 먼저고(readAnswer), 없으면 저장된 인용에서 읽는다.
 export function route(answer, { gyms, closed }) {
   const shut = closed.filter((c) => answer.week > c.date), brands = new Set(shut.map((c) => c.brand)), said = answer.closed.filter((x) => shut.some((c) => c.id === x.id));
   if (said.some((x) => x.aware)) return [];
-  const last = (g) => g.name.match(/(\S+)점$/)?.[1], open = gyms.filter((g) => brands.has(g.brand));
-  const read = (q) => {
-    const l = [...q.matchAll(/(?<![가-힣])((?:더\s?클라임\s?)?(?:B\s?)?)([가-힣]{2,4}?)(?:점|(?=\s*[,·/)]|\s+등(?![반급산록])|\s*$))/g)].filter((m) => !/(?<!지)점\s?\([^)]*$/.test(q.slice(0, m.index))).map((m) => { // "논현점 (강남/서초)"의 강남은 동네 이름이다
-      const c = shut.find((c) => last(c) === m[2]), g = open.find((g) => branches(g).includes(m[2])), x = c && said.find((x) => x.id === c.id), text = m[0].replace(/^더\s?클라임\s*(?=\S)/, "");
-      const at = { at: m.index, end: m.index + m[0].length, name: text };
-      if (/…$/.test(q.slice(0, m.index)) || (!/점$/.test(m[0]) && /^\s*…/.test(q.slice(at.end)))) return { ...at, cut: true }; // 인용이 잘린 자리의 이름은 온전한지 알 수 없다
-      if (x && unsureShut(x, answer, c)) return { ...at, id: null, shut: null, why: "unsure" };
-      if (x) return { ...at, id: c.id, shut: true, why: c.mix && !new RegExp(c.mix.sure).test(m[0]) ? "beside" : "name" };
-      return c ? { ...at, cut: true } : { ...at, id: g?.id ?? null, shut: false, why: null, known: !!g };
-    });
-    // 우리 목록에 없는 이름(일산점 등)은 아는 지점과 나란히 늘어놓았을 때만 지점으로 본다
-    const ok = (x) => !x.cut && (x.known || x.why), near = (a, b) => a && b && /점$/.test(a.name) === /점$/.test(b.name) && /^\s*(?:\([^)]*\)\s*)?(?:[,·/]|및)\s*$/.test(q.slice(a.end, b.at)); // "있고, 연남점"의 "있고"는 이름이 아니다
-    for (let more = true; more;) { more = false; l.forEach((x, i) => { if (!ok(x) && !x.cut && !AREA.test(x.name) && [[l[i - 1], x], [x, l[i + 1]]].some(([a, b]) => near(a, b) && ok(a === x ? b : a))) more = x.known = true; }); }
-    return l.filter(ok).filter((x, i, a) => a.findIndex((y) => y.name.replace(/점$/, "") === x.name.replace(/점$/, "")) === i).map(({ name, id, shut, why }) => ({ name, id, shut, why }));
+  const step = ([name, id]) => {
+    const c = shut.find((c) => c.id === id), x = c && said.find((x) => x.id === id);
+    if (!c) return closed.some((c) => c.id === id) ? { name, id: null, shut: false, why: null } : { name, id, shut: false, why: null }; // 닫기 전의 답
+    if (!x || unsureShut(x, answer, c)) return { name, id: null, shut: null, why: "unsure" };
+    return { name, id, shut: true, why: c.mix && !new RegExp(c.mix.sure).test(name) ? "beside" : "name" };
   };
+  if (!brands.size) return [];
+  const full = answer.path?.map(step);
+  if (full && (!said.length || full.some((x) => x.why))) return full; // 문 닫은 지점을 말한 답인데 뽑힌 문장에 그 이름이 없으면 인용을 쓴다
   const quotes = said.length ? said.map((x) => x.quote) : answer.facts.filter((f) => brands.has(f.brand) && f.gym).map((f) => f.quote);
-  const best = quotes.map(read).reduce((a, b) => (b.length > a.length ? b : a), []);
+  const best = quotes.map((q) => roll(q, gyms.filter((g) => brands.has(g.brand)), shut)).reduce((a, b) => (b.length > a.length ? b : a), []).map(step);
   return best.length > 1 || (said.length && best.some((x) => x.why)) ? best : [];
+}
+// 글 한 토막에 나온 지점 이름을 차례대로 [이름, 지점, 자리]. 같은 이름은 한 번만. gyms와 closed는 그 브랜드 것만 준다.
+const AREA = /^(?:서울|경기|수도권|인천|부산|대구|대전|전국|강북|강서|강동)$/;
+function roll(q, gyms, closed) {
+  const l = [...q.matchAll(/(?<![가-힣])((?:더\s?클라임\s?)?(?:B\s?)?)([가-힣]{2,4}?)(?:점|(?=\s*[,·/)|]|\s+등(?![반급산록])|\s*$))/g)].filter((m) => !/(?<!지)점\s?\([^)]*$/.test(q.slice(0, m.index))).map((m) => { // "논현점 (강남/서초)"의 강남은 동네 이름이다
+    const end = m.index + m[0].length, id = (closed.find((c) => c.name.match(/(\S+)점$/)?.[1] === m[2]) ?? gyms.find((g) => branches(g).includes(m[2])))?.id ?? null;
+    const cut = /…$/.test(q.slice(0, m.index)) || (!/점$/.test(m[0]) && /^\s*…/.test(q.slice(end))); // 인용이 잘린 자리의 이름은 온전한지 알 수 없다
+    return { at: m.index, end, name: m[0].replace(/^더\s?클라임\s*(?=\S)/, ""), id, ok: !!id && !cut, cut };
+  });
+  // 우리 목록에 없는 이름(일산점 등)은 아는 지점과 나란히 늘어놓았을 때만 지점으로 본다. "있고, 연남점"의 "있고"는 이름이 아니다
+  const near = (a, b) => a && b && /점$/.test(a.name) === /점$/.test(b.name) && /^\s*(?:\([^)]*\)\s*)?(?:[,·/]|및)\s*$/.test(q.slice(a.end, b.at));
+  for (let more = true; more;) { more = false; l.forEach((x, i) => { if (!x.ok && !x.cut && !AREA.test(x.name) && [[l[i - 1], x, l[i - 1]], [x, l[i + 1], l[i + 1]]].some(([a, b, o]) => near(a, b) && o.ok)) more = x.ok = true; }); }
+  const bare = (x) => x.name.replace(/점$/, "");
+  return l.filter((x, i, a) => x.ok && a.findIndex((y) => y.ok && bare(y) === bare(x)) === i).map((x) => [x.name, x.id, x.at]);
 }
 // shutWall의 칸을 센다. named는 칸의 수(분모), wrong, via, told, vague는 위와 같다. 한 답변은 한 번만 센다.
 // spots: 지점마다 { n, of, days, last }. n은 닫은 날 뒤에 그 지점을 있다고 한 답변, of는 닫은 날 뒤에 그 브랜드의 지점을 하나라도 말한 답변(n의 분모).
