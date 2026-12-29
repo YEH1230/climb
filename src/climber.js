@@ -21,6 +21,7 @@ function join(out, wide) {
 }
 // 흰색, 회색, 검정, 갈색처럼 벽이나 그늘과 헷갈리는 색인지. 이런 색은 엉뚱한 것이 함께 켜질 때가 많다.
 export const dull = ([r, g, b]) => { const top = Math.max(r, g, b), gap = top - Math.min(r, g, b); return top < 50 || gap / top < 0.3 || (r === top && r < 150 && gap < 90 && g - b > gap * 0.2); };
+export const buzz = (ms) => navigator.userActivation?.hasBeenActive !== false && navigator.vibrate?.(ms); // 사람이 아직 화면을 누르지 않았으면 떨지 않는다. 브라우저가 막고 콘솔에 오류를 남긴다
 export const REACH = 124, LEAP = 235; // 사람의 자로 본 길이. 손을 뻗어 닿는 거리와 뛰어서 닿는 거리. 사람의 키는 172다.
 // 오를 길. holds: litHolds의 결과, h: 그림의 높이, at: 누른 자리(없어도 된다). u는 사람의 자 1이 그림에서 몇 점인지.
 // { u, steps 차례로 잡을 홀드, far 닿지 못한 다음 홀드(끝까지 갔으면 null) }. 홀드가 둘이 안 되면 null
@@ -117,7 +118,7 @@ export function climber(cv) {
           const a = J, dip = shift(a, 0, 0); dip.S[1] += 16; dip.H[1] += 14; face = "wide"; if (!await tween(170, (k) => { J = mix(a, dip, () => out(k)); })) return null;
           L = [q[0] - 9, q[1]]; R = [q[0] + 9, q[1]]; const b = hang(L, R, []), fly = 190 + d * 0.9; if (!await tween(fly, (k) => { J = mix(dip, b, (n) => (n === lead ? out(k) : k)); const y = Math.sin(k * Math.PI) * 16; for (const n of ["S", "H", "f", "k"]) J[n][1] -= y; J.f[0] -= Math.sin(k * Math.PI) * 18; J.k[0] += Math.sin(k * Math.PI) * 18; })) return null;
           const swing = Math.sign(q[0] - hold[0]) || 1; if (!await tween(300, (k) => { const w = Math.sin(k * Math.PI * 2) * (1 - k) * 16 * swing; J = { ...b, S: [b.S[0] + w * 0.4, b.S[1]], H: [b.H[0] + w, b.H[1]], f: [b.f[0] + w * 1.7, b.f[1]], k: [b.k[0] + w * 1.7, b.k[1]] }; })) return null; J = b; puff(...q, 9); }
-        hold = q; navigator.vibrate?.(6); if (i % 2) puff(...q);
+        hold = q; buzz(6); if (i % 2) puff(...q);
       }
       const a = J, z = last(path, w); face = path.far ? "wide" : "smile"; look = path.far ? [Math.sign(z.S[0] - hold[0]) * 0.4, -0.9] : [0, 0]; if (!await tween(280, (k) => { J = mix(a, z, () => back(k)); })) return null; if (!path.far) puff(...hold, 9);
       if (!await tween(path.far ? 1100 : 1300, (k) => { J = last(path, w, path.far ? Math.max(0, Math.sin(k * Math.PI * 4)) : Math.sin(k * Math.PI * 6) * (1 - k * 0.5)); })) return null; sway = 2; if (path.far) face = "ok"; rest = performance.now() + 5000; return end; // 다 오르고 조금 흔들리다 멈춘다

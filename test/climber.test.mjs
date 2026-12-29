@@ -76,3 +76,8 @@ test("브라우저에서 도는 파일은 모두 문법이 맞다", async () => 
   const { readdirSync, readFileSync } = await import("node:fs"), { execFileSync } = await import("node:child_process"), dir = new URL("../src/", import.meta.url);
   for (const f of readdirSync(dir).filter((n) => n.endsWith(".js"))) execFileSync(process.execPath, ["--input-type=module", "--check"], { input: readFileSync(new URL(f, dir)), stdio: ["pipe", "ignore", "pipe"] });
 });
+test("사람을 숨길 때 홀드 그림의 원본까지 숨기지 않는다", async () => {
+  const { readFileSync } = await import("node:fs"), css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
+  // 사파리 계열은 defs 안의 g가 display:none이면 그것을 가져다 쓰는 use도 그리지 않는다
+  assert.ok(!/\.still\.done g\{/.test(css)); assert.ok(css.includes(".still.done svg>g{display:none}"));
+});

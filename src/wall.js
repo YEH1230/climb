@@ -1,5 +1,5 @@
 // 첫 화면의 켜기. 그린 벽에서 홀드를 누르면 어둠이 번지고, 누른 홀드의 문제만 켜진 채 남아 사람이 그 길을 오른다. 벽 그림은 만드는 쪽(scripts/build.mjs)과 브라우저가 같은 함수로 그린다.
-import { KEYS, back, clamp, figure, hang, lerp, mix, out, shift } from "./climber.js";
+import { KEYS, back, buzz, clamp, figure, hang, lerp, mix, out, shift } from "./climber.js";
 import { SHAPES } from "./parts.js";
 // 문제 하나는 홀드 색 하나이고, 난이도는 시작 홀드에 붙은 표시의 색이다. path는 두 손으로 번갈아 잡는 홀드, chips는 발만 딛는 작은 홀드. 자리는 너비 390, 바닥이 0이고 위로 갈수록 작아진다.
 export const PROBLEMS = [
@@ -68,7 +68,7 @@ export function wall(root, { say, note, changed }) {
     for (let i = 1; i < path.length; i++) {
       const q = pts[i], lead = i % 2 ? "r" : "l", from = J, near = lead === "r" ? "f" : "k"; hand = { ...hand, [lead]: q }; const to = hang(hand.l, hand.r, pts); look = [(Math.sign(q[0] - J.S[0]) || 1) * 0.5, -0.9];
       if (!await tween(i === path.length - 1 ? 370 : 300, (t) => { const part = { [lead]: out(clamp((t - 0.08) * 1.9, 0, 1)), S: back(clamp((t - 0.1) / 0.9, 0, 1)), H: back(clamp((t - 0.1) / 0.9, 0, 1)), f: out(clamp((t - 0.5) * 2, 0, 1)), k: out(clamp((t - 0.5) * 2, 0, 1)) }; part[near] = out(clamp((t - 0.3) * 2, 0, 1)); J = mix(from, to, (m) => part[m] ?? 1); if (t < 0.2) J.S[1] += Math.sin(t * 5 * Math.PI) * 5; }, on)) return;
-      J = to; bump(n, i); if (i % 2) puff(q, 5); navigator.vibrate?.(6);
+      J = to; bump(n, i); if (i % 2) puff(q, 5); buzz(6);
     }
     // 한 손은 끝 홀드를 잡은 채 다른 손을 번쩍 들어 흔든다
     const q = pts[path.length - 1], w = J.S[0] > 244 ? -1 : 1, S = [q[0] + w * 22, q[1] + 56], hip = [S[0] + w * 4, S[1] + 45], pose = (m) => ({ S, H: hip, f: [hip[0] - 18, hip[1] + 54], k: [hip[0] + 18, hip[1] + 54], [w > 0 ? "l" : "r"]: q, [w > 0 ? "r" : "l"]: [S[0] + w * (44 + m * 12), S[1] - 44 + m * 8] }), b = J, end = pose(0);
@@ -85,7 +85,7 @@ export function wall(root, { say, note, changed }) {
     waves++; top.style.clipPath = ""; press = { id: e.pointerId, n, spot, r: 0 }; ready(n); clip(0, spot); const mine = press; stir(); tween(300, (q) => { mine.r = 58 * out(q); clip(mine.r, spot); wave = { at: spot, r: mine.r, w: 5, o: 0.95 }; }, () => press === mine);
   });
   const drop = (e) => { if (press?.id !== e.pointerId) return; const { again } = press; press = null; if (!again) { top.style.visibility = "hidden"; top.style.clipPath = ""; wave = null; paint(); } };
-  addEventListener("pointerup", (e) => { if (press?.id !== e.pointerId) return; const { n, spot, r } = press; press = null; navigator.vibrate?.(12); go(n, spot, r === undefined ? 0 : Math.max(1, r)); }); addEventListener("pointercancel", drop);
+  addEventListener("pointerup", (e) => { if (press?.id !== e.pointerId) return; const { n, spot, r } = press; press = null; buzz(12); go(n, spot, r === undefined ? 0 : Math.max(1, r)); }); addEventListener("pointercancel", drop);
   root.addEventListener("contextmenu", (e) => press && e.preventDefault());
   starts.onclick = (e) => { const b = e.target.closest("button"); if (b) go(Number(b.dataset.n), toStage(PROBLEMS[b.dataset.n].path[0])); };
   const reset = () => { light(-1, [W() - 50, H() - 22]); idle(); };
