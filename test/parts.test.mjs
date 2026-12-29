@@ -61,6 +61,6 @@ test("AI의 말이 맞았는지는 AI가 말한 요일을 오늘 볼 때만 묻�
 test("첫 화면의 벽은 스크립트 없이도 문제 넷과 표시가 보이고, 표시가 없는 문제는 고를 수 없다", async () => {
   const { wallHtml, PROBLEMS } = await import("../src/wall.js"), html = wallHtml(["파랑", "초록", "남색"], { man: "<i>사람</i>" });
   for (const n of PROBLEMS.keys()) assert.ok(html.match(new RegExp(`class="h" data-n="${n}"`, "g")).length > 6);
-  assert.match(html, /파랑 표시, 노란 홀드 문제 켜기/); assert.match(html, /<i>사람<\/i>/); assert.match(html, /벽은 그림이에요/); assert.equal(html.match(/aria-pressed="false" hidden/g).length, 1);
+  assert.match(html, /파랑 표시, 노란 홀드 문제 켜기/); assert.match(html, /<i>사람<\/i>/); assert.equal(html.match(/aria-pressed="false" hidden/g).length, 1);
   assert.match(wallHtml(["파랑"], { lit: 0 }), /class="h on" data-n="0"/);
 });

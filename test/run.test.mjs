@@ -153,6 +153,10 @@ test("공개 주소를 넣어 만든 화면도 링크 검사를 통과하고, �
   const d = tmp(t), at = { DIST: d, SITE_URL: "https://example.org/climb" };
   assert.equal((await run(["scripts/build.mjs"], at)).code, 0);
   assert.equal((await run(["scripts/check.mjs"], { DIST: d })).code, 0);
+  // 첫 화면의 떨어지는 장면: 인용에 있는 이름만 차례대로 쓰고, 센 수는 옆 문장과 같다
+  const home = fs.readFileSync(path.join(d, "index.html"), "utf8"), slip = home.match(/id="slip"[^>]*data-slip="([^"]+)"[^>]*><b>([^<]+)<\/b>/);
+  assert.match(home, /벽은 그림이에요/);
+  if (slip) { const s = JSON.parse(slip[1].replaceAll("&#34;", '"').replaceAll("&quot;", '"').replaceAll("&amp;", "&")), at = s.names.map((n) => s.quote.indexOf(n)); assert.ok(s.names.length > 1 && at.every((x, i) => x >= 0 && (!i || x > at[i - 1]))); assert.ok(s.line.includes(slip[2])); assert.match(s.href, /^https:\/\/www\.genrank\.com\//); }
   fs.rmSync(path.join(d, "gyms"), { recursive: true });
   assert.equal((await run(["scripts/check.mjs"], { DIST: d })).code, 1);
 });
