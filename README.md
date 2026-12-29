@@ -6,7 +6,7 @@
 
 ![PC의 첫 화면과 휴대폰 화면 두 장. 이번 주 세팅판과 오늘 갈 암장의 답, 어두운 화면의 휴대폰 첫 화면, 벽에서 한 문제의 홀드만 켠 화면](docs/screen.png)
 
-화면 14종을 폭 320, 390, 768, 1280, 1920px에서 열어 옆으로 넘치는 곳과 44px보다 작은 단추가 없는 것을 확인했습니다. 밝은 화면과 어두운 화면 모두 axe 검사에서 어긋난 것이 없었습니다(2026년 12월 29일, 리눅스 크롬).
+화면 14종을 폭 320, 390, 768, 1280, 1920px에서 열어 옆으로 넘치는 곳과 44px보다 작은 단추가 없는 것을 확인했습니다. 밝은 화면과 어두운 화면 모두 axe 검사에서 어긋난 것이 없었습니다(2026년 12월 29일, 리눅스 크롬). `npm run phone`으로 누구나 다시 잴 수 있고, `-- --all`을 붙이면 모든 화면을 잽니다.
 
 AI의 말은 GenRank.com API로 받은 실내 클라이밍 질문 4개의 최근 8주 답변에서 읽습니다. 날짜와 순서는 새벽이 셈한 것이고 GenRank.com의 순위가 아닙니다. AI의 말은 확인된 사실이 아니니 가기 전에 암장 공지를 보세요.
 
@@ -31,6 +31,7 @@ AI의 말은 GenRank.com API로 받은 실내 클라이밍 질문 4개의 최근
   - **한 문제만 켜기** `/photo/`: 카메라나 사진에서 시작 홀드를 누르면 같은 색 홀드만 남기고 나머지는 회색으로 바꿉니다. 그늘이나 초크 때문에 빠진 홀드는 "빠진 홀드 더하기"로 눌러 더하고, 잘못 켜진 홀드는 눌러서 뺍니다. 다 고치면 켠 그림에 암장 이름과 고른 난이도 표시의 색을 적어 친구에게 보냅니다. 그림은 기기 안에서 새로 만들어 사진의 위치 정보가 따라가지 않습니다. 난이도는 홀드 색이 아니라 홀드에 붙은 표시의 색이라, 찾을 표시의 색을 먼저 알려 줍니다. 카메라 화면과 사진은 친구에게 보낼 때만 기기 밖으로 나갑니다.
 - **같이 가기** `/crew/`: 출발역과 푸는 색이 다른 사람들이 같이 갈 암장 3곳을 고릅니다.
 - **암장 정보** `/gym/…/`: 처음 풀 색, 새 문제, 가는 시간, 일일권과 AI가 한 말. 다녀온 날, 푼 색, AI가 말한 요일이 맞았는지, 새 문제가 나온 날, 난이도 느낌을 남기면 다음 추천에 반영합니다. 기록은 기기에만 남습니다.
+- **GenRank.com 질문마다** `/q/…/`: 질문 4개마다 답변 수, 답한 AI, 측정 주와 원문 링크가 있는 주소가 있습니다.
 - 요일(`/day/…/`)과 색(`/color/…/`)마다 따로 열리는 주소가 있습니다.
 
 ## 화면 규칙
@@ -70,6 +71,7 @@ npm run data             # 자료만 받기
 npm run build            # dist/에 페이지만 만들기
 npm run check            # 만든 페이지의 끊긴 링크와 출처 표시 검사
 npm test
+npm run phone            # 다섯 폭에서 넘침과 작은 단추 재기 (Chrome이나 Edge 필요). -- --shots는 docs/states/를 다시 찍기
 ```
 
 `main`에 올릴 때마다 GitHub Actions가 윈도우, 맥, 리눅스에서 테스트하고 실행 파일로 열어 봅니다(`ci.yml`). `package.json`의 버전과 같은 태그(`v0.9.0`)를 올리면 내려받을 묶음을 릴리스 초안으로 만듭니다(`release.yml`). 배포(`deploy.yml`)는 손으로만 돌립니다.
@@ -95,11 +97,26 @@ npm test
 | 마지막 측정이 열흘 이상 지남 | 저장된 자료와 "새 주를 아직 받지 못해 ○일 전 자료예요" | |
 | 카메라를 거절함 | 연습용 벽과 "카메라를 켤 수 없어요". 사진은 고를 수 있음 | |
 
-카메라 줄은 크롬에서 열어 확인했고, 나머지는 `npm test`가 가짜 서버로 확인합니다. 실제 GenRank.com이 느려진 때를 겪어 본 것은 아닙니다.
+누가 써도 만날 수 있는 경우는 화면에서 이렇게 알립니다. 사진은 크롬에서 실제로 일으켜 390px 폭으로 찍었습니다.
+
+| 생긴 일 | 사진 |
+|---|---|
+| 조건에 맞는 암장이 없음 | [empty.png](docs/states/empty.png) |
+| 문 닫은 지점을 찾음 | [closed.png](docs/states/closed.png) |
+| 모르는 암장을 찾음 | [unknown.png](docs/states/unknown.png) |
+| 화면의 코드가 늦게 옴 | [slow.png](docs/states/slow.png) |
+| 화면의 코드를 받지 못함 | [broken.png](docs/states/broken.png) |
+| 인터넷이 끊김 | [offline.png](docs/states/offline.png) |
+| 새 주를 받지 못함 | [late.png](docs/states/late.png) |
+| 카메라를 거절함 | [camera.png](docs/states/camera.png) |
+| 열 수 없는 사진 | [photo.png](docs/states/photo.png) |
+| 없는 주소 | [404.png](docs/states/404.png) |
+
+API 쪽은 `npm test`가 가짜 서버로 확인합니다. 실제 GenRank.com이 느려진 때를 겪어 본 것은 아닙니다.
 
 ## 배포
 
-지금은 꺼져 있습니다. 저장소 주인이 정한 뒤 이 순서로 켭니다.
+https://yeh1230.github.io/climb/ 에 손으로 배포합니다. 자동 배포와 새 주 자동 받기는 꺼져 있습니다. 복사한 저장소에서 처음 켤 때도 이 순서입니다.
 
 1. Settings > Pages의 Source를 GitHub Actions로 바꿉니다.
 2. 새 주를 자동으로 받으려면 Settings > Secrets and variables > Actions에 `GENRANK_API_KEY`를 저장합니다. 없으면 저장소에 든 자료로 배포합니다.
@@ -114,11 +131,14 @@ npm test
 
 ## GenRank.com 자료
 
-사용하는 GenRank.com API v2 경로:
-- `GET /categories/services-fitness-climbing/rankings`
-- `GET /categories/services-fitness-climbing/questions`
-- `GET /questions/{slug}/results?week=`
-- `GET /regions` (서울 지역 질문이 생겼는지 확인)
+사용하는 GenRank.com API v2 경로(부르는 코드는 모두 `scripts/fetch-genrank.mjs`):
+
+| 경로 | 받는 것 | 쓰는 곳 |
+|---|---|---|
+| `GET /questions/{slug}/results?week=` | 질문 4개의 주마다의 답변 원문 | 화면에 나오는 AI의 말 전부. `src/answers.js`가 읽음 |
+| `GET /categories/services-fitness-climbing/questions` | 실내 클라이밍 질문 목록 | 답변을 받을 질문을 정함 |
+| `GET /categories/services-fitness-climbing/rankings` | 최신 측정 주 | 새 주가 나왔는지 확인 |
+| `GET /regions` | 지역 목록 | 서울 지역 질문이 생겼는지 확인 |
 
 받은 답 전문은 `data/raw.json`에 두고(저장소에 올리지 않음), 앱에 쓰는 사실과 짧은 인용만 `data/genrank.json`에 정리합니다. 이미 받은 주는 다시 부르지 않고, 새 주가 나오면 그 주만 더 받습니다.
 
