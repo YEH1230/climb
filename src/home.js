@@ -1,7 +1,7 @@
 import { $, tell, me, onMe, openMe, minutes, startColor, wallOf, visits, sinceOf, sinceText, checked, check, score, store, week as dates, goDay, iso } from "./ui.js";
 import { gyms, grades } from "./data.js";
 import { colorNames, byNews, byPick, daysBetween, settingDay, turnDay } from "./core.js";
-import { DAY, ago, canAsk, dayButton, josa, link, sorts, gymRow, scene, tape, weekBoard } from "./parts.js";
+import { DAY, ago, basis, canAsk, dayButton, josa, link, sorts, gymRow, scene, tape, weekBoard } from "./parts.js";
 import { wall as turnOn } from "./wall.js";
 const board = $("#board"), daysBox = $("#days"), FEW = 6;
 let at = Math.max(0, dates.findIndex((d) => iso(d) === iso(goDay() ?? dates[0]))), on = location.hash.split(",")[1] ?? "", rows = [], all = !!history.state?.all, sort = store.get("sort") === "near" ? "near" : "pick", want = "", cut = null; // on: 세팅판에서 고른 암장, cut: 방금 "달랐어요"를 눌러 뺀 암장
@@ -63,8 +63,18 @@ function hero() {
   const { g, wall, min } = today, n = wall?.n;
   $("#pick").innerHTML = `오늘은 <b>${g.name}</b>, ${tape(mine)}표시부터`;
   $("#when").innerHTML = `<span>${n == null ? "새 문제가 나온 날은 몰라요." : n ? `${ago(n)}에 새 문제가 나왔을 거예요.` : "오늘 세팅하는 날이래요."}</span> <span>${me.first ? "처음인 사람" : `${grades.brands[me.brand].name} ${me.color}`} ${min == null ? "기준이에요." : min ? `기준, 지하철로 ${min}분이에요.` : "기준, 출발역 근처예요."}</span>`;
+  const src = !wall?.mine && n != null && g.plan?.said?.href, by = n != null && basis(g, wall.mine).replace(/, 최근.*/, ""), next = rank(1).find((r) => startColor(r.g.key));
+  $("#when").insertAdjacentHTML("beforeend", `${by ? `<br><span>근거: ${src ? link(src, by) : by}</span>` : ""}<br><span>내일${next.g === g ? "도" : "은"} <a href="#${iso(dates[1])}" data-next>${next.g.name}, ${startColor(next.g.key)} 표시부터</a></span>`);
   turn.set([0, 1, 2, 3].map(tagAt)); aim();
 }
+$("#when").onclick = (e) => { if (!e.target.closest("[data-next]")) return; e.preventDefault(); goTo(1); $("#answer").scrollIntoView({ block: "start" }); $("#scene h2").tabIndex = -1; $("#scene h2").focus({ preventScroll: true }); };
+// 81개 중 15개를 누르면 그 답변대로 오르다 떨어지는 장면을 받아 와 벽 자리에 보여 준다. 받지 못하면 링크 그대로 근거 화면으로 간다.
+const slip = $("#slip");
+if (slip?.dataset.slip) slip.onclick = async (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); if (!$("#fall").hidden) return;
+  try { const { fall } = await import("./fall.js"); $(".hero").scrollIntoView({ block: "nearest" }); await fall($("#fall"), JSON.parse(slip.dataset.slip)); } catch { return void (location.href = slip.href); }
+  $("#try").focus({ preventScroll: true }); turn.climb();
+};
 // 다녀온 암장: 그 뒤로 새 문제가 많이 나온 곳부터
 function drawLog() {
   const seen = new Set(), last = visits().filter((v) => !seen.has(v.g) && seen.add(v.g)).map((v) => { const g = gyms.find((x) => x.id === v.g); return { v, g, since: sinceOf(g), gone: daysBetween(v.d, new Date()) }; }).sort((a, b) => (b.since?.n ?? -1) - (a.since?.n ?? -1) || b.gone - a.gone);
