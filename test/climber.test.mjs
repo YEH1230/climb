@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { lightUp, mainColors, picker } from "../src/core.js";
 import { dull, litHolds, plan, LEAP } from "../src/climber.js";
 
 const H = (...l) => l.map(([x, y]) => ({ x, y, n: 20 })), at = (p) => p.steps.map((s) => [s.x, s.y]);
@@ -44,6 +45,29 @@ test("맨 위 홀드를 눌러도 아래에서 그 홀드까지 오른다", () =
 });
 test("홀드가 하나뿐이거나 모두 같은 높이면 길이 없다", () => {
   assert.equal(plan([], 620), null); assert.equal(plan(H([1, 1]), 620), null); assert.equal(plan(H([100, 300], [200, 300]), 620, { x: 100, y: 300 }), null);
+});
+// 회색 벽에 빨간 홀드를 그려 진짜로 켜고, out의 자리는 뺀다. 화면이 하는 일과 같은 차례다
+const SPOTS = [[100, 540], [150, 460], [90, 380], [140, 300], [100, 220], [150, 140]];
+const climbed = (spots, press, out = []) => {
+  const w = 260, h = 620, d = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) d.set(spots.some(([a, b]) => Math.hypot(x - a, y - b) < 14) ? [200, 40, 40, 255] : [190, 188, 184, 255], i);
+  const at = { x: press[0], y: press[1] }, r = lightUp(d, w, h, picker([[200, 40, 40]], mainColors(d)), out.map(([x, y]) => ({ x, y })), false);
+  return plan(litHolds(r, true, at), h, at);
+};
+const same = (p, spots) => { assert.equal(p.steps.length, spots.length); p.steps.forEach((s, i) => assert.ok(Math.hypot(s.x - spots[i][0], s.y - spots[i][1]) < 5, `${i}: ${s.x},${s.y}`)); };
+test("홀드를 빼면 그 홀드 없이 다시 오르고, 되돌리면 처음 길로 돌아온다", () => {
+  same(climbed(SPOTS, SPOTS[0]), SPOTS);
+  same(climbed(SPOTS, SPOTS[0], [SPOTS[2]]), SPOTS.filter((_, i) => i !== 2));
+  same(climbed(SPOTS, SPOTS[0], [SPOTS[0]]), SPOTS.slice(1)); // 누른 홀드를 빼면 남은 것 가운데 가장 가까운 것에서
+  same(climbed(SPOTS, SPOTS[0], []), SPOTS);
+});
+test("켜서 얻은 홀드에서도 다음이 멀면 그 앞에서 멈춘다", () => {
+  const p = climbed([...SPOTS.slice(0, 3), [100, 40]], SPOTS[0]);
+  same(p, SPOTS.slice(0, 3)); assert.ok(Math.hypot(p.far.x - 100, p.far.y - 40) < 5);
+});
+test("켜진 것이 하나뿐이면 오르지 않는다", () => {
+  assert.equal(climbed([SPOTS[0]], SPOTS[0]), null);
+  assert.equal(climbed(SPOTS.slice(0, 2), SPOTS[0], [SPOTS[1]]), null, "빼서 하나만 남아도");
 });
 test("사람은 벽 높이의 15%보다 작거나 34%보다 크지 않다", () => {
   for (const gap of [12, 60, 300]) { const p = plan(H([100, 900], [110, 900 - gap], [100, 900 - 2 * gap]), 1000); assert.ok(172 * p.u >= 149 && 172 * p.u <= 341); }
