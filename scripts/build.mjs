@@ -87,10 +87,10 @@ const askedBy = (what = "이 수를 센") => (asks.length ? `<p class="note asks
 const NAV = [ // 휴대폰에서는 화면 아래에 붙는다
   ["", "오늘", "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", /^(index|day)/],
   ["find/", "암장 찾기", "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 21 21", /^(find|gym|ai|vs)/],
-  ["color/", "색 비교", "M4 5h7v5H4zM13 8h7v5h-7zM4 13h7v6H4zM13 16h7v4h-7z", /^(color|photo)/],
+  ["photo/", "벽에서 켜기", "M6 14C5 9 10 8 14 9S20 14 16 18 7 19 6 14zM12 2v3M4 4l2 2M20 4l-2 2", /^(color|photo)/],
   ["crew/", "같이 가기", "M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M3 20c0-8 12-8 12 0M16 6a3 3 0 0 1 0 5.5M17 14c3 .5 4 3 4 6", /^crew/],
 ];
-const TABS = { find: [["find/", "조건으로 찾기"], ["ai/", "AI 추천 확인하기"]], color: [["color/", "색 비교표"], ["photo/", "한 문제만 켜기"]] };
+const TABS = { find: [["find/", "조건으로 찾기"], ["ai/", "AI 추천 확인하기"]], color: [["photo/", "한 문제만 켜기"], ["color/", "색 비교표"]] };
 const urls = [];
 // 화면의 코드가 불러오는 파일들. 하나를 받고 나서야 다음 것을 찾지 않게 처음부터 함께 받는다.
 const imports = (f) => f === "data.js" ? [] : [...fs.readFileSync(path.join(root, "src", f), "utf8").matchAll(/^import .* from "\.\/(.+?)";/gm)].map((m) => m[1]);
@@ -220,7 +220,7 @@ page("ai/index.html", { title: "AI가 추천한 암장, 가도 될까? | 새벽"
   body: cols(`<form id="chk" class="face"><label class="field"><b>챗봇 답변</b><textarea id="paste" rows="6" placeholder="예: 홍대 근처라면 더클라임 연남점과 더클라임 B 홍대점을 추천해요. 서울숲클라이밍 종로점은 매주 화요일에 새 문제를 세팅해요."></textarea></label><p class="note">붙여 넣은 글은 이 탭에서만 쓰고 밖으로 보내지 않아요.</p><div class="mat"><button class="btn wide">확인하기</button></div></form>`,
     `<section id="found" class="wait"></section><section id="closed"><h2>${shut?.wrong ? shutLine : "문 닫은 지점"}</h2><p class="note">${gen ? `최근 ${weeks}주 답변에서 셌어요. ` : ""}${G.closed.length}곳이 문을 닫은 것은 확인했고, 날짜는 AI가 옮긴 ${link(G.closedSource, "더클라임 안내")}에서 봤어요.</p>${askedBy()}<ul class="list closed">${G.closed.map((c) => { const s = shut?.spots.find((x) => x.id === c.id); return `<li><b>${c.name}</b><span>문을 닫았어요<br><small>AI가 옮긴 날짜는 ${dateText(c.date)}</small>${sure && s?.n ? `<br><small>${link(s.last ? qHref(s.last) : asks[0].href, `최근 ${weeks}주 답변 ${s.of}개\u00a0중\u00a0${s.n}개`)}가 있다고 했어요</small>` : ""}</span></li>`; }).join("")}</ul>${sure ? `<div class="folds">${fold("어떻게 셌나요?", `<p>다른 글이나 순위를 옮긴 답변 ${shut.via}개는 뺐어요.</p><p>닫았다고 알려 준 답변은 ${shut.told}개였어요.</p>${shut.vague ? `<p>어느 지점인지 분명하지 않은 ${shut.vague}개도 뺐어요.</p>` : ""}${[...Map.groupBy(shut.spots.filter((s) => s.last), (s) => s.last.quote)].map(([, l]) => cite(asCite(l[0].last), `가장 최근 답변: ${l.map((s) => G.closed.find((c) => c.id === s.id).name).join(", ")}`)).join("")}`)}</div>` : ""}</section>`), script: "ai.js" });
 
-// 색 비교
+// 색 비교표
 const sign = `<p class="sign">${hold("파랑")}<span><b>시작 홀드 옆에 붙은 표시</b>가 난이도예요.<br>홀드의 색과는 상관없어요.</span></p>`; // "표시"가 벽의 무엇인지 그림으로 가리킨다
 const Y = rungs(graded.map(([, b]) => b));
 const climber = `<svg class="climber" viewBox="0 0 40 60" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 22 8 13 9 3M22 22l10-6 1-11M20 22v16M20 38l-10 4 1 13M20 38l9 5-2 14"/></g><circle cx="21" cy="13" r="6" fill="currentColor"/><path d="M14 33h12v6H14z" fill="var(--c,#fff)"/></svg>`;
