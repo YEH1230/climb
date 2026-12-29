@@ -69,8 +69,14 @@ test("켜진 것이 하나뿐이면 오르지 않는다", () => {
   assert.equal(climbed([SPOTS[0]], SPOTS[0]), null);
   assert.equal(climbed(SPOTS.slice(0, 2), SPOTS[0], [SPOTS[1]]), null, "빼서 하나만 남아도");
 });
-test("사람은 벽 높이의 15%보다 작거나 34%보다 크지 않다", () => {
-  for (const gap of [12, 60, 300]) { const p = plan(H([100, 900], [110, 900 - gap], [100, 900 - 2 * gap]), 1000); assert.ok(172 * p.u >= 149 && 172 * p.u <= 341); }
+test("사람은 벽 높이의 15%보다 작거나 23%보다 크지 않다", () => {
+  for (const gap of [45, 60, 300]) { const p = plan(H([100, 900], [110, 900 - gap], [100, 900 - 2 * gap]), 1000); assert.ok(172 * p.u >= 149 && 172 * p.u <= 231); }
+});
+test("옆으로 퍼진 홀드는 옆으로 건너가고, 거의 제자리면 사람이 나오지 않는다", () => {
+  const p = plan(H([100, 500], [220, 490], [340, 505], [460, 488]), 1000, { x: 100, y: 500 });
+  assert.deepEqual(p.steps.map((s) => s.x), [100, 220, 340, 460]);
+  assert.equal(plan(H([100, 900], [110, 870]), 1000, { x: 100, y: 900 }), null, "둘이 바로 옆");
+  assert.equal(plan(H([100, 900], [900, 100]), 1000, { x: 100, y: 900 }), null, "둘이 너무 멀다");
 });
 test("브라우저에서 도는 파일은 모두 문법이 맞다", async () => {
   const { readdirSync, readFileSync } = await import("node:fs"), { execFileSync } = await import("node:child_process"), dir = new URL("../src/", import.meta.url);

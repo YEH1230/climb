@@ -50,7 +50,7 @@ const sticker = ({ x, y, m }) => { cx.save(); cx.translate(x + 26, y - 46); cx.r
 // 사람이 켜진 홀드를 오른다. 움직이는 카메라에서는 홀드 자리가 자꾸 바뀌니 멈춘 뒤에 오른다. 길이 안 되면(홀드가 하나뿐일 때) 사람은 나오지 않는다.
 async function climb() {
   const at = taps[0]?.at ?? starts.find((q) => mode === "practice" && q.m === lit), list = video || !seen ? [] : litHolds(seen, mode !== "practice", at), path = plan(list, base.height, at);
-  route.hidden = !path; if (!path) return man.clear();
+  route.hidden = !path; if (!path) { if (seen && !video && mode !== "practice" && !murky()) say(`켠 홀드 ${seen.count}개로는 길이 짧아요`, "“빠진 홀드 더하기”를 누르고 홀드를 더 눌러 길을 이어 주세요."); return man.clear(); }
   if (await man.go(path, list, base.width, base.height) === "far" && mode !== "practice" && !murky()) say("다음 홀드가 멀어서 멈췄어요", "꺼져 있는 홀드가 있으면 “빠진 홀드 더하기”를 누르고 그 홀드를 눌러 주세요.");
 }
 const murky = () => mode !== "practice" && taps.some((t) => dull(t.rgb)); // 진짜 벽에서 헷갈리는 색을 눌렀다

@@ -283,3 +283,9 @@ test("화살표는 홀드에서 홀드로 옮기고, 그쪽에 없으면 그대�
   const at = [{ x: 0, y: 0 }, { x: 50, y: 5 }, { x: 20, y: 90 }];
   assert.deepEqual([c.nextSpot(at, at[0], 1, 0), c.nextSpot(at, at[0], 0, 1), c.nextSpot(at, at[0], -1, 0)], [at[1], at[2], null]);
 });
+test("한 문제만 켜기: 하늘색을 눌러도 회색 볼륨과 흰 홀드는 켜지 않고, 노란 홀드를 눌러도 그늘진 나무 벽은 켜지 않는다", () => {
+  const cell = ([r, g, b]) => ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2), wood = [222, 184, 135, 0.6], sky = c.picker([[82, 182, 198]], [wood]);
+  assert.ok(sky(cell([96, 190, 205]))); for (const [name, rgb] of [["회색 볼륨", [120, 135, 145]], ["흰 홀드", [205, 212, 210]], ["하늘빛 옷", [205, 222, 230]]]) assert.ok(!sky(cell(rgb)), name);
+  const shade = [150, 112, 62], yellow = c.picker([[194, 167, 52]], [wood, [...shade, 0.035]]);
+  assert.ok(yellow(cell([215, 185, 50]))); assert.ok(!yellow(cell(shade)) && !yellow.more(cell(shade)));
+});

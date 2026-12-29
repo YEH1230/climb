@@ -22,28 +22,30 @@ function join(out, wide) {
 // 흰색, 회색, 검정, 갈색처럼 벽이나 그늘과 헷갈리는 색인지. 이런 색은 엉뚱한 것이 함께 켜질 때가 많다.
 export const dull = ([r, g, b]) => { const top = Math.max(r, g, b), gap = top - Math.min(r, g, b); return top < 50 || gap / top < 0.3 || (r === top && r < 150 && gap < 90 && g - b > gap * 0.2); };
 export const buzz = (ms) => navigator.userActivation?.hasBeenActive !== false && navigator.vibrate?.(ms); // 사람이 아직 화면을 누르지 않았으면 떨지 않는다. 브라우저가 막고 콘솔에 오류를 남긴다
-export const REACH = 124, LEAP = 235; // 사람의 자로 본 길이. 손을 뻗어 닿는 거리와 뛰어서 닿는 거리. 사람의 키는 172다.
+export const TALL = 0.23, REACH = 124, LEAP = 235; // 사람의 자로 본 길이. 손을 뻗어 닿는 거리와 뛰어서 닿는 거리. 사람의 키는 172다.
 // 오를 길. holds: litHolds의 결과, h: 그림의 높이, at: 누른 자리(없어도 된다). u는 사람의 자 1이 그림에서 몇 점인지.
-// { u, steps 차례로 잡을 홀드, far 닿지 못한 다음 홀드(끝까지 갔으면 null) }. 홀드가 둘이 안 되면 null
+// { u, steps 차례로 잡을 홀드, far 닿지 못한 다음 홀드(끝까지 갔으면 null) }. 홀드가 둘이 안 되거나 움직일 거리가 키의 절반쯤이 안 되면 null
 export function plan(holds, h, at = null) {
   if (holds.length < 2) return null;
   const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), up = holds.map((a) => Math.min(...holds.filter((b) => b.y < a.y - 4).map((b) => far(a, b)))).filter(Number.isFinite).sort((a, b) => a - b);
   if (!up.length) return null;
-  const u = Math.min((h * 0.34) / 172, Math.max((h * 0.15) / 172, up[up.length >> 1] / 88));
+  const u = Math.min((h * 0.34) / 172, Math.max((h * 0.15) / 172, up[up.length >> 1] / 88)), man = Math.min(u, (h * TALL) / 172); // u로 길을 찾고 man으로 그린다. 큰 홀드가 많은 벽에서 사람이 홀드를 가리지 않게 그리는 키만 줄인다
   // 한 번에 갈 수 있는 거리마다 값을 매긴다. 거리의 제곱이라 멀리 한 번보다 가까이 두 번을 고르고, 내려가는 길은 비싸다.
   const cost = (a, b) => { const d = far(a, b) / u; return d > LEAP || b.y > a.y + 30 * u ? Infinity : (d / 80) ** 2 + (d > REACH ? 3 : 0) + Math.max(0, (b.y - a.y) / u / 12); };
-  const from = (s) => { const best = new Map([[s, 0]]), back = new Map(), done = new Set(); for (;;) { let a = null; for (const [k, v] of best) if (!done.has(k) && (!a || v < best.get(a))) a = k; if (!a) break; done.add(a); for (const b of holds) { const v = best.get(a) + cost(a, b); if (b !== a && v < (best.get(b) ?? Infinity)) { best.set(b, v); back.set(b, a); } } }
-    const top = [...done].reduce((m, k) => (k.y < m.y ? k : m)), steps = [top]; while (back.has(steps[0])) steps.unshift(back.get(steps[0])); return steps; };
-  const rise = (l) => l[0].y - l.at(-1).y, all = holds.map(from), long = all.reduce((m, l) => (rise(l) > rise(m) + u || (Math.abs(rise(l) - rise(m)) <= u && l[0].y > m[0].y) ? l : m));
+  const from = (s, side = false) => { const best = new Map([[s, 0]]), back = new Map(), done = new Set(); for (;;) { let a = null; for (const [k, v] of best) if (!done.has(k) && (!a || v < best.get(a))) a = k; if (!a) break; done.add(a); for (const b of holds) { const v = best.get(a) + cost(a, b); if (b !== a && v < (best.get(b) ?? Infinity)) { best.set(b, v); back.set(b, a); } } }
+    const top = [...done].reduce((m, k) => ((side ? Math.abs(k.x - s.x) > Math.abs(m.x - s.x) : k.y < m.y) ? k : m)), steps = [top]; while (back.has(steps[0])) steps.unshift(back.get(steps[0])); return steps; };
+  const rise = (l) => l[0].y - l.at(-1).y, all = holds.map((s) => from(s)), long = all.reduce((m, l) => (rise(l) > rise(m) + u || (Math.abs(rise(l) - rise(m)) <= u && l[0].y > m[0].y) ? l : m));
   let steps = long;
   if (at) { // 누른 홀드에서 시작한다. 그 아래에 켜진 것은 벽의 때일 때가 많다. 맨 위쪽(위에서 4분의 1) 홀드를 눌렀으면 그 홀드로 가는 가장 긴 길을 쓴다
     const s = holds.reduce((m, k) => (far(k, at) < far(m, at) ? k : m)), mine = all[holds.indexOf(s)], through = all.filter((l) => l.includes(s)).reduce((m, l) => (rise(l) > rise(m) ? l : m), mine);
     const ys = holds.map((k) => k.y), high = Math.min(...ys);
     steps = s.y > high + (Math.max(...ys) - high) / 4 ? mine : through;
   }
+  const go = (l) => l.reduce((n, k, i) => n + (i ? far(k, l[i - 1]) : 0), 0);
+  if (rise(steps) < 100 * u) { const over = from(steps[0], true); if (go(over) > go(steps) + 40 * u) steps = over; } // 옆으로 퍼져 있으면 옆으로 건너간다
   const top = steps.at(-1), next = holds.filter((k) => k.y < top.y - 20 * u && Math.abs(k.x - top.x) < 600 * u).sort((a, b) => far(a, top) - far(b, top))[0] ?? null;
-  if (steps.length < 2 && !next) return null; // 홀드 하나에서 더 갈 데도 없다
-  return { u, steps, far: next };
+  if (go(steps) < 90 * man) return null; // 거의 제자리다. 화면이 홀드를 더 눌러 달라고 한다
+  return { u: man, steps, far: next };
 }
 
 /* 자세. S 손 쪽, H 발 쪽, l r 두 손, f k 두 발. 길이는 사람의 자로 적는다 */

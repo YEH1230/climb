@@ -270,15 +270,16 @@ function ruler(p) {
 // 켤 색을 가르는 함수를 만든다. 색 칸(cell)을 주면 켤지 답하고, 한 번 답한 칸은 기억한다. refs는 누른 홀드들의 색, others는 mainColors(이 중 누른 색과 아주 가까운 것은 같은 홀드의 그늘로 본다. 벽만큼 넓으면 더 엄하게), wide는 비슷한 색을 받아들이는 폭(1이 보통). 벽이나 다른 홀드의 색에 훨씬 가까우면 끈다.
 // more는 이미 켠 칸에 맞닿은 칸에만 쓰는 너그러운 답이다. 색상이 같으면 더 어둡거나 옅어도 같은 홀드의 그늘과 초크로 본다. 떨어져 있는 홀드에 쓰면 파랑과 남색처럼 다른 문제가 섞인다.
 // own은 넓은 면의 평균 tone이 누른 색과 같은지 답한다. 가까이서 찍은 큰 홀드를 벽으로 보지 않게 하는 데 쓴다. small은 작은 홀드도 켤 만큼 색이 뚜렷한지다.
-// 폭들은 네 브랜드의 풀이 영상 화면 13장에서 정했다. 처음 보는 다른 9장으로 재면, 한 번 눌러 같은 색 홀드의 77%가 켜지고 다른 색 홀드의 2%가 잘못 켜진다.
+// least와 faint는 옅은 색(하늘색)을 눌렀을 때 회색 볼륨, 흰 홀드, 옷이 초크 묻은 홀드로 보이지 않게 하는 바닥이다. 색이 있는 홀드를 눌렀으면 그 색으로 이만큼은 물들어 있어야 켠다. faint는 켠 칸에서 번질 때의 값이다.
+// 폭들은 네 브랜드의 풀이 영상 화면 13장에서 정했다. 처음 보는 다른 9장으로 재면, 한 번 눌러 같은 색 홀드의 77%가 켜지고 다른 색 홀드의 2%가 잘못 켜졌다. 지금 값은 README에 있다.
 export function picker(refs, others, wide = 1) {
-  const marks = refs.map((r) => { const p = tone(r), k = vivid(p), s = Math.hypot(p[1], p[2]); return { p, k, s, far: ruler(p), most: ((18 + 12 * k) * wide) ** 2, loose: ((22 + 14 * k) * wide) ** 2 }; });
-  const list = others.map((o) => [...tone(o), o[3]]), rest = list.filter((q) => marks.every(({ p, far }) => far(q[0], q[1], q[2], p) > (q[3] > 0.1 ? 9 : 16) ** 2));
-  const hue = ({ p, s }, q) => { const c = Math.hypot(q[1], q[2]); return s > 20 && c > 12 && p[1] * q[1] + p[2] * q[2] > 0.893 * s * c; }, apart = rest.filter((q) => q[3] > 0.05 || !marks.some((m) => hue(m, q))); // 색상의 각이 27도 안이면 같은 색상. 그래도 넓은 색은 나무 벽일 때가 많아(노란 홀드) 남긴다
-  const side = ({ p, s }, a, b) => (s ? Math.abs((a - p[1]) * p[2] - (b - p[2]) * p[1]) / s : 0); // 색상이 옆으로 벗어난 만큼
+  const marks = refs.map((r) => { const p = tone(r), k = vivid(p), s = Math.hypot(p[1], p[2]); return { p, k, s, far: ruler(p), least: s > 20 ? s * Math.min(18, 0.6 * s) : -Infinity, faint: s > 20 ? s * Math.min(18, 0.45 * s) : -Infinity, most: ((18 + 12 * k) * wide) ** 2, loose: ((22 + 14 * k) * wide) ** 2 }; });
+  const list = others.map((o) => [...tone(o), o[3]]), side = ({ p, s }, a, b) => (s ? Math.abs((a - p[1]) * p[2] - (b - p[2]) * p[1]) / s : 0), along = (p, a, b) => a * p[1] + b * p[2]; // side는 색상이 옆으로 벗어난 만큼, along은 누른 색 쪽으로 물든 만큼(누른 색의 진하기를 곱한 값)
+  const other = (m, q) => m.s > 20 && along(m.p, q[1], q[2]) < 0.65 * m.s * m.s && side(m, q[1], q[2]) > 5, rest = list.filter((q) => marks.every((m) => m.far(q[0], q[1], q[2], m.p) > (q[3] > 0.1 || other(m, q) ? 9 : 16) ** 2)); // 훨씬 옅으면서 색상도 벗어난 색은 그늘이 아니라 나무 벽이다
+  const hue = ({ p, s }, q) => { const c = Math.hypot(q[1], q[2]); return s > 20 && c > 12 && p[1] * q[1] + p[2] * q[2] > 0.893 * s * c; }, apart = rest.filter((q) => q[3] > 0.03 || !marks.some((m) => hue(m, q))); // 색상의 각이 27도 안이면 같은 색상. 그래도 넓은 색은 나무 벽일 때가 많아(노란 홀드) 남긴다
   const answer = (test) => { const seen = new Uint8Array(1 << 18); return (c) => (seen[c] ||= test(toneAt(c)) ? 2 : 1) === 2; }; // 0 아직, 1 끔, 2 켬
-  const on = answer((j) => { const l = tones[j], a = tones[j + 1], b = tones[j + 2]; return marks.some(({ p, far, most }) => { const d = far(l, a, b, p); return d < most && rest.every((q) => far(l, a, b, q) > d * 0.3); }); });
-  on.more = answer((j) => { const l = tones[j], a = tones[j + 1], b = tones[j + 2]; return marks.some((m) => { const d = m.far(l, a, b, m.p); return d < m.loose && side(m, a, b) < 12 && apart.every((q) => m.far(l, a, b, q) > d * 0.36); }); });
+  const on = answer((j) => { const l = tones[j], a = tones[j + 1], b = tones[j + 2]; return marks.some(({ p, far, most, least }) => { const d = far(l, a, b, p); return d < most && along(p, a, b) >= least && rest.every((q) => far(l, a, b, q) > d * 0.3); }); });
+  on.more = answer((j) => { const l = tones[j], a = tones[j + 1], b = tones[j + 2]; return marks.some((m) => { const d = m.far(l, a, b, m.p); return d < m.loose && along(m.p, a, b) >= m.faint && side(m, a, b) < 12 && apart.every((q) => m.far(l, a, b, q) > d * 0.36); }); });
   on.near = (rgb) => { const t = tone(rgb); return Math.min(...marks.map(({ p, far, most }) => Math.sqrt(far(t[0], t[1], t[2], p)) / (18 + 8 * vivid(p)))); }; // 0 누른 색 그대로 ~ 1 켜는 끝
   on.own = (t) => marks.some(({ p, k, far }) => k === 1 && far(t[0], t[1], t[2], p) < 81); on.small = marks.some(({ s }) => s > 20);
   return on;
