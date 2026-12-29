@@ -5,9 +5,9 @@ import { grades, gyms } from "./data.js";
 import { SHAPES, tape, tapes } from "./parts.js";
 import { climber, dull, litHolds, plan } from "./climber.js";
 const cv = $("#cv"), dot = $("#dot"), out = $("#verdict"), pal = $("#palette"), level = $("#level"), hereBox = $("#here"), all = $("#all"), cam = $("#cam"), wide = $("#wide"), more = $("#more"), send = $("#send"), cx = cv.getContext("2d", { willReadFrequently: true });
-const ok = (k) => !!grades.brands[k]?.colors.length, asked = location.hash.slice(1), came = gyms.find((g) => g.id === asked); // 암장 화면에서 /photo/#seoulforest-jongno로 온다. 브랜드만 적은 옛 주소도 받는다
+const ok = (k) => !!grades.brands[k]?.colors.length, [asked, askedMark] = decodeURIComponent(location.hash.slice(1)).split(","), came = gyms.find((g) => g.id === asked); // 첫 화면에서 /photo/#peakers-jongno,남색으로, 암장 화면에서 /photo/#seoulforest-jongno로 온다. 브랜드만 적은 옛 주소도 받는다
 let spot = came?.name, picked = [came?.key ?? asked, store.get("here")].find(ok), here = picked ?? "seoulforest", // picked: 사람이 고른 암장. 고르기 전에는 보내는 그림에 암장 이름을 적지 않는다
-  mode = "practice", base = null, taps = [], adding = false, cut = [], seen = null, on = null, mark = history.state?.mark ?? null, video = null, starts = [], lit = null, said = 0; const man = climber($("#man")), route = $("#route"); // spot: 지점까지 아는 암장의 이름, lit: 연습용 벽에서 켜 둔 문제의 난이도 표시
+  mode = "practice", base = null, taps = [], adding = false, cut = [], seen = null, on = null, mark = history.state?.mark ?? askedMark ?? null, video = null, starts = [], lit = null, said = 0; const man = climber($("#man")), route = $("#route"); // spot: 지점까지 아는 암장의 이름, lit: 연습용 벽에서 켜 둔 문제의 난이도 표시
 const PAINT = { 흰색: "#f2f2ee", 노랑: "#f2ce28", 주황: "#ec7e22", 초록: "#288c48", 파랑: "#2c6ed4", 남색: "#1c3070", 빨강: "#ce2a2a", 핑크: "#e25496", 보라: "#7640b2", 회색: "#8c8f8f", 갈색: "#744a2a", 검정: "#1a1a1c" };
 const colors = () => colorNames(grades.brands[here]);
 const mine = () => { const r = toBrand(here); return r.beyond === "hard" ? null : r.match ?? r.start; };
@@ -41,7 +41,7 @@ function practice() {
   const my = marks.indexOf(s.m), i = (Math.round(s.y) * cv.width + Math.round(s.x)) * 4, rgb = [...base.data.slice(i, i + 3)]; // 처음부터 한 문제를 켜 둔다
   draw((c, i) => (i === my ? c : dim(c))); taps = [{ rgb, back: null, now: rgb, at: null }]; asleep = true; all.hidden = false; send.hidden = true;
   lit = s.m; route.hidden = true; watch.unobserve(cv); watch.observe(cv); // 벽이 보이면 사람이 오른다
-  say(`연습용 벽에서 ${tape(s.m)} 문제만 켰어요`, "다른 홀드도 눌러 보세요. 누른 것과 같은 색만 남아요.");
+  say(`연습용 벽에서 ${tape(s.m)} 문제만 켰어요`, "다른 홀드도 눌러 보세요. 같은 색 홀드를 찾아 남겨요.");
 }
 function wake() { if (!asleep) return; asleep = false; on = pick(around()); seen = lightUp(base.data, base.width, base.height, on, [], false); }
 const sticker = ({ x, y, m }) => { cx.save(); cx.translate(x + 26, y - 46); cx.rotate(-0.24); cx.fillStyle = "#fff"; cx.fillRect(-50, -22, 100, 44); cx.fillStyle = PAINT[m]; cx.fillRect(-46, -18, 92, 36);
@@ -58,6 +58,7 @@ const watch = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return;
 // 누른 홀드는 taps에 { rgb: 누른 색, back: 그때 가장 넓던 색, now: 지금 밝기로 옮긴 색, at: 멈춘 그림에서 누른 자리 }으로 쌓는다. 보통은 하나이고, "빠진 홀드 더하기"로 넷까지 는다.
 const MOST = 4, WALL = 0.3; // 한 번 눌러 그림의 30%가 넘게 켜지면 홀드가 아니라 벽을 누른 것으로 본다
 // cut은 사람이 뺀 홀드의 자리다. 멈춘 그림에서만 쌓인다. seen은 마지막으로 켠 결과(lightUp이 돌려준 것).
+const see = () => $("#aim").scrollIntoView(); // 단추, 결과 글, 벽이 한 화면에 들어온다
 let sheet = null, looked = null; // 같은 그림의 넓은 색은 한 번만 찾는다
 const around = () => (looked?.of === base ? looked : (looked = { of: base, list: mainColors(base.data) })).list;
 // 지금 그림에 색 고르기를 입힌다. base는 고치지 않은 원래 그림이다.
@@ -88,13 +89,13 @@ function add(v) { adding = v; more.setAttribute("aria-pressed", v); }
 function light() {
   on = pick(around());
   const r = paint(); all.hidden = false; send.hidden = mode === "practice"; $("#width").hidden = more.hidden = mode === "practice"; more.disabled = taps.length >= MOST;
-  if (murky()) say("잘못 켜진 곳을 눌러서 빼 주세요", `흰색, 회색, 검정, 갈색을 누르면 벽이나 그늘도 켜질 때가 많아요. 지금 ${r.count}개가 켜져 있어요.`);
-  else say(`${taps.length > 1 ? "비슷한" : "같은"} 색 홀드 ${r.count}개를 켰어요`, mode === "practice" ? "옆 문제의 같은 색 홀드도 켜질 수 있어요. 벽의 표시도 확인하세요." : "다른 문제의 홀드도 켜질 수 있어요. 사람이 잘못 잡은 곳은 눌러서 빼 주세요.");
+  if (murky()) say("잘못 켜진 곳을 눌러서 빼 주세요", `이런 색은 벽이나 그늘도 켜질 때가 많아요. 지금 ${r.count}개가 켜졌어요.`);
+  else say(`${taps.length > 1 ? "비슷한" : "같은"} 색 홀드 ${r.count}개를 켰어요`, mode === "practice" ? "옆 문제의 같은 색 홀드도 켜질 수 있어요. 벽의 표시도 확인하세요." : "사람이 잘못 잡은 곳은 눌러서 빼 주세요.");
   return r.area;
 }
 function reset() {
-  asleep = false; man.clear(); route.hidden = true; on = seen = null; taps = []; cut = []; add(false); dot.hidden = all.hidden = more.hidden = send.hidden = true; $("#width").hidden = true; if (base) paint();
-  say(mode === "practice" ? "연습용 벽이에요. 홀드를 눌러 보세요" : "시작 홀드를 누르세요", "누른 홀드와 같은 색만 남기고 나머지는 회색으로 바꿔요.");
+  const goal = picked && (mark ?? mine()); asleep = false; man.clear(); route.hidden = true; on = seen = null; taps = []; cut = []; add(false); dot.hidden = all.hidden = more.hidden = send.hidden = true; $("#width").hidden = true; if (base) paint();
+  say(mode === "practice" ? "연습용 벽이에요. 홀드를 눌러 보세요" : goal ? `${tape(goal)}표시가 붙은 시작 홀드를 누르세요` : "시작 홀드를 누르세요", "같은 색 홀드를 찾아 남기고 나머지는 회색으로 바꿔요.");
 }
 // 색만으로는 옆 문제의 같은 색 홀드를 못 가르니, 켜진 홀드를 누르면 사람이 뺀다. 뺀 자리를 다시 누르면 켜진다. 처리했으면 참.
 function toggle(x, y) {
@@ -137,7 +138,7 @@ cam.onclick = async () => {
     v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
     video = v; await v.play();
     if (document.hidden) return stop(); // 허락을 기다리는 사이에 화면을 떠났다
-    mode = "camera"; base = null; reset(); cam.textContent = "이 장면에서 멈추기"; cam.scrollIntoView(); frame();
+    mode = "camera"; base = null; reset(); cam.textContent = "이 장면에서 멈추기"; see(); frame();
   } catch { stop(); if (!base || mode === "camera") practice(); say("카메라를 켤 수 없어요", "사진을 골라도 똑같이 볼 수 있어요."); }
   finally { cam.disabled = false; }
 };
@@ -149,7 +150,7 @@ $("#file").onchange = async (e) => {
   try {
     const img = await createImageBitmap(f, { imageOrientation: "from-image" }), k = Math.min(1, 1000 / Math.max(img.width, img.height));
     stop(); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
-    cx.drawImage(img, 0, 0, cv.width, cv.height); img.close(); mode = "photo"; base = cx.getImageData(0, 0, cv.width, cv.height); reset(); cv.closest(".scene").scrollIntoView();
+    cx.drawImage(img, 0, 0, cv.width, cv.height); img.close(); mode = "photo"; base = cx.getImageData(0, 0, cv.width, cv.height); reset(); see();
   } catch { say("이 사진은 열 수 없어요", "다른 사진을 골라 주세요."); }
   e.target.value = "";
 };
@@ -177,7 +178,7 @@ const tag = () => (mode === "practice" ? lit : mark); // 그림에 적을 난이
 async function poster() {
   const W = 1080, k = W / cv.width, H = Math.round(cv.height * k), c = document.createElement("canvas"), g = c.getContext("2d"), v = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const d = new Date(), name = mode === "practice" ? "연습용 벽" : spot ?? (picked ? grades.brands[picked].name : "한 문제만 켠 벽"), own = "새벽", mark = tag();
-  const line = `켜진 홀드만 잡고 오르는 문제 · ${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일에 만든 그림`, note = "색으로 골라서 다른 문제의 홀드가 섞일 수 있어요.", way = "사람은 켜진 홀드를 이어 그렸어요. 실제 푸는 방법은 아니에요.";
+  const line = `켜진 홀드만 잡고 오르는 문제 · ${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일에 만든 그림`, note = "색으로 골라서 다른 문제의 홀드가 섞일 수 있어요.", way = "저절로 이은 길이에요. 실제 푸는 방법은 아니에요.";
   const f = (n, size) => `${n} ${size}px Pretendard, Early, sans-serif`; await Promise.all([document.fonts.load(f(700, 52), name + mark + own), document.fonts.load(f(400, 32), line + note + way)]).catch(() => {});
   const put = (font, t, x, y, color = "#fff") => { g.font = font; g.fillStyle = color; g.fillText(t, x, y); };
   const climbs = !!man.path, foot = climbs ? 276 : 236; c.width = W; c.height = H + foot; g.drawImage(cv, 0, 0, W, H); man.stamp(g, k, cv.width); g.fillStyle = v("--ink"); g.fillRect(0, H, W, foot); g.textBaseline = "middle";
@@ -215,7 +216,7 @@ function verdict() {
 pal.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; mark = b.dataset.v; history.replaceState({ mark }, ""); verdict(); pal.querySelector("[aria-pressed=true]").focus(); };
 function gym() {
   for (const b of hereBox.querySelectorAll("[data-v]")) b.setAttribute("aria-pressed", b.dataset.v === picked);
-  const c = mine(); if (mark && !(picked && colors().includes(mark))) mark = null;
+  $("#where").textContent = spot ?? (picked ? grades.brands[picked].name : "고르기"); const c = mine(); if (mark && !(picked && colors().includes(mark))) mark = null;
   $("#find").innerHTML = !picked ? "지금 있는 암장을 고르면 찾을 표시의 색을 알려 드려요." : c ? `${tape(c)} 표시가 붙은 시작 홀드를 찾으세요.` : "이 암장에는 내 색보다 쉬운 색만 있어요. 가장 어려운 표시부터 찾아보세요.";
   verdict(); if (mode === "practice") practice();
 }

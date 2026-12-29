@@ -1,22 +1,24 @@
 import { $, tell, me, onMe, openMe, minutes, startColor, wallOf, visits, sinceOf, sinceText, checked, check, score, store, week as dates, goDay, iso } from "./ui.js";
 import { gyms, grades } from "./data.js";
 import { colorNames, byNews, byPick, daysBetween, settingDay, turnDay } from "./core.js";
-import { DAY, canAsk, dayButton, josa, link, sorts, gymRow, scene, weekBoard } from "./parts.js";
+import { DAY, ago, canAsk, dayButton, josa, link, sorts, gymRow, scene, tape, weekBoard } from "./parts.js";
+import { wall as turnOn } from "./wall.js";
 const board = $("#board"), daysBox = $("#days"), FEW = 6;
 let at = Math.max(0, dates.findIndex((d) => iso(d) === iso(goDay() ?? dates[0]))), on = location.hash.split(",")[1] ?? "", rows = [], all = !!history.state?.all, sort = store.get("sort") === "near" ? "near" : "pick", want = "", cut = null; // on: 세팅판에서 고른 암장, cut: 방금 "달랐어요"를 눌러 뺀 암장
 const name = (i) => (i === 0 ? "오늘" : i === 1 ? "내일" : `${DAY[dates[i].getDay()]}요일`), by = () => (me.station ? sort : "new");
 
 // 고른 날에 맞춰 줄을 세운다. 칸을 누를 때는 부르지 않는다. 누른 줄이 다른 데로 가면 안 된다.
-function order() {
+const order = () => { rows = rank(at); };
+function rank(at) {
   const min = minutes(), far = (r) => r.min ?? 999;
-  rows = gyms.map((g) => ({ g, wall: wallOf(g, dates[at]), min: min(g), every: g.every?.v, since: sinceOf(g, dates[at]) }))
+  return gyms.map((g) => ({ g, wall: wallOf(g, dates[at]), min: min(g), every: g.every?.v, since: sinceOf(g, dates[at]) }))
     .sort((a, b) => (by() === "pick" ? byPick(a, b) : by() === "near" ? far(a) - far(b) : byNews(a.wall, b.wall) || far(a) - far(b)) || (b.g.plan?.answers ?? 0) - (a.g.plan?.answers ?? 0));
 }
 function draw() {
   daysBox.innerHTML = dates.map((d, i) => dayButton(d, i, at)).join("");
   const list = rows.filter((r, i) => r.wall || (by() !== "new" && i < 3)).map((r) => ({ ...r, color: startColor(r.g.key), week: dates.map((d) => wallOf(r.g, d)) })), rest = rows.filter((r) => !list.some((x) => x.g === r.g)); // 요일을 모르는 곳은 세 손가락에 들 때만 판에 올린다
   const top = list.find((r) => r.g.id === on) ?? list[0], wall = top.week[at];
-  $("#scene").innerHTML = scene(top.g, { color: top.color, colors: colorNames(grades.brands[top.g.key]), wall, when: name(at), on: at ? iso(dates[at]) : "", instead: top.g.id === on && settingDay(wall) && rows.map((r) => ({ ...r, wall: r.g === top.g ? null : wallOf(r.g, dates[at]) })).find((r) => r.wall && !settingDay(r.wall)), ask: canAsk(top.g, wall, !at) ? checked(top.g, turnDay(top.g.days, dates[0])) : null });
+  $("#scene").innerHTML = scene(top.g, { art: false, color: top.color, wall, when: name(at), on: at ? iso(dates[at]) : "", instead: top.g.id === on && settingDay(wall) && rows.map((r) => ({ ...r, wall: r.g === top.g ? null : wallOf(r.g, dates[at]) })).find((r) => r.wall && !settingDay(r.wall)), ask: canAsk(top.g, wall, !at) ? checked(top.g, turnDay(top.g.days, dates[0])) : null });
   shown = { ...top, wall }; drawSaid(); tell(`${name(at)} ${top.g.name}${wall ? (settingDay(wall) ? ", 세팅하는 날" : `, ${wall.n}일 된 문제`) : ""}`);
   const why = by() === "pick" && top === list[0] && reason(rows);
   $("#sorts").innerHTML = sorts([["pick", "추천 순"], ["near", "가까운 순"]], sort === "near" && me.station ? "near" : "pick");
@@ -38,7 +40,7 @@ function drawSaid() {
 function answer(e) {
   const b = e.target.closest("[data-check]"); if (!b) return;
   const v = Number(b.dataset.check), undo = !v && cut, x = undo || { g: shown.g, day: turnDay(shown.g.days, dates[0]) }; // AI의 말대로라면 새 문제가 나온 날
-  check(x.g, v, x.day); cut = v < 0 ? x : null; if (v < 0) on = ""; order(); draw(); drawLog();
+  check(x.g, v, x.day); cut = v < 0 ? x : null; if (v < 0) on = ""; order(); draw(); drawLog(); hero();
   (cut ? $("#said") : $("#scene")).querySelector("[data-check]")?.focus({ preventScroll: true });
 }
 $("#said").onclick = $("#scene").onclick = answer;
@@ -49,6 +51,19 @@ function reason([top, ...rest]) {
   if (near && near.min < top.min) return settingDay(near.wall) ? `가장 가까운 ${un(near.g)} ${name(at)} 세팅하는 날이라 뒤로 뒀어요.` : !near.wall ? `가장 가까운 ${un(near.g)} 새 문제 나오는 날을 몰라 뒤로 뒀어요.` : near.wall.n > top.wall.n ? `${un(top.g)} 가장 가까운 ${near.g.name}보다 ${top.min - near.min}분 멀지만 문제가 ${near.wall.n - top.wall.n}일 더 새로워요.` : "";
   if (fresh && fresh.wall.n < top.wall.n && fresh.min - top.min >= 5) return `${un(top.g)} 문제가 가장 새로운 ${fresh.g.name}보다 ${fresh.min - top.min}분 가까워요.`;
   return "";
+}
+// 맨 위의 벽. 언제나 오늘 갈 암장에서 내가 켤 색과, 그 암장의 가까운 색 셋을 표시로 붙인다. 색 자료가 없는 암장은 건너뛴다.
+let names = [], mine = "", lit = -1, today = null;
+const tagAt = (n) => [mine, ...[1, -1, -2, 2, -3, 3].map((d) => names[names.indexOf(mine) + d]).filter(Boolean).slice(0, 3)][n]; // names는 어려운 색부터다
+const harder = (n) => names.indexOf(mine) - names.indexOf(tagAt(n));
+const turn = turnOn($("#turn"), { say: tell, note: (n) => { const d = harder(n); return `${tagAt(n)} 표시, ${!d ? "오늘 처음 풀 문제예요" : `${mine}보다 ${d < 0 ? "쉬워요" : d > 1 ? "많이 어려워요" : "어려워요"}`}`; }, changed: (n) => { lit = n; aim(); } });
+const aim = () => { if (today) $("#try").href = `./photo/#${today.g.id},${tagAt(Math.max(0, lit))}`; };
+function hero() {
+  today = rank(0).find((r) => startColor(r.g.key)); mine = startColor(today.g.key); names = colorNames(grades.brands[today.g.key]);
+  const { g, wall, min } = today, n = wall?.n;
+  $("#pick").innerHTML = `오늘은 <b>${g.name}</b>, ${tape(mine)}표시부터`;
+  $("#when").innerHTML = `<span>${n == null ? "새 문제가 나온 날은 몰라요." : n ? `${ago(n)}에 새 문제가 나왔을 거예요.` : "오늘 세팅하는 날이래요."}</span> <span>${me.first ? "처음인 사람" : `${grades.brands[me.brand].name} ${me.color}`} ${min == null ? "기준이에요." : min ? `기준, 지하철로 ${min}분이에요.` : "기준, 출발역 근처예요."}</span>`;
+  turn.set([0, 1, 2, 3].map(tagAt)); aim();
 }
 // 다녀온 암장: 그 뒤로 새 문제가 많이 나온 곳부터
 function drawLog() {
@@ -79,4 +94,4 @@ $("#sorts").onclick = (e) => {
 };
 $("#scene").addEventListener("click", (e) => { const b = e.target.closest("[data-instead]"); if (b) { goTo(at, b.dataset.instead); $("#scene h2").tabIndex = -1; $("#scene h2").focus({ preventScroll: true }); } });
 $("#hello button").onclick = () => openMe();
-onMe(() => { if (want && me.station) store.set("sort", (sort = want)); want = ""; document.documentElement.classList.toggle("known", me.known); order(); draw(); drawLog(); });
+onMe(() => { if (want && me.station) store.set("sort", (sort = want)); want = ""; document.documentElement.classList.toggle("known", me.known); order(); draw(); drawLog(); hero(); });

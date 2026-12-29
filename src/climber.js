@@ -46,10 +46,10 @@ export function plan(holds, h, at = null) {
 }
 
 /* 자세. S 손 쪽, H 발 쪽, l r 두 손, f k 두 발. 길이는 사람의 자로 적는다 */
-const KEYS = ["S", "H", "l", "r", "f", "k"], lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), out = (k) => 1 - (1 - k) ** 3, back = (k) => 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2;
-const mix = (a, b, f) => Object.fromEntries(KEYS.map((n) => [n, a[n].map((v, i) => lerp(v, b[n][i], f(n)))])), shift = (p, dx, dy) => Object.fromEntries(KEYS.map((n) => [n, [p[n][0] + dx, p[n][1] + dy]]));
+export const KEYS = ["S", "H", "l", "r", "f", "k"], lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), out = (k) => 1 - (1 - k) ** 3, back = (k) => 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2;
+export const mix = (a, b, f) => Object.fromEntries(KEYS.map((n) => [n, a[n].map((v, i) => lerp(v, b[n][i], f(n)))])), shift = (p, dx, dy) => Object.fromEntries(KEYS.map((n) => [n, [p[n][0] + dx, p[n][1] + dy]]));
 // 두 손이 잡은 자리에서 몸을 놓는다. 두 손이 모두 닿는 곳에 몸을 두고, 발은 가까운 홀드를 딛는다.
-function hang(l, r, holds) {
+export function hang(l, r, holds) {
   const S = [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2 + 40];
   for (let i = 0; i < 12; i++) for (const [h, o] of [[l, -9], [r, 9]]) { const dx = h[0] - S[0] - o, dy = h[1] - S[1], d = Math.hypot(dx, dy); if (d > 63) { S[0] += (dx * (d - 63)) / d; S[1] += (dy * (d - 63)) / d; } }
   const H = [S[0] + ((l[0] + r[0]) / 2 - S[0]) * 0.3, S[1] + 45];
@@ -59,7 +59,7 @@ function hang(l, r, holds) {
 const joint = (a, b, r, s) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, d = Math.min(L, 2 * r - 0.5), h = Math.sqrt(Math.max(0, r * r - (d * d) / 4)); return [[a[0] + ((dx / L) * d) / 2 - ((s * dy) / L) * h, a[1] + ((dy / L) * d) / 2 + ((s * dx) / L) * h], [a[0] + (dx / L) * d, a[1] + (dy / L) * d]]; };
 const BODY = "#f1f3f2", INK = "#10161b", MINT = "#4fbfac";
 // 사람 하나를 그린다. face: ok 보통, wide 놀람, smile 웃음
-function figure(g, J, face, look, t = 0, sway = 0) {
+export function figure(g, J, face, look, t = 0, sway = 0) {
   const s = Math.sin(t / 420) * sway, S = [J.S[0] + s * 0.5, J.S[1]], H = [J.H[0] + s * 1.1, J.H[1]], a = Math.atan2(S[1] - H[1], S[0] - H[0]), nx = -Math.sin(a), ny = Math.cos(a), off = (p, d) => [p[0] + nx * d, p[1] + ny * d], sl = off(S, -9), sr = off(S, 9), hl = off(H, -6), hr = off(H, 6);
   const line = (pts, w, c) => { for (const [n, k] of [[w + 6, INK], [w, c]]) { g.lineWidth = n; g.strokeStyle = k; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.stroke(); } };
   g.lineCap = g.lineJoin = "round";
