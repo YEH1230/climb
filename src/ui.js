@@ -9,6 +9,7 @@ export const places = [...gyms, ...closed]; // 이름을 읽을 때 쓰는 지�
 // 자료가 얼마나 묵었는지는 여는 날에 따라 다르므로 볼 때마다 다시 센다
 const age = dataAge(measured);
 for (const e of document.querySelectorAll("[data-late]")) { e.hidden = !age.late; e.textContent = age.late ? lateText(age) : ""; }
+const off = $("#off"), net = () => { if (off) off.hidden = navigator.onLine; }; addEventListener("offline", net); addEventListener("online", net); net();
 export const graph = buildGraph(subway);
 export const graded = Object.entries(grades.brands).filter(([, b]) => b.colors.length);
 const KEY = "saebyeok:"; // localhost와 github.io는 다른 앱과 저장 공간을 같이 쓴다

@@ -29,6 +29,7 @@ test("gyms.json", () => {
   for (const g of G.gyms) assert.ok(new URL(G.sources[g.src] ?? g.src).pathname !== "/", `${g.id}: src가 첫 화면이 아니라 그 지점을 볼 수 있는 주소여야 함`);
   for (const g of G.gyms) assert.ok(!("setDay" in g) || url(g.src), `${g.id}: setDay를 적으려면 src에 그 요일이 나온 주소가 있어야 함`);
   for (const c of G.closed) shape(c, { id, brand, name: text, date, seen: (v) => ["official", "person", "relayed"].includes(v), "checked?": date, text: regex, "mix?": (v) => gymIds.has(v.gym) && regex(v.sure) }, c.id);
+  for (const c of G.closed) assert.ok(c.seen !== "relayed", `${c.id}: 화면은 "문을 닫았어요"라고 말하므로 확인한 지점만 넣을 수 있음`);
   unique([...G.gyms, ...G.closed].map((g) => g.id), "gyms");
   for (const { brand: b } of G.gyms) assert.ok(BRANDS.some(([k]) => k === b), `${b}: src/answers.js의 BRANDS에 없음`);
 });
