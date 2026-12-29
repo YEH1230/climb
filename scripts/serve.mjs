@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Told, tellErrors } from "./io.mjs";
 const dist = process.env.DIST ? path.join(process.env.DIST, path.sep) : fileURLToPath(new URL("../dist/", import.meta.url));
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".json": "application/json; charset=utf-8" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".json": "application/json; charset=utf-8" };
 const lost = () => { try { return fs.readFileSync(path.join(dist, "404.html")); } catch { return "페이지를 만드는 중입니다. 잠시 뒤 새로 고치세요."; } };
 const handler = (req, res) => {
   let f;

@@ -64,3 +64,8 @@ test("첫 화면의 벽은 스크립트 없이도 문제 넷과 표시가 보이
   assert.match(html, /파랑 표시, 노란 홀드 문제 켜기/); assert.match(html, /<i>사람<\/i>/); assert.equal(html.match(/aria-pressed="false" hidden/g).length, 1);
   assert.match(wallHtml(["파랑"], { lit: 0 }), /class="h on" data-n="0"/);
 });
+test("홀드 그림은 날수마다 다르고, 날이 갈수록 초크 자국이 는다", async () => {
+  const { holdsSvg } = await import("../scripts/holds.mjs"), svg = holdsSvg(), cells = svg.split('<g transform="translate(').slice(1);
+  assert.equal(cells.length, 32);
+  for (let k = 0; k < 4; k++) { const n = cells.slice(k * 8, k * 8 + 7).map((c) => c.match(/<circle/g).length); assert.ok(n[1] > n[0] && n.every((v, i) => !i || v > n[i - 1]), n.join()); }
+});

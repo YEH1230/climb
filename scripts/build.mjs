@@ -7,6 +7,7 @@ import { convert, dataAge, colorNames, colorSpot, foil, gradeKey, mid, byNews, w
 import { esc, lateText, link, btn, tape, josa, DAY, dayText, chips, tapes, gymRow, cite, fold, hold, facts as factList, gymFacts, convTable, scene, swapCard, meBar, mapUrl, heard, cycle, weekBoard, sinceDay, MON, sorts, rungs, countBy, ofAll, linked, dateText, place } from "../src/parts.js";
 import { wallHtml, READY } from "../src/wall.js";
 import { drawn } from "./man.mjs";
+import { holdsSvg } from "./holds.mjs";
 import { shutNews, shutWall, route, askNews, leadNews, leadHours, counter } from "../src/answers.js";
 tellErrors();
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -155,7 +156,7 @@ page("index.html", {
 <div class="home"><div class="days" id="days" role="group" aria-label="가는 날">${dayPages.map(([d]) => `<a href="{up}day/${DAY[d]}/">${DAY[d]}<span class="sr">요일에 새 문제가 나오는 암장</span></a>`).join("")}</div>
 <div class="answer" id="answer"><p class="note" data-late${age.late ? "" : " hidden"}>${age.late ? lateText(age) : ""}</p><div class="my-check" id="said" aria-live="polite" hidden></div><section class="scene" id="scene">${first ? scene(first, { up: "{up}", color: start(first), art: false }) : ""}</section>
 <section class="hello" id="hello"><p><b>평소 무슨 색을 푸세요?</b><br>지금은 더클라임 파랑 기준이에요.</p><button type="button" class="btn sub">내 색 고르기</button></section></div>
-<section class="board" id="board">${dayFact}<div class="head"><h2 id="board-title">이번 주 세팅판</h2><div id="sorts">${sorts([["pick", "추천 순"], ["near", "가까운 순"]], "pick")}</div></div><p class="legend">${hold("", 0)}세팅해 문제를 새로 바꾼 날 <br>${hold("", 6)}6일 뒤, 흰 가루(초크)가 묻은 문제</p><p class="legend">새벽이 ${setAsked[0] ? link(qHref(setAsked[0]), "GenRank.com의 AI 답변") : "AI 답변"}으로 셈한 날짜라 <br>확인된 일정이 아니에요.</p><p id="why" hidden></p>
+<section class="board" id="board">${dayFact}<div class="head"><h2 id="board-title">이번 주 세팅판</h2><div id="sorts">${sorts([["pick", "추천 순"], ["near", "가까운 순"]], "pick")}</div></div><div class="aging"><p>사람들이 잡을수록 홀드에 흰 가루(초크)가 묻어요.</p><ul>${[["세팅한 날", 0], ["2일 뒤", 2], ["4일 뒤", 4], ["6일 뒤", 6]].map(([t, n]) => `<li>${hold("", n)}<small>${t}</small></li>`).join("")}</ul></div><p class="legend">새벽이 ${setAsked[0] ? link(qHref(setAsked[0]), "GenRank.com의 AI 답변") : "AI 답변"}으로 셈한 날짜라 <br>확인된 일정이 아니에요.</p><p id="why" hidden></p>
 <div class="face week-grid all" id="week" role="grid" aria-labelledby="board-title">${weekBoard(plan.map((g) => ({ g, color: start(g) })), { up: "{up}" })}</div><button type="button" class="btn sub wide" id="all" hidden></button>
 <p class="note" id="rest">나머지 ${gyms.length - plan.length}곳은 세팅 요일을 몰라요. ${gyms.filter((g) => !g.days).map((g) => link(`{up}gym/${g.id}/`, g.name)).join(", ")}</p></section></div>
 <div class="more">
@@ -288,6 +289,7 @@ const slim = (s) => s.replace(/^\s*\/\/.*\n/gm, "").replace(/^[ \t]+/gm, "");
 for (const f of ["core.js", "names.js", "strangers.js", "answers.js", "parts.js", "ui.js", "home.js", "color.js", "swap.js", "shade.js", "find.js", "list.js", "climber.js", "wall.js", "fall.js", "photo.js", "ai.js", "crew.js", "gym.js", "vs.js", "lead.js"]) fs.writeFileSync(path.join(dist, f), slim(fs.readFileSync(path.join(root, "src", f), "utf8")));
 fs.writeFileSync(path.join(dist, "style.css"), fs.readFileSync(path.join(root, "src/style.css"), "utf8").replace(/\/\*[^]*?\*\/\n?/g, "").replace(/^\s+/gm, ""));
 fs.cpSync(path.join(root, "src/font"), path.join(dist, "font"), { recursive: true });
+fs.writeFileSync(path.join(dist, "holds.svg"), holdsSvg());
 if (fs.existsSync(path.join(root, "src/og.png"))) fs.copyFileSync(path.join(root, "src/og.png"), path.join(dist, "og.png"));
 if (fs.existsSync(path.join(root, "src/og"))) fs.cpSync(path.join(root, "src/og"), path.join(dist, "og"), { recursive: true });
 fs.writeFileSync(path.join(dist, "robots.txt"), `User-agent: *\nAllow: /\n${SITE ? `Sitemap: ${SITE}/sitemap.xml\n` : ""}`);
