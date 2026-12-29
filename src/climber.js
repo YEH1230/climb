@@ -3,9 +3,10 @@
 
 // lightUp의 결과를 사람이 잡을 홀드 { x, y, n 넓이 }로 바꾼다. holds가 있으면 그것을 쓰고, 없으면 켜진 칸(keep이 2)을 덩어리로 묶는다.
 // 한 홀드가 조각난 것처럼 아주 가까운 것은 하나로 본다. photo는 진짜 벽일 때 참이다: 누른 색과 많이 다른 덩어리와 맨 아래 12%(바닥 매트)의 덩어리는 거의 홀드가 아니어서 잡지 않는다. 사람이 누른 자리(at)의 홀드는 어디에 있어도 남긴다.
+const SURE = 0.55; // 진짜 벽 화면 22장으로 본 값. 더 낮추면 벽의 때와 다른 색 홀드를 잡고, 0.65부터는 맞는 홀드도 빠진다
 export function litHolds({ keep, cw, holds }, photo = false, at = null) {
   const h = (keep.length / cw) * 4, off = (o) => Math.hypot(o.x - at.x, o.y - at.y), fit = (l) => { const own = at && l.filter((o) => o.n).reduce((m, o) => (!m || off(o) < off(m) ? o : m), null); return l.filter((o) => o.n && (o === own || !(photo && o.y > h * 0.88))); };
-  if (holds) return fit(join(holds.filter((o) => !photo || o.sure >= 0.3).map((o) => ({ x: o.x, y: o.y, n: o.size })), Math.max(cw * 4, h)));
+  if (holds) return fit(join(holds.filter((o) => !photo || o.sure >= SURE).map((o) => ({ x: o.x, y: o.y, n: o.size })), Math.max(cw * 4, h)));
   const seen = new Uint8Array(keep.length), out = [];
   for (let s = 0; s < keep.length; s++) if (keep[s] === 2 && !seen[s]) {
     const blob = [s]; seen[s] = 1; let x = 0, y = 0;
@@ -18,6 +19,8 @@ function join(out, wide) {
   for (const a of out.sort((a, b) => b.n - a.n)) for (const b of out) if (a !== b && a.n && b.n && Math.hypot(a.x - b.x, a.y - b.y) < wide * 0.035) { const n = a.n + b.n; a.x = (a.x * a.n + b.x * b.n) / n; a.y = (a.y * a.n + b.y * b.n) / n; a.n = n; b.n = 0; }
   return out;
 }
+// 흰색, 회색, 검정, 갈색처럼 벽이나 그늘과 헷갈리는 색인지. 이런 색은 엉뚱한 것이 함께 켜질 때가 많다.
+export const dull = ([r, g, b]) => { const top = Math.max(r, g, b), gap = top - Math.min(r, g, b); return top < 50 || gap / top < 0.3 || (r === top && r < 150 && gap < 90 && g - b > gap * 0.2); };
 export const REACH = 124, LEAP = 235; // 사람의 자로 본 길이. 손을 뻗어 닿는 거리와 뛰어서 닿는 거리. 사람의 키는 172다.
 // 오를 길. holds: litHolds의 결과, h: 그림의 높이, at: 누른 자리(없어도 된다). u는 사람의 자 1이 그림에서 몇 점인지.
 // { u, steps 차례로 잡을 홀드, far 닿지 못한 다음 홀드(끝까지 갔으면 null) }. 홀드가 둘이 안 되면 null
@@ -32,9 +35,10 @@ export function plan(holds, h, at = null) {
     const top = [...done].reduce((m, k) => (k.y < m.y ? k : m)), steps = [top]; while (back.has(steps[0])) steps.unshift(back.get(steps[0])); return steps; };
   const rise = (l) => l[0].y - l.at(-1).y, all = holds.map(from), long = all.reduce((m, l) => (rise(l) > rise(m) + u || (Math.abs(rise(l) - rise(m)) <= u && l[0].y > m[0].y) ? l : m));
   let steps = long;
-  if (at) { // 누른 홀드에서 시작한다. 맨 위쪽 홀드를 눌렀으면 그 홀드로 가는 가장 긴 길을 쓴다
+  if (at) { // 누른 홀드에서 시작한다. 그 아래에 켜진 것은 벽의 때일 때가 많다. 맨 위쪽(위에서 4분의 1) 홀드를 눌렀으면 그 홀드로 가는 가장 긴 길을 쓴다
     const s = holds.reduce((m, k) => (far(k, at) < far(m, at) ? k : m)), mine = all[holds.indexOf(s)], through = all.filter((l) => l.includes(s)).reduce((m, l) => (rise(l) > rise(m) ? l : m), mine);
-    steps = rise(mine) >= rise(through) * 0.55 ? mine : through;
+    const ys = holds.map((k) => k.y), high = Math.min(...ys);
+    steps = s.y > high + (Math.max(...ys) - high) / 4 ? mine : through;
   }
   const top = steps.at(-1), next = holds.filter((k) => k.y < top.y - 20 * u && Math.abs(k.x - top.x) < 600 * u).sort((a, b) => far(a, top) - far(b, top))[0] ?? null;
   if (steps.length < 2 && !next) return null; // 홀드 하나에서 더 갈 데도 없다

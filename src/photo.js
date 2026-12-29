@@ -3,7 +3,7 @@ import { colorNames, holdSpots, nextSpot, picker, lightUp, mainColors, relight }
 import { $, tell, onMe, store, toBrand, iso } from "./ui.js";
 import { grades, gyms } from "./data.js";
 import { SHAPES, tape, tapes } from "./parts.js";
-import { climber, litHolds, plan } from "./climber.js";
+import { climber, dull, litHolds, plan } from "./climber.js";
 const cv = $("#cv"), dot = $("#dot"), out = $("#verdict"), pal = $("#palette"), level = $("#level"), hereBox = $("#here"), all = $("#all"), cam = $("#cam"), wide = $("#wide"), more = $("#more"), send = $("#send"), cx = cv.getContext("2d", { willReadFrequently: true });
 const ok = (k) => !!grades.brands[k]?.colors.length, asked = location.hash.slice(1), came = gyms.find((g) => g.id === asked); // 암장 화면에서 /photo/#seoulforest-jongno로 온다. 브랜드만 적은 옛 주소도 받는다
 let spot = came?.name, picked = [came?.key ?? asked, store.get("here")].find(ok), here = picked ?? "seoulforest", // picked: 사람이 고른 암장. 고르기 전에는 보내는 그림에 암장 이름을 적지 않는다
@@ -51,8 +51,9 @@ const sticker = ({ x, y, m }) => { cx.save(); cx.translate(x + 26, y - 46); cx.r
 async function climb() {
   const at = taps[0]?.at ?? starts.find((q) => mode === "practice" && q.m === lit), list = video || !seen ? [] : litHolds(seen, mode !== "practice", at), path = plan(list, base.height, at);
   route.hidden = !path; if (!path) return man.clear();
-  if (await man.go(path, list, base.width, base.height) === "far" && mode !== "practice") say("다음 홀드가 멀어서 멈췄어요", "꺼져 있는 홀드가 있으면 “빠진 홀드 더하기”를 누르고 그 홀드를 눌러 주세요.");
+  if (await man.go(path, list, base.width, base.height) === "far" && mode !== "practice" && !murky()) say("다음 홀드가 멀어서 멈췄어요", "꺼져 있는 홀드가 있으면 “빠진 홀드 더하기”를 누르고 그 홀드를 눌러 주세요.");
 }
+const murky = () => mode !== "practice" && taps.some((t) => dull(t.rgb)); // 진짜 벽에서 헷갈리는 색을 눌렀다
 const watch = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return; watch.unobserve(cv); if (mode === "practice" && asleep) idle(() => { if (asleep) { wake(); climb(); } }); }, { threshold: 0.5 });
 // 누른 홀드는 taps에 { rgb: 누른 색, back: 그때 가장 넓던 색, now: 지금 밝기로 옮긴 색, at: 멈춘 그림에서 누른 자리 }으로 쌓는다. 보통은 하나이고, "빠진 홀드 더하기"로 넷까지 는다.
 const MOST = 4, WALL = 0.3; // 한 번 눌러 그림의 30%가 넘게 켜지면 홀드가 아니라 벽을 누른 것으로 본다
@@ -87,7 +88,8 @@ function add(v) { adding = v; more.setAttribute("aria-pressed", v); }
 function light() {
   on = pick(around());
   const r = paint(); all.hidden = false; send.hidden = mode === "practice"; $("#width").hidden = more.hidden = mode === "practice"; more.disabled = taps.length >= MOST;
-  say(`${taps.length > 1 ? "비슷한" : "같은"} 색 홀드 ${r.count}개를 켰어요`, "옆 문제의 같은 색 홀드도 켜질 수 있어요. 벽의 표시도 확인하세요.");
+  if (murky()) say("잘못 켜진 곳을 눌러서 빼 주세요", `흰색, 회색, 검정, 갈색을 누르면 벽이나 그늘도 켜질 때가 많아요. 지금 ${r.count}개가 켜져 있어요.`);
+  else say(`${taps.length > 1 ? "비슷한" : "같은"} 색 홀드 ${r.count}개를 켰어요`, mode === "practice" ? "옆 문제의 같은 색 홀드도 켜질 수 있어요. 벽의 표시도 확인하세요." : "다른 문제의 홀드도 켜질 수 있어요. 사람이 잘못 잡은 곳은 눌러서 빼 주세요.");
   return r.area;
 }
 function reset() {
@@ -220,6 +222,3 @@ function gym() {
 hereBox.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; here = picked = b.dataset.v; spot = null; store.set("here", here); history.replaceState({ mark }, "", `#${here}`); gym(); };
 if (!navigator.mediaDevices?.getUserMedia) cam.hidden = true;
 tell(""); gym(); onMe(gym);
-  man.clear();
-  const gain = light() - area; if (gain > WALL || seen.flat[(y >> 2) * seen.cw + (x >> 2)]) { // 벽이다. 더하던 중이면 앞서 켠 것은 남긴다
-    taps = plus ? was : []; if (taps.length) { light(); climb(); } else reset();
