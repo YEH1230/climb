@@ -279,5 +279,14 @@ test("전문에서 지점을 셋 이상 늘어놓은 문장 하나의 차례", (
   assert.deepEqual(route({ ...a, path: [["강남", "theclimb-gangnam"], ["신사", "theclimb-sinsa"], ["양재", "theclimb-yangjae"]] }, G).map((x) => x.name), ["강남", "신사", "양재"]); // 전문의 차례가 인용보다 먼저
   assert.deepEqual(path("더클라임 강남점, 신사점, 양재점이 있어요.\n더클라임은 마곡, 신림, 사당, 이수, 성수에도 있어요.").map((x) => x[0]), ["강남점", "신사점", "양재점"]); // 닫은 지점이 든 문장이 먼저
   assert.deepEqual(route({ ...a, ...read("더클라임 B 홍대점을 추천해요.\n더클라임은 마곡, 신림, 사당에 있어요.") }, G).map((x) => x.name), ["B 홍대점"]);
+  assert.deepEqual(path("더클라임: 홍대/연남점, 강남점, 양재점, 신림점").map((x) => x[0]), ["연남점", "강남점", "양재점", "신림점"]);
+  assert.deepEqual(route({ ...a, ...read("더클라임은 강남·논현·마곡·양재·홍대 등에 있어요.") }, G).map((x) => [x.name, x.shut]).at(-1), ["홍대", null]); // 연남점을 말하지 않아 어느 지점인지 모른다. 버리지 않는다
   assert.ok(route({ ...a, week: "2026-05-10" }, G).every((x) => !x.shut)); // 닫기 전
+});
+
+test("늘어놓은 끝의 \"홍대 등\"도 연남점을 따로 말했으면 닫은 홍대점이다", () => {
+  const shut = (t) => read(t).closed.map((x) => x.id.replace("theclimb-", ""));
+  assert.deepEqual(shut("더클라임 주요 지점: 양재, 마곡, 일산, 신림, 연남, 홍대 등 다수"), ["hongdae-b"]);
+  assert.deepEqual(shut("더클라임: 양재, 마곡, 신사 등"), ["sinsa"]);
+  assert.deepEqual(shut("더클라임: 양재, 마곡, 홍대 등"), []);
 });

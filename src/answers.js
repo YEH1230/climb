@@ -197,10 +197,11 @@ export function route(answer, { gyms, closed }) {
 // 글 한 토막에 나온 지점 이름을 차례대로 [이름, 지점, 자리]. 같은 이름은 한 번만. gyms와 closed는 그 브랜드 것만 준다.
 const AREA = /^(?:서울|경기|수도권|인천|부산|대구|대전|전국|강북|강서|강동)$/;
 function roll(q, gyms, closed) {
-  const l = [...q.matchAll(/(?<![가-힣])((?:더\s?클라임\s?)?(?:B\s?)?)([가-힣]{2,4}?)(?:점|(?=\s*[,·/)|]|\s+등(?![반급산록])|\s*$))/g)].filter((m) => !/(?<!지)점\s?\([^)]*$/.test(q.slice(0, m.index))).map((m) => { // "논현점 (강남/서초)"의 강남은 동네 이름이다
+  const l = [...q.matchAll(/(?<![가-힣])((?:더\s?클라임\s?)?(?:B\s?)?)([가-힣]{2,4}?)(?:점|(?<=[,·/]\s?[가-힣]{2,4})(?=(?:에서?|을|를)(?![가-힣]))|(?=\s*[,·/)|]|\s+등(?![반급산록])|\s*$))/g)].filter((m) => !/(?<!지)점\s?\([^)]*$/.test(q.slice(0, m.index))).map((m) => { // "논현점 (강남/서초)"의 강남은 동네 이름이다
     const end = m.index + m[0].length, id = (closed.find((c) => c.name.match(/(\S+)점$/)?.[1] === m[2]) ?? gyms.find((g) => branches(g).includes(m[2])))?.id ?? null;
     const cut = /…$/.test(q.slice(0, m.index)) || (!/점$/.test(m[0]) && /^\s*…/.test(q.slice(end))); // 인용이 잘린 자리의 이름은 온전한지 알 수 없다
-    return { at: m.index, end, name: m[0].replace(/^더\s?클라임\s*(?=\S)/, ""), id, ok: !!id && !cut, cut };
+    const mix = closed.find((c) => c.id === id)?.mix, pair = !!mix && gyms.some((g) => g.id === mix.gym && branches(g).some((b) => new RegExp(`^\\s*/\\s*${b}`).test(q.slice(end)))); // "홍대/연남점"은 연남점을 풀어 쓴 말이다
+    return { at: m.index, end, name: m[0].replace(/^더\s?클라임\s*(?=\S)/, ""), id, ok: !!id && !cut && !pair, cut: cut || pair };
   });
   // 우리 목록에 없는 이름(일산점 등)은 아는 지점과 나란히 늘어놓았을 때만 지점으로 본다. "있고, 연남점"의 "있고"는 이름이 아니다
   const near = (a, b) => a && b && /점$/.test(a.name) === /점$/.test(b.name) && /^\s*(?:\([^)]*\)\s*)?(?:[,·/]|및)\s*$/.test(q.slice(a.end, b.at));
