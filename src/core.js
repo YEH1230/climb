@@ -274,7 +274,7 @@ function ruler(p) {
 export function picker(refs, others, wide = 1) {
   const marks = refs.map((r) => { const p = tone(r), k = vivid(p), s = Math.hypot(p[1], p[2]); return { p, k, s, far: ruler(p), most: ((18 + 12 * k) * wide) ** 2, loose: ((22 + 14 * k) * wide) ** 2 }; });
   const list = others.map((o) => [...tone(o), o[3]]), rest = list.filter((q) => marks.every(({ p, far }) => far(q[0], q[1], q[2], p) > (q[3] > 0.1 ? 9 : 16) ** 2));
-  const hue = ({ p, s }, q) => { const c = Math.hypot(q[1], q[2]); return s > 20 && c > 12 && p[1] * q[1] + p[2] * q[2] > 0.893 * s * c; }, apart = rest.filter((q) => !marks.some((m) => hue(m, q))); // 색상의 각이 27도 안이면 같은 색상
+  const hue = ({ p, s }, q) => { const c = Math.hypot(q[1], q[2]); return s > 20 && c > 12 && p[1] * q[1] + p[2] * q[2] > 0.893 * s * c; }, apart = rest.filter((q) => q[3] > 0.05 || !marks.some((m) => hue(m, q))); // 색상의 각이 27도 안이면 같은 색상. 그래도 넓은 색은 나무 벽일 때가 많아(노란 홀드) 남긴다
   const side = ({ p, s }, a, b) => (s ? Math.abs((a - p[1]) * p[2] - (b - p[2]) * p[1]) / s : 0); // 색상이 옆으로 벗어난 만큼
   const answer = (test) => { const seen = new Uint8Array(1 << 18); return (c) => (seen[c] ||= test(toneAt(c)) ? 2 : 1) === 2; }; // 0 아직, 1 끔, 2 켬
   const on = answer((j) => { const l = tones[j], a = tones[j + 1], b = tones[j + 2]; return marks.some(({ p, far, most }) => { const d = far(l, a, b, p); return d < most && rest.every((q) => far(l, a, b, q) > d * 0.3); }); });
