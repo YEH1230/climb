@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { spell } from "../src/names.js";
-import { readAnswer, shutNews, shutWall, askNews, readLead, leadNews, leadHours, counter } from "../src/answers.js";
+import { readAnswer, shutNews, shutWall, route, askNews, readLead, leadNews, leadHours, counter } from "../src/answers.js";
 const G = JSON.parse(fs.readFileSync(new URL("../data/gyms.json", import.meta.url)));
 const places = [...G.gyms, ...G.closed];
 const read = (t) => readAnswer(t, G);
@@ -227,4 +227,38 @@ test("질문마다 받은 답변과 읽은 말", () => {
     if (x.lead) assert.ok(x.lead.n <= x.n);
   }
   assert.deepEqual(askNews({ questions: [{ slug: "new", text: "새 질문?" }], answers: [] }, G.closed)[0], { slug: "new", text: "새 질문?", path: "새-질문", href: "https://www.genrank.com/ko-kr/q/new", n: 0, from: null, to: null, weeks: 0, ais: [], facts: [], lead: null, shut: null });
+});
+
+test("답변이 말한 지점을 인용에 나온 차례대로", () => {
+  const go = (t, week = "2026-12-20") => route({ ai: "가", week, q: "q", ...read(t) }, G).map((x) => [x.name, x.id?.replace("theclimb-", "") ?? null, x.shut, x.why]);
+  assert.deepEqual(go("더클라임: 양재, 연남, 홍대, 일산, 신사, 강남 등에 지점이 있어요."), [["양재", "yangjae", false, null], ["연남", "yeonnam", false, null], ["홍대", "hongdae-b", true, "beside"], ["일산", null, false, null], ["신사", "sinsa", true, "name"], ["강남", "gangnam", false, null]]);
+  assert.deepEqual(go("더클라임 B 홍대점을 추천해요."), [["B 홍대점", "hongdae-b", true, "name"]]);
+  assert.deepEqual(go("더클라임 (양재점, 홍대점, 신림점 등)"), [["양재점", "yangjae", false, null], ["홍대점", null, null, "unsure"], ["신림점", "sillim", false, null]]); // 연남점을 따로 말하지 않아 어느 지점인지 모른다
+  assert.deepEqual(go("더클라임은 지점이 많고, 신사점, 양재점이 있어요.").map((x) => x[0]), ["신사점", "양재점"]);
+  assert.deepEqual(go("더클라임 신사점은 폐점했습니다."), []); // 가라고 한 답이 아니다
+  assert.deepEqual(go("더클라임 양재점은 초보에게 추천해요."), []); // 이름 하나로는 차례를 알 수 없다
+  assert.deepEqual(go("더클라임 논현점(강남/서초): 초보에게 추천해요."), []); // 괄호 속은 동네 이름
+  assert.deepEqual(go("더클라임 (신사점, 양재점)을 추천해요.", "2026-06-21"), []); // 닫기 전에는 떨어지지 않는다
+});
+test("98자에서 잘린 이름은 넣지 않는다", () => {
+  const cut = (quote) => route({ week: "2026-12-20", facts: [], brands: [{ id: "theclimb", gyms: ["theclimb-yeonnam"] }], closed: [{ id: "theclimb-sinsa", aware: false, quote }] }, G).map((x) => x.name);
+  assert.deepEqual(cut("…당점, 신사점, 강남점, 양재…"), ["신사점", "강남점"]);
+  assert.deepEqual(cut("…사당, 신사, 강남, 양재…"), ["신사", "강남"]);
+});
+test("저장된 자료의 루트: 떨어지는 답은 14개이고, 새 주와 떨어질 답이 없는 주도 된다", () => {
+  const D = JSON.parse(fs.readFileSync(new URL("../data/genrank.json", import.meta.url))), falls = (a) => route(a, G).filter((x) => x.shut), ids = new Set([...G.gyms, ...G.closed].map((g) => g.id));
+  for (const a of D.answers) {
+    const l = route(a, G), [w] = shutWall([a], G.closed), quotes = [...a.closed, ...a.facts].map((x) => x.quote);
+    if (w?.is === "wrong" || w?.is === "via") assert.deepEqual(new Set(falls(a).map((x) => x.id)), new Set(w.shut)); else assert.equal(falls(a).length, 0);
+    if (!l.length) continue;
+    // 이름은 저장된 인용 하나에 그 차례대로 있다
+    assert.ok(quotes.some((q) => l.reduce((at, x) => (at < 0 ? at : q.indexOf(x.name, at) < 0 ? -1 : q.indexOf(x.name, at) + x.name.length), 0) > 0), l.map((x) => x.name).join());
+    for (const x of l) { assert.ok(x.id === null || ids.has(x.id)); assert.equal(x.shut === false, x.why === null); }
+  }
+  // 새 주: 닫은 지점을 말한 답이 하나도 없으면 루트는 있어도 떨어지지 않는다
+  const next = ["더클라임: 양재, 연남, 강남, 신림에 지점이 있어요. 양재는 샤워실이 있고 초보에게 추천해요.", "- 더클라임 양재점, 연남점, 강남점은 초보에게 추천해요."].map((t) => ({ ai: "가", week: "2027-01-03", q: "q", ...read(t) }));
+  assert.ok(next.some((a) => route(a, G).length > 2));
+  assert.equal(next.flatMap(falls).length, 0);
+  assert.equal(shutNews(next, G.closed).wrong, 0);
+  assert.deepEqual(route({ week: "2027-01-03", facts: [], brands: [], closed: [] }, G), []);
 });
